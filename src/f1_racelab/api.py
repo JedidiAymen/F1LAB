@@ -38,6 +38,7 @@ from f1_racelab.session.catalog import DEFAULT_SESSION, SESSIONS
 from f1_racelab.session.contracts import PitStopPayload, Quality, WeatherPayload
 from f1_racelab.session.location_history import build_location_context
 from f1_racelab.session.replay_source import ReplaySource
+from f1_racelab.session.team_radio import RADIO_ROOT, RadioManifest, read_manifest
 from f1_racelab.session.timeline import MAX_STEP, MIN_STEP, build_timeline
 from f1_racelab.strategy import ml_overlay
 from f1_racelab.strategy.models import CIRCUIT_COMPOUNDS, RACE_SPECS, Compound
@@ -90,6 +91,7 @@ def create_app(
     *,
     pack_paths: dict[str, Path] | None = None,
     telemetry_comparison_paths: dict[str, Path] | None = None,
+    radio_root: Path = RADIO_ROOT,
     telemetry_library_roots: dict[str, Path] | None = None,
     qualifying_prediction_path: Path | None = None,
     qualifying_phase_prediction_path: Path | None = None,
@@ -201,6 +203,12 @@ def create_app(
         return [{"slug": slug, "season": spec.season, "round": spec.round,
                  "title": spec.title, "display_name": spec.display_name, "circuit": spec.circuit,
                  "available": paths[slug].is_file()} for slug, spec in SESSIONS.items()]
+
+    @app.get("/api/v1/replay/{slug}/radio")
+    def team_radio(slug: str) -> RadioManifest:
+        if slug not in SESSIONS:
+            raise HTTPException(status_code=404, detail="Unknown replay session")
+        return read_manifest(SESSIONS[slug], radio_root)
 
     @app.get("/api/v1/replay/{slug}/manifest")
     def manifest(slug: str) -> dict:

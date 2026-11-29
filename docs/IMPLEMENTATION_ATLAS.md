@@ -452,3 +452,7 @@ All metrics/units/caveats/reproduction are in `research/DRIVER_DNA.md`.
 ## Fan race experience
 
 RaceStory and race-story.ts resolve authored copy against manifest events. App.tsx routes the race library and connects chapter seeks to the existing PlaybackClock. BattleChart renders the timeline’s additive battle_gaps output and snapshot tyre stints. Circuit3D builds scene geometry and camera render transitions on the shared replay position. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)
+
+## APEX team radio ingestion
+
+`src/f1_racelab/session/team_radio.py` holds the versioned manifest, OpenF1 metadata builder, signed time normalization and as-of scoring. `src/f1_racelab/api.py` exposes `GET /api/v1/replay/{slug}/radio`. Local inputs and outputs stay under ignored data directories. `tests/test_team_radio.py` exercises validation, deduplication, context and missing or corrupt indexes. [Contract and reproduction](TEAM_RADIO_ARCHITECTURE.md)

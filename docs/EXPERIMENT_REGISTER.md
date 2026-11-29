@@ -522,3 +522,7 @@ OpenF1 v1 session 9912, driver 1, fork after lap 34, hard tyres fitted at the en
 ## Fan race experience
 
 The Monza 2025 fan walkthrough uses five OpenF1-backed moments. The Norris lap-46 chapter uses stop event openf1:9912:pit_stop:15, observed at 4070.629 session seconds. The replay cue is 4055.629 s. This is a real replay check. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)
+
+## APEX radio contextual importance
+
+Metadata-only scores on real published selections for Monza 2025, Monaco 2023 and São Paulo 2024. The hand-built rule links to preceding canonical evidence and ranks 12 of 288 rows at the default threshold. Classification accuracy remains unmeasured because no annotated permission-cleared corpus was available. [Method and future evaluation](RADIO_INTELLIGENCE.md)
