@@ -40,7 +40,7 @@ test.beforeEach(async ({ page, request }) => {
     catalog.filter((row) => !row.available),
     'Build all three replay packs before running real-data browser tests',
   ).toEqual([])
-  await page.goto('/')
+  await page.goto('/race-control')
   await expect(page.locator('.timing-row')).toHaveCount(20, {
     timeout: 15_000,
   })
@@ -527,7 +527,7 @@ test('telemetry selection UI shows available drivers and applies a different lap
 })
 
 test('race history chart seeks the shared clock and toggles to gap view', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/race-control')
   await page.getByRole('tab', { name: 'Race trace', exact: true }).click()
   const chart = page.getByTestId('position-chart')
   await expect(chart).toBeVisible()
@@ -547,7 +547,7 @@ test('race history chart seeks the shared clock and toggles to gap view', async 
 })
 
 test('race pace lab shows out-of-fold forecasts, evidence and lap contributions', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/race-control')
   await page.getByRole('button', { name: 'Research', exact: true }).click()
   await page.getByRole('button', { name: 'Race Pace', exact: true }).click()
   await expect(page.getByRole('heading', { name: /Race Pace/ })).toBeVisible()
@@ -564,7 +564,7 @@ test('race pace lab shows out-of-fold forecasts, evidence and lap contributions'
 })
 
 test('strategy lab ML pace overlay is opt-in and keeps the simulator as baseline', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/race-control')
   await page.getByRole('button', { name: 'Strategy', exact: true }).click()
   const overlay = page.getByLabel('Experimental ML pace overlay')
   await expect(overlay).toBeVisible()
@@ -576,7 +576,7 @@ test('strategy lab ML pace overlay is opt-in and keeps the simulator as baseline
 })
 
 test('driver dna lab shows evaluation, chance markers and confound controls', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/race-control')
   await page.getByRole('button', { name: 'Research', exact: true }).click()
   await page.getByRole('button', { name: 'Driver DNA', exact: true }).click()
   await expect(page.getByRole('heading', { name: /tell drivers apart/ })).toBeVisible()
@@ -586,7 +586,7 @@ test('driver dna lab shows evaluation, chance markers and confound controls', as
 })
 
 test('overtake lab shows model comparison, paired gains and calibration', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/race-control')
   await page.getByRole('button', { name: 'Research', exact: true }).click()
   await page.getByRole('button', { name: 'Overtakes', exact: true }).click()
   await expect(page.getByRole('heading', { name: /pass next lap/ })).toBeVisible()

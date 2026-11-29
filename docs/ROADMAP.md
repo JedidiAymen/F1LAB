@@ -211,3 +211,8 @@ runtime layers remain), restoring about 3.2 GiB free; no images/volumes/data del
 ## 2026-11-29 — Race engineering workstation
 
 Shared Race Control, Strategy and Research navigation, viewport-fitted circuit, persistent transport, and linked race trace and distance comparisons. The Monza replay fork compares a dry, single-driver simulation with five recorded laps at most. Replay elsewhere and the standalone simulation workspaces continue to support their packaged coverage. Extending the fork to Monaco and Brazil, and testing strategy recommendations on held-out races, are separate milestones. [Demo and screenshots](RACE_ENGINEERING_WORKSTATION.md).
+
+
+## Fan race experience
+
+The fan library, Monza story, event-based replay, battle chart, tyre strategy and optional 3D are integrated. Other available races use provider-backed moments. Expanding editorial coverage remains independent of adding replay packs. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)

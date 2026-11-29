@@ -333,3 +333,8 @@ claims. Engineering adjudication is inspectable but is not blinded human labelin
 ## Replay fork and timing coverage
 
 A **fork** is a source event and canonical state from which a simulation advances. On Monza lap 34 the provider’s lap duration is recorded, and its completion timestamp is estimated from the source lap data. A simulated cumulative comparison adds simulated minus recorded lap times in seconds, starting at zero at the fork. A missing recorded lap makes the cumulative total unknown beyond that point. [Worked example](RACE_ENGINEERING_WORKSTATION.md).
+
+
+## Fan race experience
+
+A battle gap is the difference between two drivers’ source gaps to the leader, in seconds at the same replay cutoff. A positive B-minus-A gap means A leads. A lapped or stale observation cannot support that difference. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)

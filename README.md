@@ -26,6 +26,10 @@ git-ignored (OpenF1 terms are non-commercial, see
 | Research & reliability | Saved forecast comparisons, season bias, input drift, provenance and agent traces | Reuses inspected experiments; no fresh holdout or live drift claim. |
 | RaceVision / Radio / Corner Intelligence | Not implemented | Camera-source audit exists; no detector, tracking or corner-model scores. |
 
+## Race stories
+
+Open the race library, choose a Grand Prix and jump into its key moments. The Monza story leads into a shared-clock replay with a two-driver gap chart, tyre stints and an optional 3D circuit. The familiar workbench remains available under **Analysis**. [Screenshots and reproduction](docs/FAN_RACE_EXPERIENCE.md)
+
 ## Race engineering workstation
 
 Race Control keeps the circuit, timing tower, driver inspector and replay controls in view. Explore race trace and lap comparisons from the same timeline, or open **Fork strategy here** in the 2025 Monza replay to compare a simulated pit call with recorded lap timing. See the [desktop and mobile previews and demo steps](docs/RACE_ENGINEERING_WORKSTATION.md).

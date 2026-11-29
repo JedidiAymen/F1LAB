@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const webPort = process.env.F1LAB_E2E_WEB_PORT ?? '5181'
+const apiPort = process.env.F1LAB_E2E_API_PORT ?? '8011'
+const webUrl = `http://127.0.0.1:${webPort}`
+const apiUrl = `http://127.0.0.1:${apiPort}`
+
 export default defineConfig({
   testDir: './e2e',
   workers: 1,
@@ -16,7 +21,7 @@ export default defineConfig({
     ],
   ],
   use: {
-    baseURL: process.env.F1LAB_E2E_BASE_URL ?? 'http://127.0.0.1:5181',
+    baseURL: process.env.F1LAB_E2E_BASE_URL ?? webUrl,
     viewport: { width: 1440, height: 1000 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -33,15 +38,15 @@ export default defineConfig({
   webServer: process.env.F1LAB_E2E_BASE_URL ? [] : [
     {
       command:
-        '../../.venv/bin/uvicorn f1_racelab.api:app --host 127.0.0.1 --port 8011',
-      url: 'http://127.0.0.1:8011/api/v1/replays',
+        `../../.venv/bin/uvicorn f1_racelab.api:app --host 127.0.0.1 --port ${apiPort}`,
+      url: `${apiUrl}/api/v1/replays`,
       reuseExistingServer: false,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 1000 },
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 5181 --strictPort',
-      url: 'http://127.0.0.1:5181',
-      env: { F1LAB_API_URL: 'http://127.0.0.1:8011' },
+      command: `npm run dev -- --host 127.0.0.1 --port ${webPort} --strictPort`,
+      url: webUrl,
+      env: { F1LAB_API_URL: apiUrl },
       reuseExistingServer: false,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 1000 },
     },

@@ -1,288 +1,206 @@
-/**
- * Circuit3D — Three.js/React Three Fiber 3D circuit viewer.
- *
- * Uses the centerline_xy points from the circuit geometry (same data as the 2D
- * TrackMap) to build a Catmull-Rom spline, extrude a track ribbon and render
- * car positions synchronized to the shared RaceState clock.
- *
- * Design notes:
- * - Same RaceState and CircuitGeometry contracts as the 2D panel; no 3D-specific
- *   data fork or clock.
- * - Geometry is normalized to [-1, 1] and then lifted into 3D (y=0 plane).
- * - Track ribbon is extruded from the spline using a TubeGeometry.
- * - Car dots are spheres placed on the spline at their interpolated position.
- * - Cameras: top-down (default), orbit (mouse drag), follow (selected driver).
- * - The Three.js scene is suspended out of the React tree via Canvas; all
- *   RaceState props flow in through fiber context / React props.
- * - No official F1 car models are used; cars are generic spheres/cylinders.
- */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import type { CircuitGeometry } from '@/lib/circuit-geometry'
 import './Circuit3D.css'
 
-// ---------------------------------------------------------------------------
-// Types (must align with App.tsx / circuit-geometry.ts)
-// ---------------------------------------------------------------------------
-
-interface CircuitGeometry {
-  centerline_xy?: number[][]
-  normalized_centerline_xy?: number[][]
-  bounds?: { min_x: number; max_x: number; min_y: number; max_y: number }
-  heading_radians?: number[]
-}
-
-interface DriverState {
-  track_x: number | null
-  track_y: number | null
-  position: number | null
-  [key: string]: unknown
-}
-
-interface Driver {
-  driver_id: string
-  acronym: string
-  team_color: string
-  number: number
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function normalizePts(pts: number[][]): THREE.Vector3[] {
-  // pts are in provider units; normalize to [-5, 5] in X/Z, Y=0
-  if (!pts.length) return []
-  const xs = pts.map(p => p[0])
-  const ys = pts.map(p => p[1])
-  const minX = Math.min(...xs), maxX = Math.max(...xs)
-  const minY = Math.min(...ys), maxY = Math.max(...ys)
-  const spanX = maxX - minX || 1
-  const spanY = maxY - minY || 1
-  const scale = 10 / Math.max(spanX, spanY)
-  const cx = (minX + maxX) / 2
-  const cy = (minY + maxY) / 2
-  return pts.map(p => new THREE.Vector3(
-    (p[0] - cx) * scale,
-    0,
-    (p[1] - cy) * scale,
-  ))
-}
-
-function buildSpline(pts: THREE.Vector3[]): THREE.CatmullRomCurve3 {
-  return new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5)
-}
-
-function projectOnSpline(
-  spline: THREE.CatmullRomCurve3,
-  tx: number, ty: number,
-  bounds: { min_x: number; max_x: number; min_y: number; max_y: number } | undefined,
-): THREE.Vector3 {
-  if (bounds == null) return new THREE.Vector3(0, 0.3, 0)
-  const spanX = bounds.max_x - bounds.min_x || 1
-  const spanY = bounds.max_y - bounds.min_y || 1
-  const scale = 10 / Math.max(spanX, spanY)
-  const cx = (bounds.min_x + bounds.max_x) / 2
-  const cy = (bounds.min_y + bounds.max_y) / 2
-  const x = (tx - cx) * scale
-  const z = (ty - cy) * scale
-  // Find nearest point on spline
-  let best = 0
-  let bestDist = Infinity
-  const N = 200
-  for (let i = 0; i < N; i++) {
-    const t = i / N
-    const pt = spline.getPoint(t)
-    const d = (pt.x - x) ** 2 + (pt.z - z) ** 2
-    if (d < bestDist) { bestDist = d; best = t }
-  }
-  const pos = spline.getPoint(best)
-  return new THREE.Vector3(pos.x, 0.3, pos.z)
-}
-
-// ---------------------------------------------------------------------------
-// Track ribbon
-// ---------------------------------------------------------------------------
-
-function TrackRibbon({ spline }: { spline: THREE.CatmullRomCurve3 }) {
-  const tube = useMemo(() => {
-    return new THREE.TubeGeometry(spline, 200, 0.18, 8, true)
-  }, [spline])
-  return (
-    <mesh geometry={tube}>
-      <meshStandardMaterial color="#2a2a2a" roughness={0.9} metalness={0.1} />
-    </mesh>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Car dot
-// ---------------------------------------------------------------------------
-
-function CarDot({ position, color, selected }: {
-  position: THREE.Vector3
-  color: string
-  selected: boolean
-}) {
-  const meshRef = useRef<THREE.Mesh>(null)
-  const threeColor = useMemo(() => {
-    try { return new THREE.Color(color.startsWith('#') ? color : `#${color}`) }
-    catch { return new THREE.Color('#ffffff') }
-  }, [color])
-
-  useFrame(() => {
-    if (meshRef.current) {
-      meshRef.current.position.lerp(position, 0.12)
-    }
-  })
-
-  return (
-    <group>
-      <mesh ref={meshRef} position={position}>
-        <sphereGeometry args={[0.28, 12, 12]} />
-        <meshStandardMaterial
-          color={threeColor}
-          emissive={threeColor}
-          emissiveIntensity={selected ? 0.8 : 0.3}
-          roughness={0.3}
-          metalness={0.5}
-        />
-      </mesh>
-    </group>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Scene (inside Canvas)
-// ---------------------------------------------------------------------------
-
-function Scene({
-  spline,
-  bounds,
-  drivers,
-  driverStates,
-  selectedId,
-  cameraMode,
-}: {
-  spline: THREE.CatmullRomCurve3 | null
-  bounds: { min_x: number; max_x: number; min_y: number; max_y: number } | undefined
-  drivers: Driver[]
-  driverStates: Record<string, DriverState>
-  selectedId: string | null
-  cameraMode: 'top' | 'orbit'
-}) {
-  const { camera } = useThree()
-
-  useEffect(() => {
-    if (cameraMode === 'top') {
-      camera.position.set(0, 18, 0)
-      camera.lookAt(0, 0, 0)
-    }
-  }, [cameraMode, camera])
-
-  const driverMap = useMemo(() =>
-    Object.fromEntries(drivers.map(d => [d.driver_id, d])), [drivers])
-
-  const carPositions = useMemo(() => {
-    if (!spline || !bounds) return {}
-    const result: Record<string, THREE.Vector3> = {}
-    for (const [id, ds] of Object.entries(driverStates)) {
-      if (ds.track_x != null && ds.track_y != null) {
-        result[id] = projectOnSpline(spline, ds.track_x, ds.track_y, bounds)
-      }
-    }
-    return result
-  }, [spline, bounds, driverStates])
-
-  if (!spline) {
-    return null
-  }
-
-  return (
-    <>
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[5, 10, 5]} intensity={0.8} castShadow />
-      <TrackRibbon spline={spline} />
-      {/* Start/finish line indicator */}
-      <mesh position={[spline.getPoint(0).x, 0.05, spline.getPoint(0).z]}>
-        <boxGeometry args={[0.8, 0.1, 0.05]} />
-        <meshStandardMaterial color="#ffffff" />
-      </mesh>
-      {/* Cars */}
-      {Object.entries(carPositions).map(([id, pos]) => {
-        const d = driverMap[id]
-        return (
-          <CarDot
-            key={id}
-            position={pos}
-            color={d?.team_color ?? '#ffffff'}
-            selected={id === selectedId}
-          />
-        )
-      })}
-      {cameraMode === 'orbit' && <OrbitControls enablePan={false} maxPolarAngle={Math.PI / 2.2} />}
-    </>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
-
-export interface Circuit3DProps {
+type Driver = { driver_id: string; acronym: string; team_color: string }
+type DriverState = { track_x: number | null; track_y: number | null }
+export type Circuit3DProps = {
   geometry: CircuitGeometry
   drivers: Driver[]
   driverStates: Record<string, DriverState>
-  selectedId?: string | null
+  selectedId: string | null
+  playing: boolean
+  seconds: number
+  onUnavailable: () => void
 }
 
-export function Circuit3D({ geometry, drivers, driverStates, selectedId = null }: Circuit3DProps) {
-  const [cameraMode, setCameraMode] = useState<'top' | 'orbit'>('top')
+const query = '(prefers-reduced-motion: reduce)'
+const prefersReducedMotion = () => matchMedia(query).matches
+function subscribe(callback: () => void) {
+  const media = matchMedia(query)
+  media.addEventListener('change', callback)
+  return () => media.removeEventListener('change', callback)
+}
 
-  const spline = useMemo(() => {
-    const pts = geometry.centerline_xy
-    if (!pts || pts.length < 3) return null
-    return buildSpline(normalizePts(pts))
-  }, [geometry.centerline_xy])
-
-  return (
-    <div className="circuit3d">
-      <div className="circuit3d-toolbar">
-        <button
-          className={`circuit3d-btn${cameraMode === 'top' ? ' circuit3d-btn--active' : ''}`}
-          onClick={() => setCameraMode('top')}
-        >
-          Top
-        </button>
-        <button
-          className={`circuit3d-btn${cameraMode === 'orbit' ? ' circuit3d-btn--active' : ''}`}
-          onClick={() => setCameraMode('orbit')}
-        >
-          Orbit
-        </button>
-        <span className="circuit3d-label">3D · {geometry.centerline_xy?.length ?? 0} pts</span>
-      </div>
-      <Canvas
-        className="circuit3d-canvas"
-        camera={{ position: [0, 18, 0], fov: 50 }}
-        shadows
-        gl={{ antialias: true }}
-      >
-        <Scene
-          spline={spline}
-          bounds={geometry.bounds}
-          drivers={drivers}
-          driverStates={driverStates}
-          selectedId={selectedId}
-          cameraMode={cameraMode}
-        />
-      </Canvas>
-      {!spline && (
-        <div className="circuit3d-no-geometry">
-          No centerline geometry available for this session
-        </div>
-      )}
-    </div>
+function circuitModel(geometry: CircuitGeometry) {
+  const points = geometry.centerline_xy
+  if (points.length < 3 || points.some((point) => point.length !== 2 || !point.every(Number.isFinite))) return null
+  const minX = Math.min(...points.map((p) => p[0])), maxX = Math.max(...points.map((p) => p[0]))
+  const minY = Math.min(...points.map((p) => p[1])), maxY = Math.max(...points.map((p) => p[1]))
+  const extent = Math.max(maxX - minX, maxY - minY)
+  if (!extent) return null
+  const project = (x: number, y: number) => new THREE.Vector3(
+    (x - (minX + maxX) / 2) * 10 / extent, 0, (y - (minY + maxY) / 2) * 10 / extent,
   )
+  const spline = new THREE.CatmullRomCurve3(points.map(([x, y]) => project(x, y)), geometry.closed !== false, 'centripetal')
+  const samples = spline.getSpacedPoints(384)
+  function onTrack(x: number, y: number) {
+    const point = project(x, y)
+    let nearest = samples[0]
+    let heading = 0
+    let distance = Infinity
+    for (let i = 1; i < samples.length; i++) {
+      const a = samples[i - 1], b = samples[i], dx = b.x - a.x, dz = b.z - a.z
+      const length = dx * dx + dz * dz
+      if (length === 0) continue
+      const t = THREE.MathUtils.clamp(((point.x - a.x) * dx + (point.z - a.z) * dz) / length, 0, 1)
+      const px = a.x + t * dx, pz = a.z + t * dz
+      const squared = (point.x - px) ** 2 + (point.z - pz) ** 2
+      if (squared >= distance) continue
+      nearest = new THREE.Vector3(px, 0.15, pz)
+      heading = Math.atan2(dx, dz)
+      distance = squared
+    }
+    return { position: nearest, heading }
+  }
+  const origin = geometry.start_line?.xy
+  return { samples, onTrack, origin: origin?.length === 2 ? onTrack(origin[0], origin[1]) : null }
+}
+
+function roadGeometry(samples: THREE.Vector3[], left: number, right: number, height: number) {
+  const points: number[] = [], triangles: number[] = []
+  samples.forEach((point, i) => {
+    const before = samples[Math.max(0, i - 1)], after = samples[Math.min(samples.length - 1, i + 1)]
+    const normal = new THREE.Vector2(after.z - before.z, before.x - after.x).normalize()
+    for (const offset of [left, right]) points.push(point.x + offset * normal.x, height, point.z + offset * normal.y)
+    const j = i * 2
+    if (i) triangles.push(j - 2, j, j - 1, j - 1, j, j + 1)
+  })
+  const result = new THREE.BufferGeometry()
+  result.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+  result.setIndex(triangles)
+  result.computeVertexNormals()
+  return result
+}
+
+function Track({ model }: { model: NonNullable<ReturnType<typeof circuitModel>> }) {
+  const shapes = useMemo(() => [
+    roadGeometry(model.samples, -.23, .23, .01),
+    roadGeometry(model.samples, -.18, .18, .025),
+    roadGeometry(model.samples, -.012, .012, .035),
+  ], [model])
+  useEffect(() => () => shapes.forEach((shape) => shape.dispose()), [shapes])
+  return <>
+    {shapes.map((shape, i) => <mesh key={i} geometry={shape}>
+      <meshBasicMaterial color={['#aaa5ad', '#44434b', '#a6a1a8'][i]} side={THREE.DoubleSide} />
+    </mesh>)}
+    {model.origin && <mesh position={[model.origin.position.x, .045, model.origin.position.z]} rotation={[0, model.origin.heading, 0]}>
+      <boxGeometry args={[.34, .02, .06]} /><meshBasicMaterial color="#ff9f8f" />
+    </mesh>}
+  </>
+}
+
+function Car({ target, color, selected, smooth, seconds }: {
+  target: { position: THREE.Vector3; heading: number }; color: string
+  selected: boolean; smooth: boolean; seconds: number
+}) {
+  const mesh = useRef<THREE.Group>(null)
+  const previous = useRef<number | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (!mesh.current) return
+    if (!smooth || previous.current === undefined || seconds < previous.current || seconds - previous.current > 4) {
+      mesh.current.position.copy(target.position)
+      mesh.current.rotation.y = target.heading
+    }
+    previous.current = seconds
+  }, [seconds, smooth, target])
+  useFrame((_, delta) => {
+    const car = mesh.current
+    if (!car) return
+    const alpha = 1 - Math.exp(-delta * 20)
+    car.position.lerp(target.position, alpha)
+    const difference = Math.atan2(Math.sin(target.heading - car.rotation.y), Math.cos(target.heading - car.rotation.y))
+    car.rotation.y += difference * alpha
+  })
+  return <group ref={mesh} scale={selected ? 1.18 : 1}>
+    <mesh><boxGeometry args={[.15, .10, .37]} /><meshStandardMaterial color={color} /></mesh>
+    <mesh position={[0, -.02, .16]}><boxGeometry args={[.26, .065, .072]} /><meshBasicMaterial color={selected ? '#fff0e4' : color} /></mesh>
+    <mesh position={[0, -.015, -.15]}><boxGeometry args={[.25, .086, .09]} /><meshStandardMaterial color={color} /></mesh>
+    <mesh position={[0, .043, .012]}><boxGeometry args={[.075, .06, .14]} /><meshBasicMaterial color="#13202b" /></mesh>
+  </group>
+}
+
+function Camera({ view, reduce }: { view: 'top' | 'orbit'; reduce: boolean }) {
+  const { camera, size } = useThree()
+  const target = useMemo(() => view === 'top' ? new THREE.Vector3(0, 17, .01) : new THREE.Vector3(7, 11, 11), [view])
+  const transition = useRef<{ from: THREE.Vector3; elapsed: number } | null>(null)
+  const opened = useRef(false)
+  useLayoutEffect(() => {
+    Object.assign(camera, { zoom: Math.min(size.width, size.height) / 12.3 })
+    camera.updateProjectionMatrix()
+  }, [camera, size.height, size.width])
+  useLayoutEffect(() => {
+    if (!opened.current || reduce) {
+      camera.position.copy(target)
+      camera.lookAt(0, 0, 0)
+      opened.current = true
+    } else {
+      transition.current = { from: camera.position.clone(), elapsed: 0 }
+    }
+  }, [camera, reduce, target])
+  useFrame((_, dt) => {
+    const current = transition.current
+    if (!current) return
+    current.elapsed += dt
+    const fraction = Math.min(1, current.elapsed / .4)
+    camera.position.lerpVectors(current.from, target, 1 - (1 - fraction) ** 3)
+    camera.lookAt(0, 0, 0)
+    if (fraction === 1) transition.current = null
+  })
+  return view === 'orbit' && !reduce ? <OrbitControls enablePan={false} maxPolarAngle={Math.PI * .45} /> : null
+}
+
+function ContextMonitor({ onUnavailable }: { onUnavailable: () => void }) {
+  const { gl } = useThree()
+  useEffect(() => {
+    const canvas = gl.domElement
+    canvas.addEventListener('webglcontextlost', onUnavailable)
+    return () => canvas.removeEventListener('webglcontextlost', onUnavailable)
+  }, [gl, onUnavailable])
+  return null
+}
+
+function CanvasUnavailable({ onUnavailable }: { onUnavailable: () => void }) {
+  useEffect(() => { onUnavailable() }, [onUnavailable])
+  return null
+}
+
+export function Circuit3D({ geometry, drivers, driverStates, selectedId, playing, seconds, onUnavailable }: Circuit3DProps) {
+  const [view, setView] = useState<'top' | 'orbit'>('orbit')
+  const reduce = useSyncExternalStore(subscribe, prefersReducedMotion)
+  const model = useMemo(() => circuitModel(geometry), [geometry])
+  if (!model) return <CanvasUnavailable onUnavailable={onUnavailable} />
+  const selected = drivers.find(({ driver_id }) => driver_id === selectedId)
+  const focusedLocation = selected ? driverStates[selected.driver_id] : undefined
+  return <div className="circuit3d" aria-label="3D circuit view">
+    <div className="circuit3d-toolbar" role="group" aria-label="Camera">
+      <button type="button" className="circuit3d-btn" aria-pressed={view === 'orbit'} onClick={() => setView('orbit')}>Orbit</button>
+      <button type="button" className="circuit3d-btn" aria-pressed={view === 'top'} onClick={() => setView('top')}>Top</button>
+    </div>
+    <Canvas className="circuit3d-canvas" orthographic dpr={[1, 1.5]} camera={{ position: [7, 11, 11] }}
+      fallback={<p>3D requires canvas support.</p>}>
+      <color attach="background" args={['#1b1c22']} />
+      <fog attach="fog" args={['#1b1c22', 25, 52]} />
+      <ambientLight intensity={1.65} />
+      <directionalLight position={[3, 7, 6]} intensity={1.4} />
+      <gridHelper args={[36, 36, '#474750', '#34343d']} position={[0, -.11, 0]} />
+      <Camera view={view} reduce={reduce} />
+      <ContextMonitor onUnavailable={onUnavailable} />
+      <Track model={model} />
+      {drivers.map((driver) => {
+        const state = driverStates[driver.driver_id]
+        if (state?.track_x == null || state.track_y == null) return null
+        return <Car key={driver.driver_id} target={model.onTrack(state.track_x, state.track_y)}
+          color={/^[a-f\d]{6}$/i.test(driver.team_color) ? `#${driver.team_color}` : '#b1c4cb'}
+          selected={selectedId === driver.driver_id} seconds={seconds} smooth={playing && !reduce} />
+      })}
+    </Canvas>
+    <p className="circuit3d-caption">Estimated circuit and car positions</p>
+    {selected && <p className="circuit3d-focus"><span className="circuit3d-driver-label">{selected.acronym}</span>
+      {focusedLocation?.track_x == null || focusedLocation.track_y == null ? ' Location unavailable' : ' Highlighted on track'}
+    </p>}
+  </div>
 }

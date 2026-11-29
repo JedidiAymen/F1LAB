@@ -9,6 +9,10 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react'
+import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { BattleChart, BattleTyres } from '@/components/BattleChart'
+import { RaceLibrary, RaceStory, type RaceCatalogEntry } from '@/components/RaceStory'
+import { leadIn, raceMoments } from '@/lib/race-story'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -48,6 +52,7 @@ import {
   type TyreStint,
 } from '@/lib/session-context'
 import './App.css'
+import './FanRace.css'
 
 type Driver = {
   driver_id: string
@@ -117,15 +122,7 @@ type Manifest = {
   coverage: Record<string, unknown>
 }
 
-type CatalogEntry = {
-  slug: string
-  season: number
-  round: number
-  title: string
-  display_name: string
-  circuit: string
-  available: boolean
-}
+type CatalogEntry = RaceCatalogEntry
 const lapLabel = (value: number | null) =>
   value == null
     ? '—'
@@ -145,18 +142,32 @@ function subscribeToSmallScreen(callback: () => void) {
 }
 const isSmallScreen = () => window.matchMedia(smallScreen).matches
 
-function ReplayWorkspace({ slug, title, active }: { slug: string; title: string; active: boolean }) {
+type FanPlayer = { initialMoment: string | null; hideSpoilers: boolean }
+
+function ReplayWorkspace({ slug, title, active, fan }: { slug: string; title: string; active: boolean; fan?: FanPlayer }) {
   const base = `/api/v1/replay/${slug}`
   const [manifest, setManifest] = useState<Manifest | null>(null)
   const [state, setState] = useState<RaceState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [fork, setFork] = useState<ForkAnchor | null>(null)
+  const [pair, setPair] = useState<[string, string]>(['4', '81'])
+  const [fanDetails, setFanDetails] = useState(false)
+  const [threeDFailure, setThreeDFailure] = useState(false)
+  const fanEnabled = !!fan
+  const fanStart = useRef({ moment: fan?.initialMoment, hideSpoilers: fan?.hideSpoilers })
   const [threeDimensional, setThreeDimensional] = useState(false)
+  const fallback3D = useCallback(() => {
+    setThreeDimensional(false)
+    setThreeDFailure(true)
+  }, [])
   const [mobileDetail, setMobileDetail] = useState<'timing' | 'control'>('timing')
+  const fanContext = useRef<HTMLElement>(null)
+  const seekFade = useRef<Animation | null>(null)
   const forkButton = useRef<HTMLButtonElement>(null)
   const forkHeading = useRef<HTMLHeadingElement>(null)
   const mobile = useSyncExternalStore(subscribeToSmallScreen, isSmallScreen)
   const [time, setTime] = useState(0)
+  const furthestSeen = useRef(0)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -180,15 +191,31 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
         return response.json()
       })
       .then((data: Manifest) => {
+        if (controller.signal.aborted) return
         clock.current = new PlaybackClock(data.duration_seconds)
+        const start = data.race_control.find((event) => event.payload.message === 'SESSION STARTED')?.session_time_seconds ?? 0
+        const requested = !fanStart.current.hideSpoilers && fanEnabled
+          ? raceMoments(slug, data).find((moment) => moment.id === fanStart.current.moment) : undefined
+        const defaultPair: [string, string] = slug === 'monza-2025' ? ['4', '81']
+          : [data.drivers[0]?.driver_id ?? '', data.drivers[1]?.driver_id ?? '']
+        if (fanEnabled) {
+          const now = performance.now()
+          clock.current.seek(requested ? leadIn(requested, start) : start, now)
+          if (!requested && !fanStart.current.moment) clock.current.play(now)
+          const snapshot = clock.current.sample(now)
+          furthestSeen.current = snapshot.seconds
+          setTime(snapshot.seconds)
+          setPlaying(snapshot.playing)
+          setPair(requested?.drivers ?? defaultPair)
+        }
         setManifest(data)
-        setSelectedId(data.drivers[0]?.driver_id ?? null)
+        setSelectedId((fanEnabled ? requested?.drivers?.[0] ?? defaultPair[0] : data.drivers[0]?.driver_id) || null)
       })
       .catch((e) => {
         if (e.name !== 'AbortError') setError(String(e))
       })
     return () => controller.abort()
-  }, [base])
+  }, [base, fanEnabled, slug])
 
   const referenceTelemetryAvailable =
     manifest?.telemetry_comparisons.some((comparison) => comparison.available) ?? false
@@ -259,16 +286,17 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
     if (fork) return
     const now = performance.now()
     if (pause) clock.current.pause(now)
-    clock.current.seek(seconds, now)
+    clock.current.seek(fan?.hideSpoilers ? Math.min(seconds, furthestSeen.current) : seconds, now)
     const snapshot = clock.current.sample(now)
     setTime(snapshot.seconds)
     setPlaying(snapshot.playing)
-  }, [fork])
+  }, [fork, fan?.hideSpoilers])
 
   useEffect(() => {
     if (!manifest) return
     const tick = () => {
       const snapshot = clock.current.sample(performance.now())
+      furthestSeen.current = Math.max(furthestSeen.current, snapshot.seconds)
       setTime(snapshot.seconds)
       setPlaying(snapshot.playing)
     }
@@ -374,6 +402,35 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
     (event) => event.payload.message === 'SESSION STARTED',
   )?.session_time_seconds
 
+  const moments = useMemo(() => fanEnabled && manifest ? raceMoments(slug, manifest) : [], [fanEnabled, manifest, slug])
+  const shownMoments = fan?.hideSpoilers ? moments.filter((moment) => moment.seconds <= time) : moments
+  const previousMoment = shownMoments.findLast((moment) => leadIn(moment, raceStart ?? 0) < time - 0.5)
+  const nextMoment = shownMoments.find((moment) => leadIn(moment, raceStart ?? 0) > time + 0.5)
+  const playMoment = (moment: (typeof moments)[number]) => {
+    if (fork) return
+    seek(leadIn(moment, raceStart ?? 0), true)
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      seekFade.current?.cancel()
+      seekFade.current = fanContext.current?.animate([{ opacity: .65 }, { opacity: 1 }],
+        { duration: 180, easing: 'ease-out' }) ?? null
+    }
+    if (moment.drivers) {
+      setSelectedId(moment.drivers[0])
+      setPair(moment.drivers)
+    } else if (moment.driverId) {
+      setSelectedId(moment.driverId)
+      setPair((old) => [moment.driverId!, old.find((id) => id !== moment.driverId) ?? ''])
+    }
+  }
+  const selectFanDriver = (id: string) => {
+    setSelectedId(id)
+    if (fanEnabled) setPair((old) => {
+      if (old[0] === id) return old
+      if (old[1] === id) return [id, old[0]]
+      return [id, old[1]]
+    })
+  }
+
   const openFork = useCallback(() => {
     if (!selected) return
     const now = performance.now()
@@ -383,16 +440,27 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
     setPlaying(false)
     setFork({ driverId: selected.driver_id, driverName: selected.name, seconds: snapshot.seconds })
   }, [selected])
+  const battlePanel = fan && manifest && <BattleChart slug={slug} drivers={manifest.drivers} pair={pair}
+    setPair={(next) => { setPair(next); setSelectedId(next[0]) }} seconds={time}
+    raceStart={raceStart ?? 0} moments={shownMoments} onSeek={(target) => seek(target, true)} hideSpoilers={fan.hideSpoilers} />
   const shownStatus = state?.track_status
     ? trackStatusLabels[state.track_status.signal.status] : 'Unconfirmed'
 
   return (
-    <main className="race-desk" data-replay-session={slug}>
+    <main className={fan ? "race-desk fan-player" : "race-desk"} data-replay-session={slug} data-fan-details={fanDetails}>
       <div className="desk-session">
         <div className="desk-session-title">
           <h1>{title}</h1>
           <span>Race replay</span>
-          {raceStart != null && time < raceStart && (
+          {fan && <Button variant="link" size="xs" onClick={() => {
+            if (fork) return
+            const now = performance.now()
+            clock.current.seek(raceStart ?? 0, now)
+            clock.current.play(now)
+            setTime(raceStart ?? 0)
+            setPlaying(true)
+          }}>Play from start</Button>}
+          {!fan && raceStart != null && time < raceStart && (
             <Button variant="link" size="xs" onClick={() => seek(raceStart, true)}>Jump to race start</Button>
           )}
         </div>
@@ -428,6 +496,13 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
           </div>
         ) : (
           <>
+            {fan && <div className="fan-player-nav">
+              <div className="fan-moment-step">
+                <Button variant="ghost" size="sm" disabled={!previousMoment} onClick={() => previousMoment && playMoment(previousMoment)}><ChevronLeft /> Previous moment</Button>
+                <Button variant="ghost" size="sm" disabled={!nextMoment} onClick={() => nextMoment && playMoment(nextMoment)}>Next moment <ChevronRight /></Button>
+              </div>
+              <Button variant="outline" size="sm" aria-pressed={fanDetails} onClick={() => setFanDetails((value) => !value)}>{fanDetails ? 'Hide timing details' : 'Show timing details'}</Button>
+            </div>}
             <div className="desk-grid" data-mobile-detail={mobileDetail}>
               <div className="desk-mobile-detail" role="group" aria-label="Race details">
                 <button type="button" aria-pressed={mobileDetail === 'timing'} onClick={() => setMobileDetail('timing')}>Timing</button>
@@ -456,7 +531,7 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
                       <button
                         key={driver.driver_id}
                         type="button"
-                        onClick={() => setSelectedId(driver.driver_id)}
+                        onClick={() => selectFanDriver(driver.driver_id)}
                         aria-pressed={active}
                         aria-label={`${driver.acronym} ${driver.name}, position ${s?.position ?? 'unavailable'}, ${s?.tyre_compound?.toLowerCase() ?? 'unknown'} tyres`}
                         className={`timing-row${active ? ' active' : ''}`}
@@ -492,22 +567,24 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
                   Position: latest provider observation · gaps may expire
                 </div>
               </section>
-              <Tabs defaultValue="track" className="desk-display">
+              <Tabs key={fan?.hideSpoilers ? 'hidden-outcomes' : fan ? 'fan' : 'desk'} defaultValue="track" className="desk-display">
                 <TabsList variant="line" aria-label="Race view">
-                  <TabsTrigger value="track">Track</TabsTrigger>
-                  <TabsTrigger value="trace">Race trace</TabsTrigger>
-                  <TabsTrigger value="telemetry">Compare laps</TabsTrigger>
+                  <TabsTrigger value="track">{fan ? 'Circuit' : 'Track'}</TabsTrigger>
+                  {(!fan || (fanDetails && !fan.hideSpoilers)) && <TabsTrigger value="trace">Race trace</TabsTrigger>}
+                  {(!fan || !fan.hideSpoilers) && <TabsTrigger value="telemetry">Compare laps</TabsTrigger>}
                 </TabsList>
                 <TabsContent value="track" className="desk-display-body desk-track-view">
                   <Button variant="outline" size="sm" className="desk-map-toggle"
-                    aria-pressed={threeDimensional} onClick={() => setThreeDimensional((value) => !value)}>
+                    aria-pressed={threeDimensional} onClick={() => { setThreeDFailure(false); setThreeDimensional((value) => !value) }}>
                     {threeDimensional ? 'Show 2D map' : 'Open 3D view'}
                   </Button>
+                  {threeDFailure && <p role="status" className="fan-3d-notice">3D is unavailable on this device. The replay is showing the 2D circuit.</p>}
                   {threeDimensional ? <Circuit3D geometry={manifest.geometry} drivers={manifest.drivers}
-                    driverStates={state?.drivers ?? {}} selectedId={selectedId} />
-                    : <TrackMap manifest={manifest} state={state} playing={playing} selectedId={selectedId} onSelect={setSelectedId} />}
+                    driverStates={state?.drivers ?? {}} selectedId={selectedId} playing={playing}
+                    seconds={state?.session_time_seconds ?? 0} onUnavailable={fallback3D} />
+                    : <TrackMap manifest={manifest} state={state} playing={playing} selectedId={selectedId} onSelect={selectFanDriver} />}
                 </TabsContent>
-                <TabsContent value="trace" className="desk-display-body">
+                {(!fan || (fanDetails && !fan.hideSpoilers)) && <TabsContent value="trace" className="desk-display-body">
                   <PositionChart
                     slug={slug}
                     drivers={manifest.drivers ?? []}
@@ -516,8 +593,8 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
                     onSelect={setSelectedId}
                     onSeek={(target) => seek(target, true)}
                   />
-                </TabsContent>
-                <TabsContent value="telemetry" className="desk-display-body">
+                </TabsContent>}
+                {(!fan || !fan.hideSpoilers) && <TabsContent value="telemetry" className="desk-display-body">
                   <TelemetryPanel
                     seconds={state?.session_time_seconds ?? 0}
                     clockOriginUtc={manifest.clock_origin_utc}
@@ -525,6 +602,7 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
                     available={telemetryAvailable}
                     loading={telemetryLoading}
                     error={telemetryError}
+                    simplified={fanEnabled}
                     controls={telemetryLibrary && telemetryInitialSelection ? <TelemetrySelection
                       library={telemetryLibrary}
                       initialSelection={telemetryInitialSelection}
@@ -537,8 +615,25 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
                       seek(seconds, true)
                     }}
                   />
-                </TabsContent>
+                </TabsContent>}
               </Tabs>
+              {fan && !fanDetails && <aside ref={fanContext} className="fan-race-context" aria-label="Race context">
+                <div className="fan-follow">
+                  <p>Following</p>
+                  <select aria-label="Follow driver" value={selectedId ?? ''} onChange={(event) => selectFanDriver(event.target.value)}>
+                    {manifest.drivers.map((driver) => <option value={driver.driver_id} key={driver.driver_id}>{driver.name}</option>)}
+                  </select>
+                  <div><span>{current?.position ? `P${current.position}` : 'Position pending'}</span><span>{current?.tyre_compound ? `${current.tyre_compound.toLowerCase()} tyres` : 'Tyres unavailable'}</span></div>
+                </div>
+                {battlePanel}
+                <div className="fan-player-moments">
+                  <h2>Key moments</h2>
+                  {shownMoments.map((moment) => <button type="button" key={moment.id} onClick={() => playMoment(moment)}>
+                    <span>{moment.lap ? `Lap ${moment.lap}` : 'Finish'}</span><strong>{moment.title}</strong><Play size={14} />
+                  </button>)}
+                  {!shownMoments.length && <p>Moments appear as the race unfolds.</p>}
+                </div>
+              </aside>}
               <aside className="right-column">
                 {fork && !mobile ? <section className="desk-fork panel" aria-label="Pit strategy fork">
                   <div className="panel-heading"><h2 ref={forkHeading} tabIndex={-1}>Pit strategy fork</h2>
@@ -604,7 +699,7 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
                         )}
                       </b>
                     </div>
-                    {manifest.strategy_fork_available && <div className="desk-fork-action">
+                    {manifest.strategy_fork_available && !fan?.hideSpoilers && <div className="desk-fork-action">
                       <Button ref={forkButton} size="sm" onClick={() => openFork()} disabled={!selected}>
                         Fork strategy here
                       </Button>
@@ -665,7 +760,7 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
                       seconds={state?.session_time_seconds ?? 0}
                       observation={state?.weather ?? null}
                       available={manifest.capabilities.includes('weather')}
-                      changes={manifest.weather_changes}
+                      changes={fan?.hideSpoilers ? manifest.weather_changes.filter((event) => event.session_time_seconds <= time) : manifest.weather_changes}
                       onSeek={(seconds) => seek(seconds, true)}
                     />
                   </details>
@@ -763,13 +858,13 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
                   }
                 />
                 <div className="desk-markers" aria-label="Replay event markers">
-                  {manifest.race_control.filter((event) => event.payload.flag).map((event) => (
+                  {manifest.race_control.filter((event) => event.payload.flag && (!fan?.hideSpoilers || event.session_time_seconds <= time)).map((event) => (
                     <button type="button" key={event.event_id} className="desk-marker"
                       style={{ left: `${100 * event.session_time_seconds / manifest.duration_seconds}%` }}
                       aria-label={`Seek to flag at ${secondsLabel(event.session_time_seconds)}`}
                       title={event.payload.message} onClick={() => seek(event.session_time_seconds, true)} />
                   ))}
-                  {(manifest.pit_markers ?? []).filter((event) => event.driver_id === selectedId).map((event) => (
+                  {(manifest.pit_markers ?? []).filter((event) => event.driver_id === selectedId && (!fan?.hideSpoilers || event.seconds <= time)).map((event) => (
                     <button type="button" key={event.event_id} className="desk-marker desk-pit-marker"
                       style={{ left: `${100 * event.seconds / manifest.duration_seconds}%` }}
                       aria-label={`Selected driver pit stop on lap ${event.lap}`}
@@ -778,6 +873,11 @@ function ReplayWorkspace({ slug, title, active }: { slug: string; title: string;
                 </div>
               </div>
             </section>
+            {fan && <div className="fan-data-panels">
+              {fanDetails && battlePanel}
+              <BattleTyres drivers={manifest.drivers} pair={pair} stints={state?.drivers ?? {}}
+                laps={manifest.scheduled_laps} moments={shownMoments} onSeek={(target) => seek(target, true)} />
+            </div>}
           </>
         )}
     </main>
@@ -796,10 +896,11 @@ const researchViews = {
 type ResearchView = keyof typeof researchViews
 type Workspace = 'replay' | 'strategy' | 'research'
 
-function App() {
+function AnalysisDesk() {
+  const location = useLocation()
   const [sessions, setSessions] = useState<CatalogEntry[]>([])
   const [slug, setSlug] = useState('monza-2025')
-  const [workspace, setWorkspace] = useState<Workspace>('replay')
+  const [workspace, setWorkspace] = useState<Workspace>(() => new URLSearchParams(location.search).get('analysis') === 'research' ? 'research' : 'replay')
   const [research, setResearch] = useState<ResearchView>('research')
   const [strategy, setStrategy] = useState<'compare' | 'whatif'>('compare')
   const back = () => setWorkspace('replay')
@@ -818,7 +919,7 @@ function App() {
 
   return <div className="workstation desk-shell">
     <header className="desk-header">
-      <span className="desk-brand">F1LAB</span>
+      <Link className="desk-brand" to="/">F1LAB</Link>
       <Select items={sessions.map((session) => ({ value: session.slug, label: session.title }))}
         value={slug} onValueChange={(value) => { if (value) setSlug(value) }}>
         <SelectTrigger aria-label="Historical session" className="desk-session-select"><SelectValue /></SelectTrigger>
@@ -868,4 +969,59 @@ function App() {
   </div>
 }
 
-export default App
+function FanRoutes() {
+  const [sessions, setSessions] = useState<CatalogEntry[]>([])
+  const [failed, setFailed] = useState(false)
+  const [hideSpoilers, setHideSpoilers] = useState(() => {
+    try { return localStorage.getItem('f1lab-hide-spoilers') === 'true' } catch { return false }
+  })
+  const location = useLocation()
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/v1/replays', { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error('Races unavailable')
+        return response.json()
+      })
+      .then(setSessions)
+      .catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => controller.abort()
+  }, [])
+  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
+  const toggleSpoilers = () => {
+    const next = !hideSpoilers
+    setHideSpoilers(next)
+    try { localStorage.setItem('f1lab-hide-spoilers', String(next)) } catch { /* in-memory preference still applies */ }
+  }
+  return <Routes>
+    <Route path="/" element={<RaceLibrary sessions={sessions} failed={failed} />} />
+    <Route path="/race/:slug" element={<FanRaceRoute sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
+    <Route path="/race/:slug/watch" element={<FanRaceRoute watch sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
+    <Route path="/race-control" element={<AnalysisDesk />} />
+    <Route path="*" element={<main className="fan-paper paper-section"><h1>Page unavailable</h1><Link to="/">Go to the race library</Link></main>} />
+  </Routes>
+}
+
+function FanRaceRoute({ sessions, failed, hideSpoilers, toggleSpoilers, watch }: {
+  sessions: CatalogEntry[]; failed: boolean; hideSpoilers: boolean; toggleSpoilers: () => void; watch?: boolean
+}) {
+  const { slug } = useParams()
+  const location = useLocation()
+  const race = sessions.find((entry) => entry.slug === slug)
+  if (!race) return <main className="fan-paper paper-section">
+    <h1>{sessions.length || failed ? 'Race unavailable' : 'Finding race…'}</h1><Link to="/">All races</Link>
+  </main>
+  if (!watch || !race.available) return <RaceStory race={race} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />
+  return <div className="workstation desk-shell fan-player-shell">
+    <header className="fan-watch-header">
+      <Link to={`/race/${race.slug}`} aria-label="Back to race story"><ChevronLeft size={17} /> Race story</Link>
+      <Link className="fan-watch-brand" to="/">F1LAB</Link>
+      <button type="button" aria-pressed={hideSpoilers} onClick={toggleSpoilers}>Hide spoilers</button>
+    </header>
+    <ReplayWorkspace key={`${race.slug}${location.search}`} slug={race.slug} title={`${race.display_name} ${race.season}`} active
+      fan={{ initialMoment: new URLSearchParams(location.search).get('moment'), hideSpoilers }} />
+  </div>
+}
+export default function App() {
+  return <BrowserRouter><FanRoutes /></BrowserRouter>
+}

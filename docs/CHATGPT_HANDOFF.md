@@ -1,5 +1,9 @@
 # F1LAB handoff — current checkpoint, 2026-11-29
 
+## Fan-first race stories
+
+The default entry is a race library, with an authored Monza story and a shared-clock player at `/race/:slug/watch`. The fan player has a signed two-driver gap chart, tyre strategy, optional 3D, persistent spoiler preference and simplified telemetry. Monaco and São Paulo use local source-backed moments. Analysis remains at `/race-control`. The Monza lap-46 moment starts paused at 4055.629 s and its pit marker seeks to 4070.629 s. See [the fan race guide](FAN_RACE_EXPERIENCE.md) for map and model limitations, screenshots, recordings and reproduction. [Test evidence](TEST_EVIDENCE.md) records verification.
+
 ## Race engineering workstation
 
 Branch `feat/race-engineering-workstation` starts from `0b9c14b46cd6de7a03c1d983e1def95edf3d9c6e`. The shared Race Control, Strategy and Research shell is implemented. Race Control shows a viewport-fitted source map, compact timing, driver inspector and permanent replay transport. Track, Race trace and Compare laps share the existing clock. The selected driver and paused time persist on workspace changes. Compare laps now offers linked estimated distance segments.

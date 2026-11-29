@@ -447,3 +447,8 @@ All metrics/units/caveats/reproduction are in `research/DRIVER_DNA.md`.
 - `apps/web/src/App.tsx` owns the shell, persistent Race Control view, shared clock, track/trace/compare tabs and fork trigger. `components/TrackMap.tsx` observes the available map size and keeps one projection for the circuit, cars and trails. `components/TelemetryPanel.tsx` uses `distanceSegments` over the existing comparison grid to seek via the reference lap timestamp.
 - `components/ReplayStrategyFork.tsx` fetches the fork context, submits the selected stop and displays a solid recorded series, dashed simulated series and lap-level timings. The desktop inspector and mobile sheet share the same component and keep playback paused.
 - `api.py` serves typed GET and POST operations through the existing cached replay loader. `strategy/replay_fork.py` resolves the lap event and advances tyre state in a five-lap green-flag comparison. `strategy/simulator.py` owns the shared pace formula. Source durations and IDs remain nullable and source-derived. See [the reproduction guide](RACE_ENGINEERING_WORKSTATION.md).
+
+
+## Fan race experience
+
+RaceStory and race-story.ts resolve authored copy against manifest events. App.tsx routes the race library and connects chapter seeks to the existing PlaybackClock. BattleChart renders the timeline’s additive battle_gaps output and snapshot tyre stints. Circuit3D builds scene geometry and camera render transitions on the shared replay position. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)

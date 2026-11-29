@@ -32,6 +32,7 @@ def test_timeline_shape_and_final_instant(tmp_path):
     assert out["times"] == [0.0, 30.0, 60.0, 90.0, 100.0]  # always ends at the pack end
     assert [d["driver_id"] for d in out["drivers"]] == ["1", "2"]
     assert all(len(d["positions"]) == len(out["times"]) == len(d["gaps"]) for d in out["drivers"])
+    assert all(d["battle_gaps"] == [None] * len(out["times"]) for d in out["drivers"])
 
 
 def test_timeline_rejects_out_of_range_step(tmp_path):

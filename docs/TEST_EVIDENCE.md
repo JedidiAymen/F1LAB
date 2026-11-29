@@ -621,3 +621,10 @@ Environment is Python 3.12.14, uv 0.12.17, Node 22.23.2, npm 10.9.8 and Playwrig
 | `git diff --check` | PASS |
 
 Real local replay evidence covers Monza 2025, Monaco 2023 and São Paulo 2024. The Monza fork uses five recorded lap durations and verifies source lap 37 against simulated lap 36. Synthetic tests verify cutoff selection, tyre continuity, absent timing, POST validation and that perturbing later observations changes only the recorded series. The browser test covers both the desktop inspector and mobile sheet, linked distance segment seeking and context preservation. Reviewed screenshots at 1440×900, 1280×800 and 390×844 are linked in [the demo guide](RACE_ENGINEERING_WORKSTATION.md). Deferred Three.js emits its existing deprecation and bundle size warnings. The comparison is retrospective and uses Monza-informed coefficients.
+
+## Fan race experience
+
+- `.venv/bin/pytest -q -W ignore` passed 271 tests with 11 skips. `.venv/bin/pytest -q tests/test_timeline.py` passed all three tests after the missing-data assertion was added.
+- `.venv/bin/ruff check src tests scripts` and `.venv/bin/mypy src/f1_racelab` passed. From `apps/web`, `npm run lint`, `npm run test:unit` and `npm run build` passed with 18 Node tests. Vite reports the large deferred Three.js chunk.
+- From `apps/web`, `F1LAB_E2E_WEB_PORT=5193 F1LAB_E2E_API_PORT=8023 npm run test:e2e` passed all 30 Chromium tests in 1.2 minutes. The browser evidence used the real local Monza, Monaco and São Paulo packs. The no-WebGL test deliberately blocks context creation and checks that the 2D race remains at the same time.
+- Ran the three fan tests separately on ports 5194 and 8024 and captured final desktop and mobile images and normal/reduced motion videos. See [the demo guide](FAN_RACE_EXPERIENCE.md). No formal fan usability study or frame rate benchmark was performed.

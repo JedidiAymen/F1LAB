@@ -517,3 +517,8 @@ unmerged; missing metadata findings are documented without changing its inputs.
 ## 2026-11-29 — Monza replay fork demonstration
 
 OpenF1 v1 session 9912, driver 1, fork after lap 34, hard tyres fitted at the end of simulated lap 36. Recorded source stop on lap 37. Five lap durations scored descriptively, with cumulative simulated minus recorded time −5.091 s through lap 39. Same-race parameterization and deterministic green-flag assumptions make this a retrospective example. Synthetic missing-timing and future-observation perturbations check branch behavior. [Reproduction and evidence](RACE_ENGINEERING_WORKSTATION.md).
+
+
+## Fan race experience
+
+The Monza 2025 fan walkthrough uses five OpenF1-backed moments. The Norris lap-46 chapter uses stop event openf1:9912:pit_stop:15, observed at 4070.629 session seconds. The replay cue is 4055.629 s. This is a real replay check. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)

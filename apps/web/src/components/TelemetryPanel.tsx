@@ -12,19 +12,21 @@ const PLOT = { left: 74, right: 980, top: 40, bottom: 166, deltaTop: 218, deltaB
 const formatSeconds = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(3)} s`
 const formatValue = (value: number | null) => value === null ? 'Unavailable' : Number.isInteger(value) ? String(value) : value.toFixed(1)
 
-export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available, loading, error, controls, onSeek }: {
+export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available, loading, error, controls, onSeek, simplified = false }: {
   seconds: number
   clockOriginUtc: string
   comparison: LapComparison | null
   available: boolean
   loading: boolean
   error: string | null
+  simplified?: boolean
   controls?: ReactNode
   onSeek: (seconds: number) => void
 }) {
   const [segmentIndex, setSegmentIndex] = useState<number | null>(null)
   const segments = useMemo(() => distanceSegments(comparison?.samples ?? []), [comparison])
   const segment = segmentIndex == null ? undefined : segments[segmentIndex]
+  const [expandedChannels, setExpandedChannels] = useState(false)
   const [channelId, setChannelId] = useState<TelemetryChannelId>('speed')
   const channel = TELEMETRY_CHANNELS.find((entry) => entry.id === channelId)!
   const cursor = comparison ? comparisonCursorAtSessionTime(comparison, clockOriginUtc, seconds) : null
@@ -77,8 +79,12 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
           <Tabs value={channelId} onValueChange={(value) => setChannelId(value as TelemetryChannelId)} className="telemetry-channel-tabs">
             <div className="telemetry-channel-controls">
               <TabsList aria-label="Telemetry channel" variant="line">
-                {TELEMETRY_CHANNELS.map((entry) => <TabsTrigger key={entry.id} value={entry.id}>{entry.label}</TabsTrigger>)}
+                {TELEMETRY_CHANNELS.filter((entry) => !simplified || expandedChannels || entry.id === 'speed').map((entry) => <TabsTrigger key={entry.id} value={entry.id}>{entry.label}</TabsTrigger>)}
               </TabsList>
+              {simplified && <Button size="xs" variant="ghost" aria-pressed={expandedChannels} onClick={() => {
+                if (expandedChannels) setChannelId('speed')
+                setExpandedChannels((value) => !value)
+              }}>{expandedChannels ? 'Show speed only' : 'More telemetry'}</Button>}
               <span>{channel.discrete ? 'PREVIOUS SOURCE VALUE · STEP TRACE' : 'LINEAR INTERPOLATION'} · {channel.unit}</span>
             </div>
             <TabsContent value={channelId} className="telemetry-chart-wrap">
@@ -168,7 +174,7 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
             </div>}
             <p className="panel-note">Equal windows over estimated lap distance. Transitions use adjacent source readings.</p>
           </details>
-          {cursor && <div className="telemetry-channel-readouts">
+          {cursor && (!simplified || expandedChannels) && <div className="telemetry-channel-readouts">
             <table aria-label="Canonical telemetry cursor readings">
               <thead><tr><th scope="col">CHANNEL</th><th scope="col">#{comparison.lap_a.driver_number}</th><th scope="col">#{comparison.lap_b.driver_number}</th><th scope="col">SOURCE UNITS</th></tr></thead>
               <tbody>{TELEMETRY_CHANNELS.map((entry) => <tr key={entry.id} data-channel={entry.id}>

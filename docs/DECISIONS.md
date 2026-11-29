@@ -387,3 +387,8 @@ The old 2/8 LLM result and scripted 200/200 remain separate.
 ## 2026-11-29 — Replay-led pit decisions
 
 Keep one playback clock while the driver, inspector and display tabs change. The Monza strategy preview resolves its fork on the server. Future recorded laps belong to the comparison and cannot affect simulated steps. Return null cumulative deltas after the first missing recorded lap. Bound the first comparison to five laps and use a fixed green-flag model with same-race coefficients disclosed. [Workstation demo and references](RACE_ENGINEERING_WORKSTATION.md).
+
+
+## Fan race experience
+
+The race story is the default entry. Analysis stays at /race-control. Chapter and chart interactions seek the existing clock. Use a signed pairwise gap from comparable same-time observations and suppress future chart samples in spoiler mode. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)
