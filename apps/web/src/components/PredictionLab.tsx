@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ChevronDown, CircleAlert, FlaskConical } from 'lucide-react'
+import { ChevronDown, CircleAlert, FlaskConical } from 'lucide-react'
 import { ForecastPanel } from './ForecastPanel'
 import './PredictionLab.css'
 
@@ -64,7 +64,7 @@ const displayMetric = (value: number | undefined, digits = 2) =>
   value == null || !Number.isFinite(value) ? '—' : value.toFixed(digits)
 const eventKey = (event: Weekend) => `${event.year}:${event.round}:${event.split}`
 
-export function PredictionLab({ onBack }: { onBack: () => void }) {
+export function PredictionLab() {
   const [manifest, setManifest] = useState<Manifest | null>(null)
   const [result, setResult] = useState<EventResult | null>(null)
   const [selectedKey, setSelectedKey] = useState('')
@@ -137,19 +137,6 @@ export function PredictionLab({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="workstation prediction-workstation">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">F<span>1</span></div>
-          <div className="brand-name">LAB <span>/ RACE INTELLIGENCE</span></div>
-        </div>
-        <div className="session-id prediction-top-id">
-          <FlaskConical size={15} />
-          <span>HISTORICAL PREDICTION LAB</span>
-        </div>
-        <button className="prediction-back" type="button" onClick={onBack}>
-          <ArrowLeft size={15} /> Race Control
-        </button>
-      </header>
 
       <main className="prediction-main">
         <div className="prediction-heading">

@@ -10,8 +10,9 @@
 .research-heading h1 { margin: 14px 0 6px; font-size: clamp(26px, 3vw, 40px); letter-spacing: -.04em; }
 .research-observatory p { max-width: 78ch; color: var(--muted-foreground); font-size: 13px; line-height: 1.65; margin: 8px 0 16px; }
 .research-status { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted-foreground); }
-.research-verdict { margin: 20px 0; padding: 22px 24px; border-left: 3px solid var(--primary); background: var(--card); }
-.research-verdict strong { font-size: 38px; font-weight: 500; letter-spacing: -.04em; }
+.research-verdict { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px 18px; margin: 14px 0; padding: 13px 0; border-block: 1px solid var(--border); }
+.research-verdict strong { font-size: 27px; font-weight: 570; letter-spacing: -.04em; }
+.research-verdict p { margin: 3px 0 0; }
 .research-observatory h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
 .research-observatory h3 { font-size: 14px; margin: 24px 0 12px; }
 .research-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }

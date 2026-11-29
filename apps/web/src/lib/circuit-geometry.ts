@@ -38,7 +38,7 @@ export type CircuitProjection = {
   lapOrigin: [number, number] | null
 }
 
-export function projectCircuit(geometry: CircuitGeometry): CircuitProjection | null {
+export function projectCircuit(geometry: CircuitGeometry, width = 900, height = 530): CircuitProjection | null {
   const points = geometry.centerline_xy
   if (points.length < 2 || points.some((point) => point.length !== 2 || !point.every(Number.isFinite))) return null
   const xs = points.map((point) => point[0])
@@ -48,12 +48,13 @@ export function projectCircuit(geometry: CircuitGeometry): CircuitProjection | n
   if (Math.max(...xs) === minX && Math.max(...ys) === minY) return null
   const spanX = Math.max(1, Math.max(...xs) - minX)
   const spanY = Math.max(1, Math.max(...ys) - minY)
-  const scale = Math.min(820 / spanX, 450 / spanY)
-  const offsetX = (900 - spanX * scale) / 2
-  const offsetY = (530 - spanY * scale) / 2
+  const padding = Math.min(80, width * 0.2, height * 0.2)
+  const scale = Math.min((width - padding) / spanX, (height - padding) / spanY)
+  const offsetX = (width - spanX * scale) / 2
+  const offsetY = (height - spanY * scale) / 2
   const project = (x: number, y: number): [number, number] => [
     offsetX + (x - minX) * scale,
-    530 - offsetY - (y - minY) * scale,
+    height - offsetY - (y - minY) * scale,
   ]
   const origin = geometry.start_line?.xy
   return {

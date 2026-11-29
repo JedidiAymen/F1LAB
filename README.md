@@ -26,6 +26,10 @@ git-ignored (OpenF1 terms are non-commercial, see
 | Research & reliability | Saved forecast comparisons, season bias, input drift, provenance and agent traces | Reuses inspected experiments; no fresh holdout or live drift claim. |
 | RaceVision / Radio / Corner Intelligence | Not implemented | Camera-source audit exists; no detector, tracking or corner-model scores. |
 
+## Race engineering workstation
+
+Race Control keeps the circuit, timing tower, driver inspector and replay controls in view. Explore race trace and lap comparisons from the same timeline, or open **Fork strategy here** in the 2025 Monza replay to compare a simulated pit call with recorded lap timing. See the [desktop and mobile previews and demo steps](docs/RACE_ENGINEERING_WORKSTATION.md).
+
 ## Start the containerized workstation
 
 ```bash

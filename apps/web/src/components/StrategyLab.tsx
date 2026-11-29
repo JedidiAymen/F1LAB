@@ -251,7 +251,7 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
       <header className="strategy-lab-header">
         <h2>Strategy Lab</h2>
         <span className="strategy-lab-meta">
-          {sessionSlug} · {info.scheduled_laps} laps · base {info.base_lap_time_s.toFixed(3)}s
+          {info.scheduled_laps} laps · Base pace {info.base_lap_time_s.toFixed(3)} s
           {info.safety_car_laps.length > 0 && ` · SC laps ${info.safety_car_laps.join(',')}`}
         </span>
       </header>
@@ -265,7 +265,7 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
             className={`strategy-lab-tab${activeTab === t ? ' strategy-lab-tab--active' : ''}`}
             onClick={() => setActiveTab(t)}
           >
-            {t === 'best' ? 'Best Strategies' : t === 'compare' ? 'Custom Compare' : 'Monte Carlo'}
+            {t === 'best' ? 'Find strategies' : t === 'compare' ? 'Compare strategies' : 'Monte Carlo'}
           </button>
         ))}
       </div>
@@ -311,7 +311,7 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
               onClick={runBest}
               disabled={bestLoading || selectedCompounds.length === 0}
             >
-              {bestLoading ? 'Simulating…' : 'Find Best Strategies'}
+              {bestLoading ? 'Simulating…' : 'Find strategies'}
             </button>
           </div>
           {bestError && <p className="strategy-lab-error">{bestError}</p>}
@@ -343,7 +343,7 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
             onClick={runCompare}
             disabled={compareLoading}
           >
-            {compareLoading ? 'Simulating…' : 'Compare Strategies'}
+            {compareLoading ? 'Simulating…' : 'Compare strategies'}
           </button>
           {compareError && <p className="strategy-lab-error">{compareError}</p>}
           {compareResults && <StrategyTable rows={compareResults} />}

@@ -1,7 +1,7 @@
 """What-if / counterfactual race branch engine.
 
-A 'branch' forks a real historical race at a chosen lap.  Laps 1..fork_lap use
-measured times from the replay pack; laps fork_lap+1..end are simulated.
+A 'branch' forks a real historical race at a chosen lap. Laps 1..fork_lap use
+recorded times or explicitly marked fallback estimates; laps fork_lap+1..end are simulated.
 The two segments are stitched into one continuous timeline so strategy
 comparisons are valid.
 
@@ -46,7 +46,7 @@ from f1_racelab.strategy.simulator import (
 PACK_ROOT = Path(__file__).resolve().parents[3] / 'data/processed/replay_packs'
 
 BRANCH_LIMITS = (
-    'Historical segment uses measured lap times; noise/SC/traffic are embedded.',
+    'The shared prefix uses recorded lap times and labels circuit-baseline estimates for gaps.',
     'Simulated segment uses model coefficients, not the driver\'s real-day pace.',
     'Rivals\' strategies are unchanged; no rival response is simulated.',
     'Spliced cumulative time inherits measurement noise at the fork lap.',
@@ -67,7 +67,7 @@ class BranchLap(BaseModel):
     cumulative_race_time_s: float = Field(ge=0.0)
     pitted_this_lap: bool = False
     pit_loss_s: float = 0.0
-    estimation: Literal['historical', 'simulated']
+    estimation: Literal['historical', 'estimated', 'simulated']
     is_fork_lap: bool = False
 
 
@@ -165,9 +165,10 @@ def _historical_segment(
                 stint_lap += 1
 
         lap_time = measured.get(lap_number)
+        estimation: Literal['historical', 'estimated'] = 'historical'
         if lap_time is None or lap_time <= 0:
-            # Estimate from spec if missing
             lap_time = spec.base_lap_time_s
+            estimation = 'estimated'
 
         # Detect pit on this lap: when next stint starts on lap_number + 1
         pitted = any(
@@ -189,7 +190,7 @@ def _historical_segment(
             cumulative_race_time_s=round(cumulative, 3),
             pitted_this_lap=pitted,
             pit_loss_s=round(pit_loss, 3),
-            estimation='historical',
+            estimation=estimation,
             is_fork_lap=(lap_number == fork_lap),
         ))
 

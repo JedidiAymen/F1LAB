@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,7 +21,7 @@ const number = (value: number) => value.toFixed(3)
 const signed = (value: number) => `${value > 0 ? '+' : ''}${number(value)}`
 const modelName = (value: string) => value.replaceAll('_', ' ')
 
-export function ResearchObservatory({ onBack }: { onBack: () => void }) {
+export function ResearchObservatory() {
   const [data, setData] = useState<Report | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [season, setSeason] = useState('all')
@@ -40,30 +40,28 @@ export function ResearchObservatory({ onBack }: { onBack: () => void }) {
   const race = races.find((item) => item.race_id === selectedRace) ?? races[0]
   const candidate = data?.comparison.find((item) => item.model === 'lightgbm')
   return (
-    <main className="research-observatory dark">
+    <main className="research-observatory">
       <header className="research-heading">
         <div>
-          <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft data-icon="inline-start" />Race Control</Button>
           <h1>Research & reliability</h1>
-          <p>Trace the model. Inspect the evidence. Keep the failures visible.</p>
+          <p>Compare forecast errors and inspect the races where the model struggled.</p>
         </div>
-        <Badge variant="outline">Saved experiments</Badge>
       </header>
       {!data && !error && <p role="status">Loading the saved experiment and source fingerprints…</p>}
       {error && <p role="alert">{error}</p>}
       {data && <>
         <div className="research-status"><Badge variant="secondary">{data.evidence} data</Badge><span>{data.evaluation}</span></div>
         <section className="research-verdict" aria-label="Evidence verdict">
-          <h2>Does the model beat persistence?</h2>
-          {candidate && <><strong>{signed(candidate.vs_persistence.mean_delta)} s</strong>
+          <div><h2>LightGBM vs last-lap persistence</h2>
+          {candidate && <Badge variant="outline">{candidate.vs_persistence.ci_low <= 0 && candidate.vs_persistence.ci_high >= 0 ? 'No reliable gain established' : 'Inspect the paired interval'}</Badge>}
+          </div>
+          {candidate && <div><strong>{signed(candidate.vs_persistence.mean_delta)} s</strong>
             <p>MAE difference, 95% race-clustered interval [{signed(candidate.vs_persistence.ci_low)}, {signed(candidate.vs_persistence.ci_high)}] s.</p>
-            <Badge variant="outline">{candidate.vs_persistence.ci_low <= 0 && candidate.vs_persistence.ci_high >= 0 ? 'No reliable gain established' : 'Inspect the paired interval'}</Badge>
-          </>}
-          <p>Lower is better. These events have already been inspected; they are not an untouched test set.</p>
+          </div>}
         </section>
         <div className="research-columns">
           <section className="research-panel" aria-label="Benchmark candidates">
-            <h2>Benchmark ledger</h2><p>Same green-clean outcome cohort. Errors in seconds.</p>
+            <h2>Benchmark ledger</h2><p>Errors in seconds on previously inspected green-flag laps.</p>
             <div className="research-table-scroll"><table>
               <thead><tr><th>Candidate</th><th>MAE</th><th>Bias</th><th>Scored laps</th></tr></thead>
               <tbody>{[...data.comparison].sort((a, b) => a.mae_s - b.mae_s).map((row) => <tr key={row.model}>

@@ -604,3 +604,20 @@ After testing, removed disposable build cache (Docker reported 2.956 GB; shared
 runtime layers remain), restoring about 3.2 GiB free; no images/volumes/data deleted.
 
 PR #3 frozen-revision provenance clarification: frontend lint, 16 unit tests and production build passed; the paired-agent Playwright interaction passed (one Chromium case, including desktop/mobile rendering and read-only request checks). The result data and saved traces were not changed; the corrected PR #1 head was not reevaluated.
+
+## 2026-11-29 — Race engineering workstation
+
+Environment is Python 3.12.14, uv 0.12.17, Node 22.23.2, npm 10.9.8 and Playwright 1.64.1. The full Python suite used the locked default dev dependencies. The all-extras install was interrupted when it began downloading large CUDA packages.
+
+| Command | Outcome |
+|---|---|
+| `uv sync --frozen --dev` | PASS |
+| `.venv/bin/pytest -q -W ignore` | PASS, 271 passed and 11 skipped in 13.09 s. Used the approved host execution after sandboxed test clients stalled. |
+| `.venv/bin/ruff check src tests scripts` | PASS |
+| `.venv/bin/mypy src/f1_racelab` | PASS, 101 source files |
+| `npm run lint && npm run test:unit && npm run build` from `apps/web` | PASS, 18 Node tests and the production Vite build |
+| `npm run test:e2e` from `apps/web` | PASS, 27 Chromium tests in 56.4 s. The previous run had 25 passes and two stale locator failures. |
+| `npm run test:e2e -- --grep 'real Monza seeks\|Monza pit fork\|distance segment selection\|strategy lab ML\|research observatory\|paired agent replay\|paired replay reports'` from `apps/web` | PASS, 7 regressions in 16.1 s after the final UI refinements |
+| `git diff --check` | PASS |
+
+Real local replay evidence covers Monza 2025, Monaco 2023 and São Paulo 2024. The Monza fork uses five recorded lap durations and verifies source lap 37 against simulated lap 36. Synthetic tests verify cutoff selection, tyre continuity, absent timing, POST validation and that perturbing later observations changes only the recorded series. The browser test covers both the desktop inspector and mobile sheet, linked distance segment seeking and context preservation. Reviewed screenshots at 1440×900, 1280×800 and 390×844 are linked in [the demo guide](RACE_ENGINEERING_WORKSTATION.md). Deferred Three.js emits its existing deprecation and bundle size warnings. The comparison is retrospective and uses Monza-informed coefficients.

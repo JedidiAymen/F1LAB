@@ -14,10 +14,9 @@ async function expectSynchronized(page: Page) {
     'Tyre stints',
     'Telemetry comparison',
   ]) {
-    await expect(page.getByRole('region', { name })).toHaveAttribute(
-      'data-session-time',
-      seconds!,
-    )
+    const region = page.getByRole('region', { name })
+    if (await region.isVisible()) await expect(region).toHaveAttribute('data-session-time', seconds!)
+
   }
   return Number(seconds)
 }
@@ -45,7 +44,7 @@ test.beforeEach(async ({ page, request }) => {
   await expect(page.locator('.timing-row')).toHaveCount(20, {
     timeout: 15_000,
   })
-  await expect(page.locator('.source-footer')).toContainText('SYNCED')
+  await expect(page.getByRole('region', { name: 'Session summary' })).toHaveAttribute('data-synced', 'true')
 })
 
 test('real Monza seeks keep map, timing, focus and control on the same state', async ({
@@ -103,6 +102,7 @@ test('real Monza seeks keep map, timing, focus and control on the same state', a
 test('telemetry crosshair follows the canonical replay clock on its reference lap', async ({
   page,
 }, testInfo) => {
+  await page.getByRole('tab', { name: 'Compare laps', exact: true }).click()
   const panel = page.getByRole('region', { name: 'Telemetry comparison' })
   await expect(panel).toHaveAttribute('data-cursor-visible', 'false')
   await page.getByRole('button', { name: 'Jump to reference lap' }).click()
@@ -138,7 +138,9 @@ test('validated geometry and selected trail follow exact canonical seeks', async
   await expect(map).toHaveAttribute('data-geometry-id', /^openf1-driving-line:/)
   await expect(map.locator('.trace-origin')).toHaveCount(1)
   await page.getByRole('region', { name: 'Timing tower' }).getByRole('button', { name: /VER/ }).click()
+  await page.getByRole('tab', { name: 'Compare laps', exact: true }).click()
   await page.getByRole('button', { name: 'Jump to reference lap' }).click()
+  await page.getByRole('tab', { name: 'Track', exact: true }).click()
   const seconds = await expectSynchronized(page)
   const trail = page.getByTestId('selected-trail')
   await expect(trail).toHaveAttribute('data-driver-id', '1')
@@ -162,7 +164,8 @@ test('validated geometry and selected trail follow exact canonical seeks', async
 test('Prediction Lab labels retrospective forecasts and separates validation from holdout', async ({
   page,
 }, testInfo) => {
-  await page.getByRole('button', { name: /Prediction Lab/ }).click()
+  await page.getByRole('button', { name: 'Research', exact: true }).click()
+  await page.getByRole('button', { name: 'Prediction Lab', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Prediction Lab' })).toBeVisible()
   await expect(page.getByText('OFFLINE · HISTORICAL')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Prediction cutoff contract' }))
@@ -210,7 +213,7 @@ test('play, speed change, pause and exact message seek use the central clock', a
     )
     .toBeGreaterThan(5)
   await page.getByRole('button', { name: 'Pause replay' }).click()
-  await expect(page.locator('.source-footer')).toContainText('SYNCED')
+  await expect(page.getByRole('region', { name: 'Session summary' })).toHaveAttribute('data-synced', 'true')
   const stopped = await expectSynchronized(page)
   await page.waitForTimeout(450)
   expect(await expectSynchronized(page)).toBe(stopped)
@@ -298,6 +301,7 @@ test('Monaco rainfall reports seek to measured weather without retaining future 
   page,
 }, testInfo) => {
   await chooseSession(page, '2023 Monaco Grand Prix')
+  await page.getByText('Weather', { exact: true }).click()
   const rain = page.getByRole('button', {
     name: 'Rain reported at 01:12:43',
     exact: true,
@@ -442,7 +446,8 @@ for (const session of [
 ]) {
   test(`${session.slug} six telemetry channels retain one clock and exact seek readouts`, async ({ page, request }, testInfo) => {
     if (session.slug !== 'monza-2025') await chooseSession(page, session.name)
-    const panel = page.getByRole('region', { name: 'Telemetry comparison' })
+    await page.getByRole('tab', { name: 'Compare laps', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Telemetry comparison' })
     await expect(panel.getByRole('heading', { name: session.title, exact: true })).toBeVisible()
     const response = await request.get(`/api/v1/replay/${session.slug}/telemetry/lap-comparison`)
     expect(response.status()).toBe(200)
@@ -491,6 +496,7 @@ for (const session of [
 test('telemetry selection UI shows available drivers and applies a different lap pair', async ({
   page, request,
 }, testInfo) => {
+  await page.getByRole('tab', { name: 'Compare laps', exact: true }).click()
   const panel = page.getByRole('region', { name: 'Telemetry comparison' })
   const selector = page.getByRole('group', { name: 'Choose telemetry laps' })
   await expect(selector).toBeVisible()
@@ -522,6 +528,7 @@ test('telemetry selection UI shows available drivers and applies a different lap
 
 test('race history chart seeks the shared clock and toggles to gap view', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('tab', { name: 'Race trace', exact: true }).click()
   const chart = page.getByTestId('position-chart')
   await expect(chart).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Position by session time' })).toBeVisible()
@@ -541,7 +548,8 @@ test('race history chart seeks the shared clock and toggles to gap view', async 
 
 test('race pace lab shows out-of-fold forecasts, evidence and lap contributions', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: /Race Pace/ }).click()
+  await page.getByRole('button', { name: 'Research', exact: true }).click()
+  await page.getByRole('button', { name: 'Race Pace', exact: true }).click()
   await expect(page.getByRole('heading', { name: /Race Pace/ })).toBeVisible()
   await expect(page.getByText('ML PREDICTION · NOT LIVE')).toBeVisible()
   await expect(page.getByLabel('Benchmark evidence')).toContainText('LightGBM MAE')
@@ -550,14 +558,14 @@ test('race pace lab shows out-of-fold forecasts, evidence and lap contributions'
   await expect(detail).toContainText('retrospective')
   await expect(detail.getByLabel('Feature contributions')).toBeVisible()
   const before = await detail.locator('h2').innerText()
-  await page.getByLabel('Race').selectOption({ index: 5 })
+  await page.getByLabel('Race', { exact: true }).selectOption({ index: 5 })
   await expect(page.getByTestId('pace-chart')).toBeVisible()
   await expect.poll(async () => detail.locator('h2').innerText()).not.toBe(before)
 })
 
 test('strategy lab ML pace overlay is opt-in and keeps the simulator as baseline', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: /Strategy Lab/ }).click()
+  await page.getByRole('button', { name: 'Strategy', exact: true }).click()
   const overlay = page.getByLabel('Experimental ML pace overlay')
   await expect(overlay).toBeVisible()
   await expect(overlay.getByRole('button', { name: 'Roll model forward' })).toHaveCount(0) // off by default
@@ -569,7 +577,8 @@ test('strategy lab ML pace overlay is opt-in and keeps the simulator as baseline
 
 test('driver dna lab shows evaluation, chance markers and confound controls', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: /Driver DNA/ }).click()
+  await page.getByRole('button', { name: 'Research', exact: true }).click()
+  await page.getByRole('button', { name: 'Driver DNA', exact: true }).click()
   await expect(page.getByRole('heading', { name: /tell drivers apart/ })).toBeVisible()
   await expect(page.getByText('NOT A LIVE MODEL')).toBeVisible()
   await expect(page.getByLabel('Cross-circuit identification')).toContainText('tcn')
@@ -578,9 +587,66 @@ test('driver dna lab shows evaluation, chance markers and confound controls', as
 
 test('overtake lab shows model comparison, paired gains and calibration', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: /Overtakes/ }).click()
+  await page.getByRole('button', { name: 'Research', exact: true }).click()
+  await page.getByRole('button', { name: 'Overtakes', exact: true }).click()
   await expect(page.getByRole('heading', { name: /pass next lap/ })).toBeVisible()
   await expect(page.getByLabel('Model comparison')).toContainText('lightgbm')
   await expect(page.getByLabel('Paired Brier difference')).toContainText('gap-only')
   await expect(page.getByRole('img', { name: /Reliability/ })).toBeVisible()
+})
+
+test('the Monza pit fork compares recorded timing and preserves the paused replay', async ({ page }, testInfo) => {
+  await page.getByRole('region', { name: 'Timing tower' }).getByRole('button', { name: /VER/ }).click()
+  const clock = page.getByTestId('state-clock')
+  const track = page.locator('[data-slot="slider-track"]')
+  const bounds = (await track.boundingBox())!
+  await track.click({ position: { x: bounds.width * 0.61, y: 2 } })
+  await expect.poll(async () => Number(await clock.getAttribute('data-seconds'))).toBeGreaterThan(3044.23)
+  expect(Number(await clock.getAttribute('data-seconds'))).toBeLessThan(3126.783)
+  const pausedAt = await clock.getAttribute('data-seconds')
+  const map = page.getByRole('region', { name: 'Circuit position map' })
+  const driver = page.getByRole('region', { name: 'Driver focus' })
+  const transport = page.getByRole('region', { name: 'Replay transport' })
+
+  for (const [width, height] of [[1440, 900], [1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await expect(map).toBeInViewport()
+    await expect(driver.getByRole('heading')).toBeInViewport()
+    await expect(transport).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.screenshot({ path: testInfo.outputPath(`race-desk-${width}.png`) })
+  }
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.getByRole('button', { name: 'Fork strategy here' }).click()
+    const context = page.getByText(/Max Verstappen after lap 34/i)
+    await expect(context).toBeVisible()
+    await expect(page.getByLabel('Pit lap')).toHaveValue('36')
+    await page.getByRole('button', { name: 'Simulate stop' }).click()
+    await expect(page.getByText('Retrospective simulation')).toBeVisible()
+    const results = page.getByRole('table', { name: 'Recorded and simulated lap times' })
+    await expect(results.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '36', exact: true }) })).toContainText('Simulated stop')
+    await expect(results.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '37', exact: true }) })).toContainText('Recorded stop')
+    await page.screenshot({ path: testInfo.outputPath(`race-desk-fork-${width}.png`) })
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Fork strategy here' })).toBeFocused()
+    await expect(clock).toHaveAttribute('data-seconds', pausedAt!)
+  }
+
+  await page.getByRole('button', { name: 'Research', exact: true }).click()
+  await page.getByRole('button', { name: 'Race Control', exact: true }).click()
+  await expect(clock).toHaveAttribute('data-seconds', pausedAt!)
+  await expect(driver).toContainText(/Max Verstappen/i)
+})
+
+test('estimated distance segment selection seeks the existing clock', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Compare laps', exact: true }).click()
+  await page.getByText('Distance segments', { exact: true }).click()
+  await page.getByLabel('Estimated distance window').selectOption('3')
+  await expect(page.getByRole('table', { name: 'Selected segment comparison' })).toBeVisible()
+  await expect(page.getByTestId('telemetry-panel')).toHaveAttribute('data-cursor-visible', 'true')
+  const seconds = await expectSynchronized(page)
+  await page.getByRole('tab', { name: 'Track', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Circuit position map' })).toHaveAttribute('data-session-time', String(seconds))
 })

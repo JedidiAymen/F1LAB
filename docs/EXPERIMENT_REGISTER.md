@@ -512,3 +512,8 @@ hashes and exact commands: [paired study](research/AGENT_PAIRED_EVALUATION.md).
 Small actual-output bundle: `docs/research/evidence/forecast_debug_paired_20261031/`.
 No weights or external dataset/broadcast assets redistributed. PR #1 remains
 unmerged; missing metadata findings are documented without changing its inputs.
+
+
+## 2026-11-29 — Monza replay fork demonstration
+
+OpenF1 v1 session 9912, driver 1, fork after lap 34, hard tyres fitted at the end of simulated lap 36. Recorded source stop on lap 37. Five lap durations scored descriptively, with cumulative simulated minus recorded time −5.091 s through lap 39. Same-race parameterization and deterministic green-flag assumptions make this a retrospective example. Synthetic missing-timing and future-observation perturbations check branch behavior. [Reproduction and evidence](RACE_ENGINEERING_WORKSTATION.md).

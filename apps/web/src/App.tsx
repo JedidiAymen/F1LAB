@@ -1,18 +1,18 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
-  FlaskConical,
-  Fingerprint,
-  Swords,
-  Gauge,
   FlagTriangleRight,
   Pause,
   Play,
   RotateCcw,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import type { ForkAnchor } from '@/components/ReplayStrategyFork'
 import { Slider } from '@/components/ui/slider'
 import {
   Select,
@@ -106,6 +106,8 @@ type Manifest = {
   geometry: CircuitGeometry
   race_control: ControlEvent[]
   weather_changes: WeatherChange[]
+  strategy_fork_available: boolean
+  pit_markers: { event_id: string; seconds: number; driver_id: string; lap: number }[]
   telemetry_comparisons: {
     id: string
     label: string
@@ -133,33 +135,27 @@ const gapLabel = (seconds?: number | null, text?: string | null) =>
 const safeColor = (value: string) =>
   /^#[\da-fA-F]{6}$/.test(`#${value}`) ? `#${value}` : '#97a0a9'
 
-function ReplayWorkspace({
-  slug,
-  sessions,
-  onSessionChange,
-  onOpenPrediction,
-  onOpenStrategy,
-  onOpenWhatIf,
-  onOpenPace,
-  onOpenDna,
-  onOpenOvertake,
-  onOpenResearch,
-}: {
-  slug: string
-  sessions: CatalogEntry[]
-  onSessionChange: (slug: string) => void
-  onOpenPrediction: () => void
-  onOpenStrategy?: () => void
-  onOpenWhatIf?: () => void
-  onOpenPace?: () => void
-  onOpenDna?: () => void
-  onOpenOvertake?: () => void
-  onOpenResearch?: () => void
-}) {
+const ReplayStrategyFork = lazy(() => import('@/components/ReplayStrategyFork').then((module) => ({ default: module.ReplayStrategyFork })))
+
+const smallScreen = '(max-width: 760px)'
+function subscribeToSmallScreen(callback: () => void) {
+  const query = window.matchMedia(smallScreen)
+  query.addEventListener('change', callback)
+  return () => query.removeEventListener('change', callback)
+}
+const isSmallScreen = () => window.matchMedia(smallScreen).matches
+
+function ReplayWorkspace({ slug, title, active }: { slug: string; title: string; active: boolean }) {
   const base = `/api/v1/replay/${slug}`
   const [manifest, setManifest] = useState<Manifest | null>(null)
   const [state, setState] = useState<RaceState | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [fork, setFork] = useState<ForkAnchor | null>(null)
+  const [threeDimensional, setThreeDimensional] = useState(false)
+  const [mobileDetail, setMobileDetail] = useState<'timing' | 'control'>('timing')
+  const forkButton = useRef<HTMLButtonElement>(null)
+  const forkHeading = useRef<HTMLHeadingElement>(null)
+  const mobile = useSyncExternalStore(subscribeToSmallScreen, isSmallScreen)
   const [time, setTime] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -260,13 +256,14 @@ function ReplayWorkspace({
   }
 
   const seek = useCallback((seconds: number, pause = false) => {
+    if (fork) return
     const now = performance.now()
     if (pause) clock.current.pause(now)
     clock.current.seek(seconds, now)
     const snapshot = clock.current.sample(now)
     setTime(snapshot.seconds)
     setPlaying(snapshot.playing)
-  }, [])
+  }, [fork])
 
   useEffect(() => {
     if (!manifest) return
@@ -274,6 +271,11 @@ function ReplayWorkspace({
       const snapshot = clock.current.sample(performance.now())
       setTime(snapshot.seconds)
       setPlaying(snapshot.playing)
+    }
+    if (!active) {
+      clock.current.pause(performance.now())
+      const frame = requestAnimationFrame(tick)
+      return () => cancelAnimationFrame(frame)
     }
     const timer = window.setInterval(tick, 200)
     const visibility = () => {
@@ -287,7 +289,22 @@ function ReplayWorkspace({
       clearInterval(timer)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [manifest])
+  }, [active, manifest])
+
+  const closeFork = useCallback(() => {
+    setFork(null)
+    requestAnimationFrame(() => forkButton.current?.focus())
+  }, [])
+
+  useEffect(() => {
+    if (!fork || mobile || !active) return
+    forkHeading.current?.focus()
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeFork()
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [active, closeFork, fork, mobile])
 
   const requestTime = time
   useEffect(() => {
@@ -340,6 +357,9 @@ function ReplayWorkspace({
   )
   const current = selectedId ? state?.drivers[selectedId] : null
   const selected = manifest?.drivers.find((d) => d.driver_id === selectedId)
+  const forkPanel = fork && <Suspense fallback={
+    <p className="fork-inspector" role="status">Opening strategy fork…</p>
+  }><ReplayStrategyFork slug={slug} anchor={fork} /></Suspense>
   const messages =
     manifest?.race_control
       .filter(
@@ -354,147 +374,39 @@ function ReplayWorkspace({
     (event) => event.payload.message === 'SESSION STARTED',
   )?.session_time_seconds
 
+  const openFork = useCallback(() => {
+    if (!selected) return
+    const now = performance.now()
+    clock.current.pause(now)
+    const snapshot = clock.current.sample(now)
+    setTime(snapshot.seconds)
+    setPlaying(false)
+    setFork({ driverId: selected.driver_id, driverName: selected.name, seconds: snapshot.seconds })
+  }, [selected])
+  const shownStatus = state?.track_status
+    ? trackStatusLabels[state.track_status.signal.status] : 'Unconfirmed'
+
   return (
-    <div className="workstation">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">
-            F<span>1</span>
-          </div>
-          <div className="brand-name">
-            LAB <span>/ RACE INTELLIGENCE</span>
-          </div>
+    <main className="race-desk" data-replay-session={slug}>
+      <div className="desk-session">
+        <div className="desk-session-title">
+          <h1>{title}</h1>
+          <span>Race replay</span>
+          {raceStart != null && time < raceStart && (
+            <Button variant="link" size="xs" onClick={() => seek(raceStart, true)}>Jump to race start</Button>
+          )}
         </div>
-        <div className="session-id">
-          <span className="live-square" />
-          <span className="session-mode">HISTORICAL REPLAY</span>
-          <Select
-            items={sessions.map((s) => ({ value: s.slug, label: s.title }))}
-            value={slug}
-            onValueChange={(value) => {
-              if (value) onSessionChange(value)
-            }}
-          >
-            <SelectTrigger aria-label="Historical session">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {sessions.map((s) => (
-                  <SelectItem
-                    key={s.slug}
-                    value={s.slug}
-                    disabled={!s.available}
-                  >
-                    {s.title}
-                    {s.available ? '' : ' · pack unavailable'}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <button className="prediction-nav-button" type="button" onClick={onOpenPrediction}>
-            <FlaskConical size={13} /> Prediction Lab
-          </button>
-          {onOpenStrategy && (
-            <button className="prediction-nav-button" type="button" onClick={onOpenStrategy}>
-              <FlagTriangleRight size={13} /> Strategy Lab
-            </button>
-          )}
-          {onOpenPace && (
-            <button className="prediction-nav-button" type="button" onClick={onOpenPace}>
-              <Gauge size={13} /> Race Pace
-            </button>
-          )}
-          {onOpenDna && (
-            <button className="prediction-nav-button" type="button" onClick={onOpenDna}>
-              <Fingerprint size={13} /> Driver DNA
-            </button>
-          )}
-          {onOpenOvertake && (
-            <button className="prediction-nav-button" type="button" onClick={onOpenOvertake}>
-              <Swords size={13} /> Overtakes
-            </button>
-          )}
-          {onOpenWhatIf && (
-            <button className="prediction-nav-button" type="button" onClick={onOpenWhatIf}>
-              <CircleAlert size={13} /> What-If
-            </button>
-          )}
-          {onOpenResearch && <Button variant="ghost" size="sm" onClick={onOpenResearch}>Research & reliability</Button>}
+        <div className="desk-session-status" role="region" aria-label="Session summary"
+          data-session-time={state?.session_time_seconds}
+          data-synced={state != null && Math.abs(state.session_time_seconds - requestTime) < 0.21}>
+          <span>Lap <strong>{currentLap || '—'} / {manifest?.scheduled_laps ?? '—'}</strong></span>
+          <span className="desk-flag" data-testid="track-status"
+            data-status={state?.track_status?.signal.status ?? 'unconfirmed'} title={state?.track_status?.signal.message}>
+            {shownStatus}
+          </span>
+          <span className="desk-replay-mode">{playing ? 'Playing' : 'Paused'}</span>
         </div>
-        <div className="top-right">
-          <span>OPENF1 · PUBLIC HISTORICAL</span>
-          <span className="top-sep">/</span>
-          <span>LOCAL PACK</span>
-        </div>
-      </header>
-      <main data-replay-session={slug}>
-        <div className="race-heading">
-          <div>
-            <div className="eyebrow">
-              ROUND {manifest?.session.round ?? '—'}{' '}
-              <span className="heading-rule" /> RACE CONTROL
-            </div>
-            <h1>
-              {sessions.find((s) => s.slug === slug)?.display_name ?? slug}{' '}
-              <span>{manifest?.session.season ?? ''}</span>
-            </h1>
-            <p>
-              Historical race replay · source timing and approximate positions
-              {raceStart != null && time < raceStart && (
-                <Button
-                  variant="link"
-                  size="xs"
-                  onClick={() => seek(raceStart, true)}
-                >
-                  Jump to race start
-                </Button>
-              )}
-            </p>
-          </div>
-          <div
-            className="race-facts"
-            role="region"
-            aria-label="Session summary"
-            data-session-time={state?.session_time_seconds}
-          >
-            <div>
-              <span>SESSION CLOCK</span>
-              <strong
-                data-testid="state-clock"
-                data-seconds={state?.session_time_seconds ?? 0}
-              >
-                {secondsLabel(state?.session_time_seconds ?? 0)}
-              </strong>
-            </div>
-            <div>
-              <span>LEADER LAP</span>
-              <strong>
-                {currentLap || '—'}{' '}
-                <small>/ {manifest?.scheduled_laps ?? '—'}</small>
-              </strong>
-            </div>
-            <div>
-              <span>LAST TRACK SIGNAL</span>
-              <strong
-                className="status-value"
-                data-testid="track-status"
-                data-status={state?.track_status?.signal.status ?? 'unconfirmed'}
-                title={state?.track_status?.signal.message}
-              >
-                {state?.track_status
-                  ? trackStatusLabels[state.track_status.signal.status]
-                  : 'UNCONFIRMED'}
-              </strong>
-              {state?.track_status && (
-                <small className="signal-time">
-                  at {secondsLabel(state.track_status.session_time_seconds)}
-                </small>
-              )}
-            </div>
-          </div>
-        </div>
+      </div>
         {error && (
           <div className="error-banner" role="alert">
             <CircleAlert size={17} />
@@ -512,35 +424,29 @@ function ReplayWorkspace({
         )}
         {!manifest ? (
           <div className="loading">
-            {error ? 'REPLAY UNAVAILABLE' : 'LOADING LOCAL REPLAY…'}
+            {error ? 'Replay unavailable' : 'Loading local replay…'}
           </div>
         ) : (
           <>
-            <WeatherPanel
-              seconds={state?.session_time_seconds ?? 0}
-              observation={state?.weather ?? null}
-              available={manifest.capabilities.includes('weather')}
-              changes={manifest.weather_changes}
-              onSeek={(seconds) => seek(seconds, true)}
-            />
-            <div className="workspace-grid">
+            <div className="desk-grid" data-mobile-detail={mobileDetail}>
+              <div className="desk-mobile-detail" role="group" aria-label="Race details">
+                <button type="button" aria-pressed={mobileDetail === 'timing'} onClick={() => setMobileDetail('timing')}>Timing</button>
+                <button type="button" aria-pressed={mobileDetail === 'control'} onClick={() => setMobileDetail('control')}>Race control</button>
+              </div>
               <section
                 className="timing-panel panel"
                 aria-label="Timing tower"
                 data-session-time={state?.session_time_seconds}
               >
                 <div className="panel-heading">
-                  <div>
-                    <span className="eyebrow">CLASSIFICATION</span>
-                    <h2>Timing tower</h2>
-                  </div>
-                  <span className="panel-tag">{ranked.length} DRIVERS</span>
+                  <h2>Timing tower</h2>
+                  <span className="desk-muted">{ranked.length} drivers</span>
                 </div>
                 <div className="timing-head">
-                  <span>POS</span>
-                  <span>DRIVER</span>
-                  <span>GAP</span>
-                  <span>TYRE</span>
+                  <span>Pos</span>
+                  <span>Driver</span>
+                  <span>Gap</span>
+                  <span>Tyre</span>
                 </div>
                 <div className="timing-list">
                   {ranked.map((driver) => {
@@ -551,6 +457,8 @@ function ReplayWorkspace({
                         key={driver.driver_id}
                         type="button"
                         onClick={() => setSelectedId(driver.driver_id)}
+                        aria-pressed={active}
+                        aria-label={`${driver.acronym} ${driver.name}, position ${s?.position ?? 'unavailable'}, ${s?.tyre_compound?.toLowerCase() ?? 'unknown'} tyres`}
                         className={`timing-row${active ? ' active' : ''}`}
                         style={
                           {
@@ -561,7 +469,7 @@ function ReplayWorkspace({
                         <span className="pos">{s?.position ?? '—'}</span>
                         <span className="driver-cell">
                           <b>{driver.acronym}</b>
-                          <small>{driver.team}</small>
+                          <small title={driver.team}>{driver.team}</small>
                         </span>
                         <span className="gap">
                           {s?.position === 1
@@ -584,171 +492,194 @@ function ReplayWorkspace({
                   Position: latest provider observation · gaps may expire
                 </div>
               </section>
-              <TrackMap
-                manifest={manifest}
-                state={state}
-                playing={playing}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-              />
-              {manifest?.geometry && (
-                <Circuit3D
-                  geometry={manifest.geometry}
-                  drivers={manifest.drivers ?? []}
-                  driverStates={state?.drivers ?? {}}
-                  selectedId={selectedId}
-                />
-              )}
-              <aside className="right-column">
-                <section
-                  className="driver-panel panel"
-                  aria-label="Driver focus"
-                  data-session-time={state?.session_time_seconds}
-                >
-                  <div className="panel-heading">
-                    <div>
-                      <span className="eyebrow">FOCUS DRIVER</span>
-                      <h2>{selected?.name ?? 'Select a driver'}</h2>
-                    </div>
-                    <span className="car-number">
-                      {selected?.number ?? '—'}
-                    </span>
-                  </div>
-                  <div
-                    className="driver-team"
-                    style={{
-                      borderColor: safeColor(selected?.team_color ?? ''),
+              <Tabs defaultValue="track" className="desk-display">
+                <TabsList variant="line" aria-label="Race view">
+                  <TabsTrigger value="track">Track</TabsTrigger>
+                  <TabsTrigger value="trace">Race trace</TabsTrigger>
+                  <TabsTrigger value="telemetry">Compare laps</TabsTrigger>
+                </TabsList>
+                <TabsContent value="track" className="desk-display-body desk-track-view">
+                  <Button variant="outline" size="sm" className="desk-map-toggle"
+                    aria-pressed={threeDimensional} onClick={() => setThreeDimensional((value) => !value)}>
+                    {threeDimensional ? 'Show 2D map' : 'Open 3D view'}
+                  </Button>
+                  {threeDimensional ? <Circuit3D geometry={manifest.geometry} drivers={manifest.drivers}
+                    driverStates={state?.drivers ?? {}} selectedId={selectedId} />
+                    : <TrackMap manifest={manifest} state={state} playing={playing} selectedId={selectedId} onSelect={setSelectedId} />}
+                </TabsContent>
+                <TabsContent value="trace" className="desk-display-body">
+                  <PositionChart
+                    slug={slug}
+                    drivers={manifest.drivers ?? []}
+                    seconds={state?.session_time_seconds ?? 0}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    onSeek={(target) => seek(target, true)}
+                  />
+                </TabsContent>
+                <TabsContent value="telemetry" className="desk-display-body">
+                  <TelemetryPanel
+                    seconds={state?.session_time_seconds ?? 0}
+                    clockOriginUtc={manifest.clock_origin_utc}
+                    comparison={telemetryComparison}
+                    available={telemetryAvailable}
+                    loading={telemetryLoading}
+                    error={telemetryError}
+                    controls={telemetryLibrary && telemetryInitialSelection ? <TelemetrySelection
+                      library={telemetryLibrary}
+                      initialSelection={telemetryInitialSelection}
+                      onApply={applyTelemetrySelection}
+                    /> : <p className="telemetry-selection-note" role="status">{telemetryLibraryError
+                      ? `Selectable lap library unavailable: ${telemetryLibraryError}. The saved reference comparison remains available when cached.`
+                      : telemetryLibrary ? 'No eligible pairs in this session’s cached lap library.' : 'Loading selectable lap library…'}</p>}
+                    onSeek={(seconds) => {
+                      if (telemetryComparison) setSelectedId(String(telemetryComparison.lap_a.driver_number))
+                      seek(seconds, true)
                     }}
+                  />
+                </TabsContent>
+              </Tabs>
+              <aside className="right-column">
+                {fork && !mobile ? <section className="desk-fork panel" aria-label="Pit strategy fork">
+                  <div className="panel-heading"><h2 ref={forkHeading} tabIndex={-1}>Pit strategy fork</h2>
+                    <Button variant="ghost" size="icon-sm" onClick={closeFork} aria-label="Close strategy fork"><X /></Button>
+                  </div>
+                  {forkPanel}
+                </section> : <>
+                  <section
+                    className="driver-panel panel"
+                    aria-label="Driver focus"
+                    data-session-time={state?.session_time_seconds}
                   >
-                    {selected?.team ?? '—'}
-                  </div>
-                  <div className="driver-metrics">
-                    <div>
-                      <span>POSITION</span>
-                      <strong>{current?.position ?? '—'}</strong>
+                    <div className="panel-heading">
+                      <div>
+                        <h2>{selected?.name ?? 'Select a driver'}</h2>
+                      </div>
+                      <span className="car-number">
+                        {selected?.number ?? '—'}
+                      </span>
                     </div>
-                    <div>
-                      <span>COMPLETED LAPS</span>
-                      <strong>{current?.lap ?? '—'}</strong>
+                    <div
+                      className="driver-team"
+                      style={{
+                        borderColor: safeColor(selected?.team_color ?? ''),
+                      }}
+                    >
+                      {selected?.team ?? '—'}
                     </div>
-                    <div>
-                      <span>LAST LAP</span>
-                      <strong>
-                        {lapLabel(current?.last_lap_seconds ?? null)}
-                      </strong>
+                    <div className="driver-metrics">
+                      <div>
+                        <span>Position</span>
+                        <strong>{current?.position ?? '—'}</strong>
+                      </div>
+                      <div>
+                        <span>Completed laps</span>
+                        <strong>{current?.lap ?? '—'}</strong>
+                      </div>
+                      <div>
+                        <span>Last lap</span>
+                        <strong>
+                          {lapLabel(current?.last_lap_seconds ?? null)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Pit stops</span>
+                        <strong>
+                          {manifest.capabilities.includes('pit_stops')
+                            ? (current?.pit_count ?? '—')
+                            : 'Unavailable'}
+                        </strong>
+                      </div>
                     </div>
-                    <div>
-                      <span>PIT STOPS</span>
-                      <strong>
-                        {manifest.capabilities.includes('pit_stops')
-                          ? (current?.pit_count ?? '—')
-                          : 'Unavailable'}
-                      </strong>
+                    <div className="driver-foot">
+                      Location{' '}
+                      <b>
+                        {current?.location_quality ?? 'unavailable'}
+                      </b>{' '}
+                      <span>·</span> Interval{' '}
+                      <b>
+                        {gapLabel(
+                          current?.interval_ahead_seconds,
+                          current?.interval_ahead_text,
+                        )}
+                      </b>
                     </div>
-                  </div>
-                  <div className="driver-foot">
-                    LOCATION{' '}
-                    <b>
-                      {current?.location_quality?.toUpperCase() ??
-                        'UNAVAILABLE'}
-                    </b>{' '}
-                    <span>·</span> INTERVAL{' '}
-                    <b>
-                      {gapLabel(
-                        current?.interval_ahead_seconds,
-                        current?.interval_ahead_text,
+                    {manifest.strategy_fork_available && <div className="desk-fork-action">
+                      <Button ref={forkButton} size="sm" onClick={() => openFork()} disabled={!selected}>
+                        Fork strategy here
+                      </Button>
+                    </div>}
+                  </section>
+                  <StintPanel
+                    seconds={state?.session_time_seconds ?? 0}
+                    driverName={selected?.name ?? null}
+                    stints={current?.tyre_stints ?? []}
+                    tyreAge={current?.tyre_age_laps ?? null}
+                    scheduledLaps={manifest.scheduled_laps}
+                    available={manifest.capabilities.includes('stints')}
+                  />
+                  <section
+                    className="control-panel panel"
+                    aria-label="Race control feed"
+                    data-session-time={state?.session_time_seconds}
+                  >
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Race control</h2>
+                      </div>
+                      <FlagTriangleRight size={16} />
+                    </div>
+                    <div className="control-list">
+                      {messages.length ? (
+                        messages.map((e) => (
+                          <button
+                            type="button"
+                            key={e.event_id}
+                            className="control-row"
+                            data-session-time={e.session_time_seconds}
+                            onClick={() => seek(e.session_time_seconds, true)}
+                          >
+                            <time>{secondsLabel(e.session_time_seconds)}</time>
+                            <div>
+                              <span>
+                                {e.payload.category || 'MESSAGE'}
+                                {e.payload.flag ? ` · ${e.payload.flag}` : ''}
+                              </span>
+                              <p>{e.payload.message}</p>
+                            </div>
+                          </button>
+                        ))
+                      ) : (
+                        <p className="no-messages">
+                          No control messages at this session time.
+                        </p>
                       )}
-                    </b>
-                  </div>
-                </section>
-                <StintPanel
-                  seconds={state?.session_time_seconds ?? 0}
-                  driverName={selected?.name ?? null}
-                  stints={current?.tyre_stints ?? []}
-                  tyreAge={current?.tyre_age_laps ?? null}
-                  scheduledLaps={manifest.scheduled_laps}
-                  available={manifest.capabilities.includes('stints')}
-                />
-                <section
-                  className="control-panel panel"
-                  aria-label="Race control feed"
-                  data-session-time={state?.session_time_seconds}
-                >
-                  <div className="panel-heading">
-                    <div>
-                      <span className="eyebrow">SOURCE MESSAGES</span>
-                      <h2>Race control</h2>
                     </div>
-                    <FlagTriangleRight size={16} />
-                  </div>
-                  <div className="control-list">
-                    {messages.length ? (
-                      messages.map((e) => (
-                        <button
-                          type="button"
-                          key={e.event_id}
-                          className="control-row"
-                          data-session-time={e.session_time_seconds}
-                          onClick={() => seek(e.session_time_seconds, true)}
-                        >
-                          <time>{secondsLabel(e.session_time_seconds)}</time>
-                          <div>
-                            <span>
-                              {e.payload.category || 'MESSAGE'}
-                              {e.payload.flag ? ` · ${e.payload.flag}` : ''}
-                            </span>
-                            <p>{e.payload.message}</p>
-                          </div>
-                        </button>
-                      ))
-                    ) : (
-                      <p className="no-messages">
-                        No control messages at this session time.
-                      </p>
-                    )}
-                  </div>
-                  <div className="panel-note">
-                    Click a message to seek to its provider time
-                  </div>
-                </section>
+                    <div className="panel-note">
+                      Click a message to seek to its provider time
+                    </div>
+                  </section>
+                  <details className="desk-weather">
+                    <summary>Weather</summary>
+                    <WeatherPanel
+                      seconds={state?.session_time_seconds ?? 0}
+                      observation={state?.weather ?? null}
+                      available={manifest.capabilities.includes('weather')}
+                      changes={manifest.weather_changes}
+                      onSeek={(seconds) => seek(seconds, true)}
+                    />
+                  </details>
+                </>}
               </aside>
             </div>
-            <PositionChart
-              slug={slug}
-              drivers={manifest.drivers ?? []}
-              seconds={state?.session_time_seconds ?? 0}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onSeek={(target) => seek(target, true)}
-            />
-            <TelemetryPanel
-              seconds={state?.session_time_seconds ?? 0}
-              clockOriginUtc={manifest.clock_origin_utc}
-              comparison={telemetryComparison}
-              available={telemetryAvailable}
-              loading={telemetryLoading}
-              error={telemetryError}
-              controls={telemetryLibrary && telemetryInitialSelection ? <TelemetrySelection
-                library={telemetryLibrary}
-                initialSelection={telemetryInitialSelection}
-                onApply={applyTelemetrySelection}
-              /> : <p className="telemetry-selection-note" role="status">{telemetryLibraryError
-                ? `Selectable lap library unavailable: ${telemetryLibraryError}. The saved reference comparison remains available when cached.`
-                : telemetryLibrary ? 'No eligible pairs in this session’s cached lap library.' : 'Loading selectable lap library…'}</p>}
-              onSeek={(seconds) => {
-                if (telemetryComparison) setSelectedId(String(telemetryComparison.lap_a.driver_number))
-                seek(seconds, true)
-              }}
-            />
-            <section className="transport panel" aria-label="Replay transport">
+            {active && mobile && fork && <Sheet open onOpenChange={(open) => { if (!open) closeFork() }}>
+              <SheetContent side="bottom" className="desk-fork-sheet" finalFocus={forkButton}>
+                <SheetTitle>Pit strategy fork</SheetTitle>
+                {forkPanel}
+              </SheetContent>
+            </Sheet>}
+            <section className="transport desk-transport" aria-label="Replay transport" inert={!!fork}>
               <div className="transport-main">
-                <div className="transport-title">
-                  <span className="eyebrow">REPLAY TRANSPORT</span>
-                  <strong>
-                    {secondsLabel(time)}{' '}
-                    <span>/ {secondsLabel(manifest.duration_seconds)}</span>
-                  </strong>
-                </div>
                 <div className="transport-controls">
                   <Button
                     variant="ghost"
@@ -815,6 +746,12 @@ function ReplayWorkspace({
                 </Select>
               </div>
               <div className="scrubber">
+                <div className="desk-clock-labels">
+                  <span>Replay time <strong data-testid="state-clock" data-seconds={state?.session_time_seconds ?? 0}>
+                    {secondsLabel(state?.session_time_seconds ?? time)}
+                  </strong></span>
+                  <span>{secondsLabel(manifest.duration_seconds)}</span>
+                </div>
                 <Slider
                   aria-label="Session time"
                   min={0}
@@ -825,39 +762,48 @@ function ReplayWorkspace({
                     seek(Array.isArray(value) ? value[0] : value)
                   }
                 />
-                <div className="scrub-labels">
-                  <span>SCHEDULED START</span>
-                  <span>PACK END</span>
+                <div className="desk-markers" aria-label="Replay event markers">
+                  {manifest.race_control.filter((event) => event.payload.flag).map((event) => (
+                    <button type="button" key={event.event_id} className="desk-marker"
+                      style={{ left: `${100 * event.session_time_seconds / manifest.duration_seconds}%` }}
+                      aria-label={`Seek to flag at ${secondsLabel(event.session_time_seconds)}`}
+                      title={event.payload.message} onClick={() => seek(event.session_time_seconds, true)} />
+                  ))}
+                  {(manifest.pit_markers ?? []).filter((event) => event.driver_id === selectedId).map((event) => (
+                    <button type="button" key={event.event_id} className="desk-marker desk-pit-marker"
+                      style={{ left: `${100 * event.seconds / manifest.duration_seconds}%` }}
+                      aria-label={`Selected driver pit stop on lap ${event.lap}`}
+                      title={`Pit stop · lap ${event.lap}`} onClick={() => seek(event.seconds, true)} />
+                  ))}
                 </div>
               </div>
             </section>
-            <footer className="source-footer">
-              <span>
-                <span className="dot measured" /> REPLAY OBSERVATIONS{' '}
-                {state &&
-                Math.abs(state.session_time_seconds - requestTime) < 0.21
-                  ? '· SYNCED'
-                  : '· UPDATING'}
-              </span>
-              <span>
-                {manifest.geometry.source} · approximate coordinates, unknown
-                unit · missing samples hidden
-              </span>
-              <span>OPENF1 HISTORICAL DATA</span>
-            </footer>
           </>
         )}
-      </main>
-    </div>
+    </main>
   )
 }
 
 const ResearchObservatory = lazy(() => import('@/components/ResearchObservatory').then((module) => ({ default: module.ResearchObservatory })))
 
+const researchViews = {
+  research: 'Overview',
+  prediction: 'Prediction Lab',
+  pace: 'Race Pace',
+  dna: 'Driver DNA',
+  overtake: 'Overtakes',
+} as const
+type ResearchView = keyof typeof researchViews
+type Workspace = 'replay' | 'strategy' | 'research'
+
 function App() {
   const [sessions, setSessions] = useState<CatalogEntry[]>([])
   const [slug, setSlug] = useState('monza-2025')
-  const [workspace, setWorkspace] = useState<'replay' | 'prediction' | 'strategy' | 'whatif' | 'pace' | 'dna' | 'overtake' | 'research'>('replay')
+  const [workspace, setWorkspace] = useState<Workspace>('replay')
+  const [research, setResearch] = useState<ResearchView>('research')
+  const [strategy, setStrategy] = useState<'compare' | 'whatif'>('compare')
+  const back = () => setWorkspace('replay')
+  const session = sessions.find((entry) => entry.slug === slug)
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/v1/replays', { signal: controller.signal })
@@ -869,40 +815,57 @@ function App() {
       .catch(() => {})
     return () => controller.abort()
   }, [])
-  if (workspace === 'research') return <Suspense fallback={<p role="status">Loading research workspace…</p>}><ResearchObservatory onBack={() => setWorkspace('replay')} /></Suspense>
-  if (workspace === 'overtake') return <OvertakeLab onBack={() => setWorkspace('replay')} />
-  if (workspace === 'dna') return <DriverDnaLab onBack={() => setWorkspace('replay')} />
-  if (workspace === 'pace') return <RacePaceLab onBack={() => setWorkspace('replay')} />
-  if (workspace === 'prediction') return <PredictionLab onBack={() => setWorkspace('replay')} />
-  if (workspace === 'strategy') return (
-    <div style={{ padding: 16 }}>
-      <button onClick={() => setWorkspace('replay')} style={{ marginBottom: 12, background: 'none', border: '1px solid #555', borderRadius: 4, color: '#aaa', cursor: 'pointer', padding: '4px 10px' }}>
-        ← Back
-      </button>
-      <StrategyLab key={slug} sessionSlug={slug} baseUrl={window.location.origin} />
+
+  return <div className="workstation desk-shell">
+    <header className="desk-header">
+      <span className="desk-brand">F1LAB</span>
+      <Select items={sessions.map((session) => ({ value: session.slug, label: session.title }))}
+        value={slug} onValueChange={(value) => { if (value) setSlug(value) }}>
+        <SelectTrigger aria-label="Historical session" className="desk-session-select"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectGroup>
+          {sessions.map((session) => (
+            <SelectItem key={session.slug} value={session.slug} disabled={!session.available}>
+              {session.title}{session.available ? '' : ' · pack unavailable'}
+            </SelectItem>
+          ))}
+        </SelectGroup></SelectContent>
+      </Select>
+      <nav className="desk-navigation" aria-label="Workspaces">
+        <button type="button" aria-current={workspace === 'replay' ? 'page' : undefined} onClick={back}>Race Control</button>
+        <button type="button" aria-current={workspace === 'strategy' ? 'page' : undefined} onClick={() => setWorkspace('strategy')}>Strategy</button>
+        <button type="button" aria-current={workspace === 'research' ? 'page' : undefined} onClick={() => setWorkspace('research')}>Research</button>
+      </nav>
+    </header>
+    <div hidden={workspace !== 'replay'}>
+      <ReplayWorkspace key={slug} slug={slug}
+        title={session ? `${session.display_name} ${session.season}` : 'Monza 2025'}
+        active={workspace === 'replay'} />
     </div>
-  )
-  if (workspace === 'whatif') return (
-    <div style={{ padding: 16 }}>
-      <button onClick={() => setWorkspace('replay')} style={{ marginBottom: 12, background: 'none', border: '1px solid #555', borderRadius: 4, color: '#aaa', cursor: 'pointer', padding: '4px 10px' }}>
-        ← Back
-      </button>
-      <WhatIfLab key={slug} sessionSlug={slug} baseUrl={window.location.origin} />
-    </div>
-  )
-  return <ReplayWorkspace
-    key={slug}
-    slug={slug}
-    sessions={sessions}
-    onSessionChange={setSlug}
-    onOpenPrediction={() => setWorkspace('prediction')}
-    onOpenStrategy={() => setWorkspace('strategy')}
-    onOpenWhatIf={() => setWorkspace('whatif')}
-    onOpenPace={() => setWorkspace('pace')}
-    onOpenDna={() => setWorkspace('dna')}
-    onOpenOvertake={() => setWorkspace('overtake')}
-    onOpenResearch={() => setWorkspace('research')}
-  />
+    {workspace === 'strategy' && <section className="desk-secondary" aria-label="Strategy workspace">
+      <nav className="desk-subnav" aria-label="Strategy views">
+        <button type="button" aria-current={strategy === 'compare' ? 'page' : undefined} onClick={() => setStrategy('compare')}>Strategy Lab</button>
+        <button type="button" aria-current={strategy === 'whatif' ? 'page' : undefined} onClick={() => setStrategy('whatif')}>What-If Lab</button>
+      </nav>
+      {strategy === 'compare'
+        ? <StrategyLab key={slug} sessionSlug={slug} baseUrl={window.location.origin} />
+        : <WhatIfLab key={slug} sessionSlug={slug} baseUrl={window.location.origin} />}
+    </section>}
+    {workspace === 'research' && <div className="desk-secondary">
+      <nav className="desk-subnav" aria-label="Research views">
+        {(Object.keys(researchViews) as ResearchView[]).map((key) => (
+          <button type="button" key={key} aria-current={research === key ? 'page' : undefined}
+            onClick={() => setResearch(key)}>{researchViews[key]}</button>
+        ))}
+      </nav>
+      {research === 'research' && <Suspense fallback={<p role="status">Loading research workspace…</p>}>
+        <ResearchObservatory />
+      </Suspense>}
+      {research === 'prediction' && <PredictionLab />}
+      {research === 'pace' && <RacePaceLab />}
+      {research === 'dna' && <DriverDnaLab />}
+      {research === 'overtake' && <OvertakeLab />}
+    </div>}
+  </div>
 }
 
 export default App

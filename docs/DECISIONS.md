@@ -382,3 +382,8 @@ families, retaining both seeds; the small taxonomy limits external validity.
 Citation existence and logical support are separate. Publish per-case engineering
 adjudication with explicit reasons, without calling it independent human review.
 The old 2/8 LLM result and scripted 200/200 remain separate.
+
+
+## 2026-11-29 — Replay-led pit decisions
+
+Keep one playback clock while the driver, inspector and display tabs change. The Monza strategy preview resolves its fork on the server. Future recorded laps belong to the comparison and cannot affect simulated steps. Return null cumulative deltas after the first missing recorded lap. Bound the first comparison to five laps and use a fixed green-flag model with same-race coefficients disclosed. [Workstation demo and references](RACE_ENGINEERING_WORKSTATION.md).

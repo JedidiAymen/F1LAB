@@ -235,32 +235,16 @@ export interface Circuit3DProps {
   drivers: Driver[]
   driverStates: Record<string, DriverState>
   selectedId?: string | null
-  initiallyVisible?: boolean
 }
 
-export function Circuit3D({ geometry, drivers, driverStates, selectedId = null, initiallyVisible = false }: Circuit3DProps) {
+export function Circuit3D({ geometry, drivers, driverStates, selectedId = null }: Circuit3DProps) {
   const [cameraMode, setCameraMode] = useState<'top' | 'orbit'>('top')
-  const [visible, setVisible] = useState(initiallyVisible)
 
   const spline = useMemo(() => {
     const pts = geometry.centerline_xy
     if (!pts || pts.length < 3) return null
     return buildSpline(normalizePts(pts))
   }, [geometry.centerline_xy])
-
-  // Lazy mount the Canvas to avoid R3F initialization cost before the user opens the panel
-  if (!visible) {
-    return (
-      <div className="circuit3d circuit3d--placeholder">
-        <button className="circuit3d-launch" onClick={() => setVisible(true)}>
-          ▶ Open 3D view
-        </button>
-        <p className="circuit3d-note">
-          Three.js · synchronized to replay clock
-        </p>
-      </div>
-    )
-  }
 
   return (
     <div className="circuit3d">
@@ -278,7 +262,6 @@ export function Circuit3D({ geometry, drivers, driverStates, selectedId = null, 
           Orbit
         </button>
         <span className="circuit3d-label">3D · {geometry.centerline_xy?.length ?? 0} pts</span>
-        <button className="circuit3d-btn circuit3d-btn--close" onClick={() => setVisible(false)}>✕</button>
       </div>
       <Canvas
         className="circuit3d-canvas"

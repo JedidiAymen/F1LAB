@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
 import './DriverDnaLab.css'
 
 type Row = { model: string; accuracy: number; ci?: [number, number] }
@@ -32,7 +31,7 @@ function Bars({ rows, reference, referenceLabel }: { rows: Row[]; reference: num
   )
 }
 
-export function DriverDnaLab({ onBack }: { onBack: () => void }) {
+export function DriverDnaLab() {
   const [data, setData] = useState<Summary | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -51,7 +50,6 @@ export function DriverDnaLab({ onBack }: { onBack: () => void }) {
 
   return (
     <main className="dna">
-      <button className="prediction-back" type="button" onClick={onBack}><ArrowLeft size={15} /> Race Control</button>
       <span className="eyebrow">DRIVER DNA · EVALUATION · NOT A LIVE MODEL</span>
       <h2>Can telemetry tell drivers apart?</h2>
       {error && <p className="dna-note" role="alert">Unavailable: {error}</p>}

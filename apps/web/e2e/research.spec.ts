@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('research observatory filters real failure cases and exposes provenance on desktop and mobile', async ({ page }, testInfo) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Research & reliability' }).click()
+  await page.getByRole('button', { name: 'Research', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Research & reliability' })).toBeVisible()
   await expect(page.getByLabel('Evidence verdict')).toContainText('No reliable gain established')
   await expect(page.getByLabel('Benchmark candidates')).toContainText('persistence last lap')
@@ -25,7 +25,7 @@ test('research observatory filters real failure cases and exposes provenance on 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('research-mobile.png'), fullPage: true })
   await page.getByRole('button', { name: 'Race Control', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Research & reliability' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Research', exact: true })).toBeVisible()
 })
 
 test('Three.js code loads only when the existing 3D view is requested', async ({ page }) => {
@@ -42,7 +42,8 @@ test('Three.js code loads only when the existing 3D view is requested', async ({
 
 test('Driver DNA distinguishes transductive from training-only normalization', async ({ page }, testInfo) => {
   await page.goto('/')
-  await page.getByRole('button', { name: /Driver DNA/ }).click()
+  await page.getByRole('button', { name: 'Research', exact: true }).click()
+  await page.getByRole('button', { name: 'Driver DNA', exact: true }).click()
   await expect(page.getByLabel('Cross-circuit identification')).toContainText('transductive')
   await expect(page.getByRole('table', { name: 'Normalization comparison' })).toContainText('19.8%')
   await expect(page.getByLabel('Training-only normalization study')).toContainText('No inductive neural model was trained')
@@ -53,7 +54,7 @@ test('paired agent replay compares the same incident and distinguishes citation 
   const mutations: string[] = []
   page.on('request', (request) => { if (request.method() !== 'GET' && request.url().includes('/research/agent')) mutations.push(request.method()) })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Research & reliability' }).click()
+  await page.getByRole('button', { name: 'Research', exact: true }).click()
   const study = page.getByLabel('Paired agent study', { exact: true })
   await expect(study.getByRole('table', { name: 'Paired model scores' })).toContainText('Foundation')
   await expect(study.getByLabel('Frozen candidate provenance')).toContainText('5a95ba26395cf8f7395a8396297409db17ebe02e')
@@ -78,8 +79,8 @@ test('paired agent replay compares the same incident and distinguishes citation 
 test('paired replay reports unavailable evidence without breaking the workstation', async ({ page }) => {
   await page.route('**/api/v1/research/agent-paired', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'Evidence checksum invalid' }) }))
   await page.goto('/')
-  await page.getByRole('button', { name: 'Research & reliability' }).click()
+  await page.getByRole('button', { name: 'Research', exact: true }).click()
   await expect(page.getByLabel('Paired agent study', { exact: true })).toContainText('Evidence checksum invalid')
   await page.getByRole('button', { name: 'Race Control', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Research & reliability' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Research', exact: true })).toBeVisible()
 })

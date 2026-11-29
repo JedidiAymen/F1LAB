@@ -206,3 +206,8 @@ PR #1 stays at `5a95ba26395cf8f7395a8396297409db17ebe02e`; foundation stays at
 `5cdac66677e6abb513f84e3ede5f74dd74d00bb6`. No PR/main merge or attribution change.
 After testing, removed disposable build cache (Docker reported 2.956 GB; shared
 runtime layers remain), restoring about 3.2 GiB free; no images/volumes/data deleted.
+
+
+## 2026-11-29 — Race engineering workstation
+
+Shared Race Control, Strategy and Research navigation, viewport-fitted circuit, persistent transport, and linked race trace and distance comparisons. The Monza replay fork compares a dry, single-driver simulation with five recorded laps at most. Replay elsewhere and the standalone simulation workspaces continue to support their packaged coverage. Extending the fork to Monaco and Brazil, and testing strategy recommendations on held-out races, are separate milestones. [Demo and screenshots](RACE_ENGINEERING_WORKSTATION.md).

@@ -13,7 +13,7 @@ interface BranchLap {
   cumulative_race_time_s: number
   pitted_this_lap: boolean
   pit_loss_s: number
-  estimation: 'historical' | 'simulated'
+  estimation: 'historical' | 'estimated' | 'simulated'
   is_fork_lap: boolean
 }
 
@@ -83,7 +83,7 @@ function LapTimeline({ actual, counterfactual, forkLap }: {
           const hA = ((lap.lap_time_s - minTime) / range) * (H - 20) + 4
           const cfLap = counterfactual[i]
           const hCF = cfLap ? ((cfLap.lap_time_s - minTime) / range) * (H - 20) + 4 : 0
-          const isHist = lap.estimation === 'historical'
+          const prefixEstimate = lap.estimation === 'estimated'
           return (
             <g key={lap.lap}>
               {/* Actual bar */}
@@ -92,7 +92,7 @@ function LapTimeline({ actual, counterfactual, forkLap }: {
                 y={H - hA}
                 width={barW * 0.48}
                 height={hA}
-                fill={isHist ? '#4488cc' : '#2255aa'}
+                fill={prefixEstimate ? '#e8bd72' : lap.estimation === 'historical' ? '#a7b4be' : '#669eb3'}
                 opacity={0.85}
               />
               {/* Counterfactual bar */}
@@ -102,7 +102,7 @@ function LapTimeline({ actual, counterfactual, forkLap }: {
                   y={H - hCF}
                   width={barW * 0.48}
                   height={hCF}
-                  fill={cfLap.estimation === 'historical' ? '#cc8844' : '#aa5522'}
+                  fill={prefixEstimate ? '#e8bd72' : cfLap.estimation === 'historical' ? '#a7b4be' : '#88dde5'}
                   opacity={0.85}
                 />
               )}
@@ -119,10 +119,10 @@ function LapTimeline({ actual, counterfactual, forkLap }: {
         })}
       </svg>
       <div className="whatif-timeline-legend">
-        <span><span className="whatif-legend-swatch" style={{ background: '#4488cc' }} /> Actual (historical)</span>
-        <span><span className="whatif-legend-swatch" style={{ background: '#2255aa' }} /> Actual (simulated)</span>
-        <span><span className="whatif-legend-swatch" style={{ background: '#cc8844' }} /> What-if (historical)</span>
-        <span><span className="whatif-legend-swatch" style={{ background: '#aa5522' }} /> What-if (simulated)</span>
+        <span><span className="whatif-legend-swatch" style={{ background: '#a7b4be' }} /> Recorded prefix</span>
+        {actual.some((lap) => lap.estimation === 'estimated') && <span><span className="whatif-legend-swatch" style={{ background: '#e8bd72' }} /> Estimated prefix</span>}
+        <span><span className="whatif-legend-swatch" style={{ background: '#669eb3' }} /> Baseline simulation</span>
+        <span><span className="whatif-legend-swatch" style={{ background: '#88dde5' }} /> Alternate simulation</span>
         <span style={{ color: '#aaa' }}>| Fork at lap {forkLap}</span>
       </div>
     </div>
@@ -150,7 +150,7 @@ function DeltaChart({ actual, counterfactual }: {
 
   return (
     <div className="whatif-delta">
-      <h4 className="whatif-section-title">Cumulative gap: what-if − actual (s)</h4>
+      <h4 className="whatif-section-title">Cumulative gap: alternate − baseline (s)</h4>
       <svg viewBox={`0 0 ${W} ${H}`} className="whatif-svg" role="img" aria-label="Cumulative gap chart">
         <line x1={10} y1={midY} x2={W - 10} y2={midY} stroke="#444" strokeWidth={1} />
         {deltas.map((d, i) => {
@@ -317,9 +317,8 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
       </header>
 
       <p className="whatif-explainer">
-        Fork the real race at a chosen lap. Laps 1–{forkLap} use measured times from the replay pack;
-        the remaining laps are simulated under each strategy. The fork lap is marked{' '}
-        <code>is_fork_lap=true</code> in the output.
+        Compare two simulations from a chosen lap. To compare a simulation against recorded
+        Monza laps, use Fork strategy here in Race Control.
       </p>
 
       <div className="whatif-controls">
@@ -327,7 +326,7 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
           Fork lap
           <input type="number" min={1} max={info.scheduled_laps - 1} value={forkLap}
             onChange={e => setForkLap(Number(e.target.value))} />
-          <span className="whatif-fork-note">Historical: 1–{forkLap} · Simulated: {forkLap + 1}–{info.scheduled_laps}</span>
+          <span className="whatif-fork-note">Shared prefix: 1–{forkLap} · Simulated: {forkLap + 1}–{info.scheduled_laps}</span>
         </label>
         <label>
           Driver #
@@ -338,14 +337,14 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
 
       <div className="whatif-strategy-grid">
         <StrategyEditorInline
-          label="Actual strategy (what happened)"
+          label="Baseline strategy"
           value={actual}
           onChange={setActual}
           compounds={compounds}
           scheduledLaps={info.scheduled_laps}
         />
         <StrategyEditorInline
-          label="What-if strategy (counterfactual)"
+          label="Alternate strategy"
           value={counterfactual}
           onChange={setCounterfactual}
           compounds={compounds}
@@ -363,7 +362,7 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
         <div className="whatif-result">
           <div className="whatif-summary">
             <div className="whatif-summary-card">
-              <span className="whatif-summary-label">Actual</span>
+              <span className="whatif-summary-label">Baseline</span>
               <span className="whatif-summary-label-sub">{result.actual_strategy_label}</span>
               <span className="whatif-summary-time">{fmtTime(result.actual_total_race_time_s)}</span>
             </div>
@@ -375,7 +374,7 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
               </span>
             </div>
             <div className="whatif-summary-card">
-              <span className="whatif-summary-label">What-if</span>
+              <span className="whatif-summary-label">Alternate</span>
               <span className="whatif-summary-label-sub">{result.counterfactual_strategy_label}</span>
               <span className="whatif-summary-time">{fmtTime(result.counterfactual_total_race_time_s)}</span>
             </div>
@@ -398,9 +397,8 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
           </details>
 
           <p className="whatif-note">
-            Laps 1–{result.fork_lap} are <strong>historical</strong> (measured, both timelines identical);
-            laps {result.fork_lap + 1}– are <strong>simulated</strong>.
-            Simulated times use model-calibrated coefficients, not the actual driver's pace on this day.
+            Both scenarios share laps 1–{result.fork_lap}. Gaps in that prefix use the circuit baseline.
+            From lap {result.fork_lap + 1}, both scenarios use simulated timing.
           </p>
         </div>
       )}

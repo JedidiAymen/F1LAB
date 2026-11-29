@@ -1,6 +1,8 @@
 # Strategy model contract (planned)
 
-No race strategy simulator or probability calibration is implemented. This is
+The current replay-led Monza strategy comparison, formula, evidence and limitations are documented in [Race engineering workstation](RACE_ENGINEERING_WORKSTATION.md). The text below is the original simulator design brief.
+
+At the time of the original design, the simulator and probability calibration were planned. This is
 the contract that the first implementation must satisfy.
 
 The simulator will consume an as-of `RaceState`, measured stint/tyre/pit data,

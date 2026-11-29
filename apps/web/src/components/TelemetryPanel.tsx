@@ -4,6 +4,7 @@ import {
   TELEMETRY_CHANNELS, telemetryChannelPath,
   type LapComparison, type TelemetryChannelId,
 } from '@/lib/telemetry-comparison'
+import { distanceSegments } from '@/lib/telemetry-segments'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
@@ -21,6 +22,9 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
   controls?: ReactNode
   onSeek: (seconds: number) => void
 }) {
+  const [segmentIndex, setSegmentIndex] = useState<number | null>(null)
+  const segments = useMemo(() => distanceSegments(comparison?.samples ?? []), [comparison])
+  const segment = segmentIndex == null ? undefined : segments[segmentIndex]
   const [channelId, setChannelId] = useState<TelemetryChannelId>('speed')
   const channel = TELEMETRY_CHANNELS.find((entry) => entry.id === channelId)!
   const cursor = comparison ? comparisonCursorAtSessionTime(comparison, clockOriginUtc, seconds) : null
@@ -60,10 +64,9 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
       aria-busy={loading}>
       <div className="panel-heading telemetry-heading">
         <div>
-          <span className="eyebrow">LAP ANALYSIS · HISTORICAL SOURCE DATA</span>
           <h2>{comparison ? `#${comparison.lap_a.driver_number} L${comparison.lap_a.lap_number} vs #${comparison.lap_b.driver_number} L${comparison.lap_b.lap_number}` : 'Distance-aligned comparison'}</h2>
         </div>
-        <span className="panel-tag">SPEED-INTEGRATED · ESTIMATED</span>
+        <span className="panel-tag">Estimated distance</span>
       </div>
       {controls}
       {loading ? <p className="telemetry-empty">Loading cached telemetry comparison…</p>
@@ -85,6 +88,9 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
               <svg className="telemetry-chart" viewBox="0 0 1020 354" role="img"
                 aria-label={`${channel.label} and B minus A time across estimated distance. ${comparison.lap_a.lap_duration_seconds.toFixed(3)} second reference lap.`}>
                 <rect x="0" y="0" width="1020" height="354" fill="#151c21" />
+                {segment && <rect x={plot.x(segment.start.distance_m)} y={PLOT.top}
+                  width={plot.x(segment.end.distance_m) - plot.x(segment.start.distance_m)}
+                  height={PLOT.deltaBottom - PLOT.top} fill="var(--desk-focus)" opacity=".14" />}
                 {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
                   const value = plot.max * fraction
                   const y = plot.y(value)
@@ -130,6 +136,38 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
             </div>}
             {!cursor && lapStart !== null && <Button variant="outline" size="sm" onClick={() => onSeek(lapStart)}>Jump to reference lap</Button>}
           </div>
+          <details className="desk-segments">
+            <summary>Distance segments</summary>
+            <label>Estimated distance window
+              <select value={segmentIndex ?? ''} onChange={(event) => {
+                const index = event.target.value === '' ? null : Number(event.target.value)
+                setSegmentIndex(index)
+                if (index !== null && lapStart !== null) onSeek(lapStart + segments[index].start.elapsed_a_seconds)
+              }}>
+                <option value="">Choose a window</option>
+                {segments.map((item, index) => <option key={item.index} value={index}>
+                  {item.start.distance_m.toFixed(0)}–{item.end.distance_m.toFixed(0)} m
+                </option>)}
+              </select>
+            </label>
+            {segment && <div className="fork-inspector">
+              <p role="status">B − A change {formatSeconds(segment.deltaSeconds)}</p>
+              <table className="fork-laps" aria-label="Selected segment comparison">
+                <thead><tr><th>Measure</th><th>Lap A</th><th>Lap B</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Entry / low / exit (km/h)</th>{([segment.a, segment.b]).map((side, index) =>
+                    <td key={index}>{[side.entrySpeed, side.minimumSpeed, side.exitSpeed].map((speed) => speed.toFixed(1)).join(' / ')}</td>)}</tr>
+                  <tr><th scope="row">Brake transitions (m)</th>{([segment.a, segment.b]).map((side, index) =>
+                    <td key={index}>{side.missingBrake === side.sampleCount ? 'Unavailable' : side.brakeCrossings.join(', ') || 'None observed'}{side.missingBrake > 0 && side.missingBrake < side.sampleCount && <small>Incomplete readings</small>}</td>)}</tr>
+                  <tr><th scope="row">Throttle crossings above 50% (m)</th>{([segment.a, segment.b]).map((side, index) =>
+                    <td key={index}>{side.missingThrottle === side.sampleCount ? 'Unavailable' : side.throttleCrossings.join(', ') || 'None observed'}{side.missingThrottle > 0 && side.missingThrottle < side.sampleCount && <small>Incomplete readings</small>}</td>)}</tr>
+                  <tr><th scope="row">Gear changes (m)</th>{([segment.a, segment.b]).map((side, index) =>
+                    <td key={index}>{side.missingGear === side.sampleCount ? 'Unavailable' : side.gearShifts.join(', ') || 'None observed'}{side.missingGear > 0 && side.missingGear < side.sampleCount && <small>Incomplete readings</small>}</td>)}</tr>
+                </tbody>
+              </table>
+            </div>}
+            <p className="panel-note">Equal windows over estimated lap distance. Transitions use adjacent source readings.</p>
+          </details>
           {cursor && <div className="telemetry-channel-readouts">
             <table aria-label="Canonical telemetry cursor readings">
               <thead><tr><th scope="col">CHANNEL</th><th scope="col">#{comparison.lap_a.driver_number}</th><th scope="col">#{comparison.lap_b.driver_number}</th><th scope="col">SOURCE UNITS</th></tr></thead>

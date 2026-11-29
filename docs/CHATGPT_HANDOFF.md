@@ -1,4 +1,14 @@
-# F1LAB handoff — current checkpoint, 2026-10-31
+# F1LAB handoff — current checkpoint, 2026-11-29
+
+## Race engineering workstation
+
+Branch `feat/race-engineering-workstation` starts from `0b9c14b46cd6de7a03c1d983e1def95edf3d9c6e`. The shared Race Control, Strategy and Research shell is implemented. Race Control shows a viewport-fitted source map, compact timing, driver inspector and permanent replay transport. Track, Race trace and Compare laps share the existing clock. The selected driver and paused time persist on workspace changes. Compare laps now offers linked estimated distance segments.
+
+In the 2025 Monza race, select VER and seek near 00:51:04. **Fork strategy here** captures the session time and resolves lap 34 at 3044.230 s from the OpenF1 pack. Simulate hard tyres on lap 36. Recorded stop is lap 37. The cumulative modeled minus recorded difference through lap 39 is −5.091 s. The deterministic green-flag coefficients include the same race. Missing recorded timing produces a gap and leaves subsequent cumulative comparisons unknown. The standalone What-If view labels fallback prefix timing as estimated.
+
+Architecture: `ReplaySource → SessionEvent → RaceState` remains the only replay clock/state pipeline. `strategy/replay_fork.py` resolves the fork and emits a bounded comparison through typed GET/POST routes in `api.py`. `App.tsx` hosts the workstation and `ReplayStrategyFork.tsx` renders the result in the desktop inspector or mobile sheet. Reproduction, source terms, visual references and five screenshots are in [Race engineering workstation](RACE_ENGINEERING_WORKSTATION.md). Exact test commands and caveats are in [Test evidence](TEST_EVIDENCE.md), with the source map in [Implementation atlas](IMPLEMENTATION_ATLAS.md).
+
+Monza is the only replay-led pit fork. Monaco and Brazil remain usable in Race Control. Multi-car strategy, held-out calibration, strategy recommendations, and further research milestones below remain open. The October notes below record the inherited paired-agent and research checkpoints.
 
 ## Current Issue #2 review checkpoint — paired agent evaluation
 

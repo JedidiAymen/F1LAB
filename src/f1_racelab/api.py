@@ -35,7 +35,7 @@ from f1_racelab.models.qualifying_phase_lab import (
 from f1_racelab.models.walkforward_lab import load_walkforward_lab, walkforward_event
 from f1_racelab.operations import HttpTelemetry, RequestTelemetryMiddleware
 from f1_racelab.session.catalog import DEFAULT_SESSION, SESSIONS
-from f1_racelab.session.contracts import WeatherPayload
+from f1_racelab.session.contracts import PitStopPayload, Quality, WeatherPayload
 from f1_racelab.session.location_history import build_location_context
 from f1_racelab.session.replay_source import ReplaySource
 from f1_racelab.session.timeline import MAX_STEP, MIN_STEP, build_timeline
@@ -43,6 +43,15 @@ from f1_racelab.strategy import ml_overlay
 from f1_racelab.strategy.models import CIRCUIT_COMPOUNDS, RACE_SPECS, Compound
 from f1_racelab.strategy.monte_carlo import mc_compare
 from f1_racelab.strategy.optimizer import best_strategies, compare_strategies
+from f1_racelab.strategy.replay_fork import (
+    FORK_SESSION,
+    ForkComparison,
+    ForkContext,
+    ForkRequest,
+    ForkUnavailable,
+    compare_fork,
+    resolve_fork,
+)
 from f1_racelab.strategy.simulator import PitStop, Strategy
 from f1_racelab.strategy.whatif import branch as whatif_branch
 from f1_racelab.telemetry.artifacts import COMPARISONS
@@ -213,6 +222,13 @@ def create_app(
             "coverage": pack["coverage"],
             "race_control": [event for event in pack["events"] if event["type"] == "race_control"],
             "weather_changes": _rainfall_changes(replay),
+            "strategy_fork_available": slug == FORK_SESSION,
+            "pit_markers": [
+                {"event_id": event.event_id, "seconds": event.session_time_seconds,
+                 "driver_id": event.payload.driver_id, "lap": event.payload.lap_number}
+                for event in replay.events
+                if isinstance(event.payload, PitStopPayload) and event.quality == Quality.MEASURED
+            ],
             "telemetry_comparisons": ([{
                 "id": COMPARISONS[slug].comparison_id,
                 "label": COMPARISONS[slug].label,
@@ -687,6 +703,30 @@ def create_app(
     # ------------------------------------------------------------------ #
     # P6 What-if / counterfactual branch endpoint                         #
     # ------------------------------------------------------------------ #
+
+    @app.get("/api/v1/replay/{slug}/strategy-fork")
+    def strategy_fork_context(
+        slug: str, driver_id: str, seconds: float = Query(ge=0, allow_inf_nan=False),
+    ) -> ForkContext:
+        if slug != FORK_SESSION:
+            raise HTTPException(status_code=404, detail="Replay forks are available for Monza 2025.")
+        try:
+            return resolve_fork(source(slug), driver_id, seconds)
+        except ForkUnavailable as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/replay/{slug}/strategy-fork")
+    def strategy_fork_compare(slug: str, body: ForkRequest) -> ForkComparison:
+        if slug != FORK_SESSION:
+            raise HTTPException(status_code=404, detail="Replay forks are available for Monza 2025.")
+        try:
+            return compare_fork(source(slug), body)
+        except ForkUnavailable as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/strategy/{slug}/whatif")
     def strategy_whatif(slug: str, body: dict) -> dict:

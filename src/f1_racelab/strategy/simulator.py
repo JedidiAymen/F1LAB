@@ -34,6 +34,19 @@ TRAFFIC_WINDOW_S: float = 2.0
 TRAFFIC_PENALTY_S: float = 0.3
 
 
+def green_flag_lap_time(
+    spec: RaceSpec,
+    tyre: TyreCompoundModel,
+    fuel: FuelModel,
+    lap: int,
+    tyre_lap: int,
+    pace_offset_s: float = 0.0,
+) -> float:
+    """Free running time in seconds with one-based race and tyre lap indices."""
+    return (spec.base_lap_time_s + pace_offset_s + tyre.net_pace_offset(tyre_lap)
+            + fuel.lap_time_delta(lap))
+
+
 class PitStop(BaseModel):
     model_config = ConfigDict(frozen=True)
     lap: int = Field(gt=0, description='Lap on which the driver enters the pits')
@@ -131,12 +144,7 @@ def simulate_race(
             if is_sc:
                 free_time = sc_time
             else:
-                free_time = (
-                    spec.base_lap_time_s
-                    + pace_offset
-                    + tyre.net_pace_offset(car.stint_lap)
-                    + fuel.lap_time_delta(lap)
-                )
+                free_time = green_flag_lap_time(spec, tyre, fuel, lap, car.stint_lap, pace_offset)
 
             pitting = car.is_pitting(lap)
             pit_loss = pit.total_pit_loss_s if pitting else 0.0

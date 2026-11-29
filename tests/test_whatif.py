@@ -161,3 +161,14 @@ def test_load_measured_laps_returns_positive_times():
     assert all(t > 0 for t in laps.values())
     assert 1 in laps  # lap 1 exists
     assert max(laps.keys()) >= 50  # near end of race
+
+
+def test_missing_prefix_lap_is_estimated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from f1_racelab.strategy import whatif
+
+    monkeypatch.setattr(whatif, '_load_measured_laps', lambda *args: {1: 91.0})
+    monkeypatch.setattr(whatif, '_load_measured_stints', lambda *args: [])
+    laps, _ = whatif._historical_segment('monza-2025', 1, 2, tmp_path)
+
+    assert laps[0].estimation == 'historical'
+    assert laps[1].estimation == 'estimated'

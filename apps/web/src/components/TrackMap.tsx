@@ -1,5 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef } from 'react'
-import { MapPin } from 'lucide-react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   headingScreenDegrees,
   projectCircuit,
@@ -26,8 +25,8 @@ const safeColor = (value: string) =>
 // Projection/path construction and these static nodes do not repeat at 5 Hz.
 const CircuitTrace = memo(function CircuitTrace({ projection }: { projection: CircuitProjection }) {
   return <>
-    <path d={projection.path} fill="none" stroke="#313b43" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" />
-    <path d={projection.path} fill="none" stroke="#79858e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d={projection.path} fill="none" stroke="#3c4a54" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
+    <path d={projection.path} fill="none" stroke="#a0afb9" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     {projection.lapOrigin && <g transform={`translate(${projection.lapOrigin.join(' ')})`} className="trace-origin">
       <title>Estimated source-lap trace origin; not the official timing line</title>
       <circle r="5" fill="#d1d8dd" stroke="#10161a" strokeWidth="2" />
@@ -43,7 +42,23 @@ export function TrackMap({ manifest, state, playing, selectedId, onSelect }: {
   selectedId: string | null
   onSelect: (id: string) => void
 }) {
-  const projection = useMemo(() => projectCircuit(manifest.geometry), [manifest.geometry])
+  const [size, setSize] = useState({ width: 900, height: 530 })
+  const mapFrame = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const frame = mapFrame.current
+    if (!frame) return
+    const observer = new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width)
+      const height = Math.round(entry.contentRect.height)
+      if (width > 0 && height > 0) setSize({ width, height })
+    })
+    observer.observe(frame)
+    return () => observer.disconnect()
+  }, [])
+  const projection = useMemo(
+    () => projectCircuit(manifest.geometry, size.width, size.height),
+    [manifest.geometry, size],
+  )
   const sampleSeconds = state?.session_time_seconds ?? null
   const previousSeconds = useRef<number | null>(null)
   const mapSvgRef = useRef<SVGSVGElement | null>(null)
@@ -74,21 +89,20 @@ export function TrackMap({ manifest, state, playing, selectedId, onSelect }: {
     <section className="track-panel panel" aria-label="Circuit position map" data-session-time={state?.session_time_seconds}
       data-geometry-id={geometry.geometry_id ?? 'legacy-trace'}>
       <div className="panel-heading">
-        <div><span className="eyebrow">TRACK POSITION</span><h2>{manifest.circuit_name}</h2></div>
-        <span className="panel-tag" title={geometry.source}><MapPin size={12} /> 2D · APPROXIMATE</span>
+        <h2>{manifest.circuit_name}</h2>
       </div>
-      <div className="track-wrap">
+      <div className="track-wrap" ref={mapFrame}>
         {!projection && <div className="map-unavailable">Circuit trace is unavailable or invalid.</div>}
-        <svg ref={mapSvgRef} className="track-svg" viewBox="0 0 900 530" role="img"
+        <svg ref={mapSvgRef} className="track-svg" viewBox={`0 0 ${size.width} ${size.height}`} role="img"
           aria-label={`Provider-derived circuit trace with ${visible.length} cars located at the current replay time`}>
           <defs><pattern id="map-grid" width="36" height="36" patternUnits="userSpaceOnUse">
             <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#263039" strokeWidth=".6" />
           </pattern></defs>
-          <rect width="900" height="530" fill="url(#map-grid)" />
+          <rect width={size.width} height={size.height} fill="url(#map-grid)" />
           {projection && <CircuitTrace projection={projection} />}
           {projection && context && <g data-testid="selected-trail" data-driver-id={context.driver_id}
             data-session-time={context.session_time_seconds} data-latest-sample-time={latestTrailTime}
-            fill="none" stroke={safeColor(selected?.team_color ?? '')} strokeWidth="3" strokeLinecap="round" opacity=".8">
+            fill="none" stroke="var(--desk-focus)" strokeWidth="2.5" strokeLinecap="round" opacity=".8">
             <title>Last {context.window_seconds} seconds of source locations; gaps are disconnected and estimated endpoints dashed</title>
             {trail.map((line, index) => <path key={index} d={line.path} strokeDasharray={line.estimated ? '4 4' : undefined} />)}
           </g>}
@@ -100,8 +114,8 @@ export function TrackMap({ manifest, state, playing, selectedId, onSelect }: {
               onClick={() => onSelect(driver.driver_id)} role="button" tabIndex={0}
               aria-label={`Select ${driver.name}`}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(driver.driver_id) } }}>
-              {active && <circle r="18" fill="none" stroke={safeColor(driver.team_color)} strokeWidth="1" opacity=".7" />}
-              <circle r={active ? 10 : 6} fill={safeColor(driver.team_color)}
+              {active && <circle r="15" fill="none" stroke="var(--desk-focus)" strokeWidth="1.5" />}
+              <circle r={active ? 7 : 4.5} fill={safeColor(driver.team_color)}
                 fillOpacity={current.location_quality === 'estimated' ? .7 : 1}
                 stroke={current.location_quality === 'estimated' ? '#efc681' : '#10161a'}
                 strokeWidth={current.location_quality === 'estimated' ? 1 : 2} />
@@ -109,21 +123,17 @@ export function TrackMap({ manifest, state, playing, selectedId, onSelect }: {
                 d="M 11 -4 L 20 0 L 11 4 Z" fill={safeColor(driver.team_color)} transform={`rotate(${heading})`}>
                 <title>Estimated direction of recent displacement, not measured chassis orientation</title>
               </path>}
-              {active && <text x="23" y="4" fill="#f2f5f7" fontSize="13" fontWeight="700">{driver.acronym}</text>}
+              {active && <text x="19" y="4" fill="#f2f5f7" fontSize="13" fontWeight="700">{driver.acronym}</text>}
             </g>
           })}
         </svg>
-        <div className="map-index"><span className="index-line" /> XY<br />
-          <span className="map-index-small">PROVIDER XY · UNKNOWN UNIT</span></div>
-        <div className="map-count">{visible.length} / {manifest.drivers.length} CARS LOCATED</div>
-        <div className="map-geometry-note" title={geometry.source}>
-          DRIVING-LINE TRACE · PIT LANE UNAVAILABLE
-          {geometry.diagnostics && <span>{geometry.diagnostics.retained_source_points} SOURCE POINTS · VALIDATED CLOSURE</span>}
+        <div className="desk-map-coverage" title={`${geometry.source}. Approximate driving line. Pit lane unavailable.`}>
+          {visible.length} / {manifest.drivers.length} cars located
         </div>
       </div>
       <div className="track-footer">
-        <div><span className="dot measured" /> Provider point{' '}<span className="dot estimated" /> Interpolated position</div>
-        <div>{selected ? `${selected.acronym} · ${selectedState?.location_quality ?? 'NO LOCATION'} · 12 s TRAIL` : 'SELECT A DRIVER'}</div>
+        <div><span className="dot measured" /> OpenF1 point{' '}<span className="dot estimated" /> Interpolated position</div>
+        <div>{selected ? `${selected.acronym} · ${selectedState?.location_quality ?? 'no location'} · 12 s trail` : 'Select a driver'}</div>
       </div>
     </section>
   )

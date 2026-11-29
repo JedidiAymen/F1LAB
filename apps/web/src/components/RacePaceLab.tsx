@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Gauge } from 'lucide-react'
 import './RacePaceLab.css'
 
 type RaceRef = { race_id: string; year: number; event: string; circuit: string; laps: number; drivers: number[] }
@@ -27,7 +26,7 @@ const PAD = { left: 48, right: 16, top: 12, bottom: 26 }
 const fixed = (v: number | null | undefined, d = 3) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d))
 const featureName = (name: string) => name.replaceAll('_', ' ')
 
-export function RacePaceLab({ onBack }: { onBack: () => void }) {
+export function RacePaceLab() {
   const [manifest, setManifest] = useState<Manifest | null>(null)
   const [raceId, setRaceId] = useState('')
   const [driver, setDriver] = useState(0)
@@ -93,11 +92,6 @@ export function RacePaceLab({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="workstation pace-lab">
-      <header className="topbar">
-        <div className="brand"><div className="brand-mark">F<span>1</span></div><div className="brand-name">LAB <span>/ RACE INTELLIGENCE</span></div></div>
-        <div className="session-id"><Gauge size={15} /><span>RACE PACE INTELLIGENCE</span></div>
-        <button className="prediction-back" type="button" onClick={onBack}><ArrowLeft size={15} /> Race Control</button>
-      </header>
       <main className="pace-main">
         <div className="pace-heading">
           <div>

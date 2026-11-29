@@ -328,3 +328,8 @@ known taxonomy, not robustness to unseen faults. **Citation validity** asks whet
 a referenced tool ID exists. **Evidence support** asks whether that observation
 actually warrants the explanation; a correct label can still contain unsupported
 claims. Engineering adjudication is inspectable but is not blinded human labeling.
+
+
+## Replay fork and timing coverage
+
+A **fork** is a source event and canonical state from which a simulation advances. On Monza lap 34 the provider’s lap duration is recorded, and its completion timestamp is estimated from the source lap data. A simulated cumulative comparison adds simulated minus recorded lap times in seconds, starting at zero at the fork. A missing recorded lap makes the cumulative total unknown beyond that point. [Worked example](RACE_ENGINEERING_WORKSTATION.md).

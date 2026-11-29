@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
 import './OvertakeLab.css'
 
 type Row = { model: string; n: number; brier: number; log_loss: number; auc: number; average_precision: number; ece: number }
@@ -36,7 +35,7 @@ function Reliability({ bins }: { bins: Bin[] }) {
   )
 }
 
-export function OvertakeLab({ onBack }: { onBack: () => void }) {
+export function OvertakeLab() {
   const [data, setData] = useState<Summary | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -55,7 +54,6 @@ export function OvertakeLab({ onBack }: { onBack: () => void }) {
 
   return (
     <main className="ot">
-      <button className="prediction-back" type="button" onClick={onBack}><ArrowLeft size={15} /> Race Control</button>
       <span className="eyebrow">OVERTAKE INTELLIGENCE · WALK-FORWARD · NOT LIVE</span>
       <h2>Will the car behind pass next lap?</h2>
       {error && <p className="ot-note" role="alert">Unavailable: {error}</p>}
