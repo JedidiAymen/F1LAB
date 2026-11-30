@@ -16,6 +16,16 @@ Replay windows end at 5014.715, 7030.073 and 8935.817 seconds respectively. The 
 | Monaco | 8b3bfb1c961d4714264ad6ba48b87eb2acc54be91646b6a723ef0027386ed2c6 |
 | São Paulo | 96a257f0a8bd635a2366f800339f0a4233eb712a31f114e82438e6d721e089f0 |
 
+## Distribution across published channels
+
+| Race | Published rows by driver |
+| --- | --- |
+| Monza 2025 | PIA 7, VER 6, NOR 5, HAM 3, LEC 3, SAI 3, ALO 1, BEA 1, HUL 1, OCO 1, TSU 1 |
+| Monaco 2023 | SAI 26, RUS 22, VER 15, ALO 13, HAM 11, HUL 11, OCO 11, PER 11, BOT 9, NOR 9, ZHO 9, DEV 7, MAG 7, GAS 6, SAR 6, STR 6, ALB 5, TSU 5, LEC 3, PIA 3 |
+| São Paulo 2024 | NOR 15, VER 7, COL 4, HAM 4, RUS 4, ALO 3, BEA 3, LAW 3, TSU 3, BOT 2, HUL 2, LEC 2, OCO 2, PER 2, PIA 2, GAS 1, SAI 1, ZHO 1 |
+
+Driver counts are scoped to the published race-session index. Practice, qualifying and other weekends are outside the verified replay catalogue.
+
 ## Provider and permission findings
 
 - OpenF1 documents free historical access from 2023, a limited published radio selection, and substantially reduced 2026 availability. Its published fields include driver number, meeting, session, UTC date and recording reference. A free metadata query provides no express licence to embed the referenced audio in this app. [OpenF1 API documentation](https://openf1.org/docs/#team-radio)

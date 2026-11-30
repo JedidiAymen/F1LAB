@@ -35,3 +35,9 @@ Stable IDs hash the session key, driver, normalized UTC timestamp and checked so
 | Unknown replay slug | HTTP 404 |
 
 An official static MP3 path is recognized only as a reference. No playback permission was established for these records. `recording_url` and duration are null. The adapter never requests media, probes recording URLs or creates transcripts. Official platform sharing rules and FastF1 source findings are recorded in [the coverage audit](TEAM_RADIO_DATA_COVERAGE.md).
+
+## Browser playback
+
+`ReplayWorkspace.tsx` provides the active session, time, play state, rate, seek revision, focus and favorite to `useRadio`. The frontend keeps one authorized audio element and one pending queue. Manual playback runs at natural speed. Queue ordering considers favorite, selected driver and importance preferences. Automatic radio is opt-in, suspends above 2×, and drops queued entries more than 15 replay seconds old. Explicit seeks and session changes clear active media and pending entries. Moving between Radio Center and Race Control preserves the player and driver. Strategy and Research close the audio UI and stop its playback.
+
+The browser validates the feed with Zod and requires an explicitly playable event plus a supported media URL. A recording reference appearing in the provider index does not change availability. Media integration remains covered by generated WAV fixtures while these races remain metadata-only.

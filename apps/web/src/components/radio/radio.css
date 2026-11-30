@@ -1,0 +1,548 @@
+.apex-radio-center,
+.apex-radio-overlay,
+.apex-radio-lane {
+  --radio-bg: var(--apex-surface, #1b1b20);
+  --radio-deep: var(--apex-bg, #121216);
+  --radio-border: var(--apex-rule, #3a3a43);
+  --radio-text: var(--apex-text, #f1eff2);
+  --radio-muted: var(--apex-muted, #aaa8b2);
+  --radio-accent: var(--apex-accent, #ff4c4c);
+  --radio-mono: var(--apex-mono, 'Geist Mono Variable', monospace);
+  color: var(--radio-text);
+  accent-color: var(--radio-accent);
+}
+
+.apex-radio-center {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: .625rem;
+  padding: .875rem;
+  border: 1px solid var(--radio-border);
+  background: var(--radio-bg);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+
+.apex-radio-head,
+.apex-radio-head a,
+.apex-radio-head h2,
+.apex-radio-list-header,
+.apex-radio-row-actions,
+.apex-radio-row-actions button,
+.apex-radio-overlay-transport {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+.apex-radio-head {
+  justify-content: space-between;
+}
+
+.apex-radio-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.apex-radio-head h2 svg {
+  color: var(--radio-accent);
+}
+
+.apex-radio-head a,
+.apex-radio-coverage,
+.apex-radio-list-header,
+.apex-radio-metadata,
+.apex-radio-overlay small {
+  color: var(--radio-muted);
+}
+
+.apex-radio-head a {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  white-space: nowrap;
+}
+
+.apex-radio-coverage,
+.apex-radio-list-header,
+.apex-radio-notice p {
+  margin: 0;
+}
+
+.apex-radio-notice {
+  margin: 0;
+  padding: .65rem .7rem;
+  color: var(--radio-muted);
+  background: var(--radio-deep);
+}
+
+.apex-radio-notice strong {
+  display: block;
+  margin-bottom: .3rem;
+  color: var(--radio-text);
+}
+
+.apex-radio-center button,
+.apex-radio-overlay button,
+.apex-radio-marker button {
+  cursor: pointer;
+}
+
+.apex-radio-center :is(button, a, select, input, summary):focus-visible,
+.apex-radio-overlay :is(button, input):focus-visible,
+.apex-radio-marker button:focus-visible,
+.apex-radio-search:focus-within {
+  outline: 2px solid var(--radio-accent);
+  outline-offset: 2px;
+}
+
+.apex-radio-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+
+.apex-radio-modes button {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .5rem;
+  border: 1px solid var(--radio-border);
+  color: var(--radio-muted);
+}
+
+.apex-radio-modes button[aria-pressed='true'] {
+  border-color: var(--radio-accent);
+  color: var(--radio-text);
+}
+
+.apex-radio-modes button span {
+  font-family: var(--radio-mono);
+  font-size: .7rem;
+}
+
+.apex-radio-filters {
+  display: grid;
+  gap: .35rem;
+}
+
+.apex-radio-search {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding-inline: .45rem;
+  color: var(--radio-muted);
+  background: var(--radio-deep);
+  border: 1px solid var(--radio-border);
+}
+
+.apex-radio-search input {
+  min-width: 0;
+  width: 100%;
+  padding-block: .35rem;
+  color: var(--radio-text);
+}
+
+.apex-radio-search input:focus-visible {
+  outline: none;
+}
+
+.apex-radio-selects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.2rem), 1fr));
+  gap: .35rem;
+}
+
+.apex-radio-selects select,
+.apex-radio-zoom select {
+  min-width: 0;
+  padding: .3rem .35rem;
+  border: 1px solid var(--radio-border);
+  border-radius: 0;
+  background: var(--radio-deep);
+  color: var(--radio-text);
+  color-scheme: dark;
+  appearance: auto;
+}
+
+.apex-radio-list-header {
+  gap: .7rem;
+  font-size: .72rem;
+}
+
+.apex-radio-context-jump,
+.apex-radio-list-header button,
+.apex-radio-notice button {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.apex-radio-list {
+  max-height: min(370px, 45vh);
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--radio-border);
+  scrollbar-color: var(--radio-border) transparent;
+}
+
+.apex-radio-row {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.35fr) auto;
+  align-items: start;
+  gap: .55rem;
+  padding: .55rem .35rem;
+  border-bottom: 1px solid var(--radio-border);
+  overflow-wrap: anywhere;
+}
+
+.apex-radio-row:last-child {
+  border-bottom: 0;
+}
+
+.apex-radio-row[data-radio-active='true'] {
+  background: color-mix(in srgb, var(--radio-team) 17%, var(--radio-bg));
+}
+
+.apex-radio-row-driver {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: .4rem;
+}
+
+.apex-radio-row-driver > strong {
+  flex: none;
+  padding-inline-start: .25rem;
+  border-inline-start: 2px solid var(--radio-team);
+  font-family: var(--radio-mono);
+  font-size: .76rem;
+}
+
+.apex-radio-row-driver small,
+.apex-radio-row-context > small {
+  display: block;
+  color: var(--radio-muted);
+}
+
+.apex-radio-row-context p {
+  margin: 0;
+}
+
+.apex-radio-important {
+  margin-inline-start: .35rem;
+  color: #ffae88;
+  font-size: .65rem;
+  white-space: nowrap;
+}
+
+.apex-radio-context-jump {
+  margin-top: .2rem;
+  color: var(--radio-muted);
+  text-align: left;
+  font-size: .7rem;
+}
+
+.apex-radio-row-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .2rem .3rem;
+  max-width: 7.5rem;
+  text-align: right;
+}
+
+.apex-radio-row-actions button {
+  padding: .18rem .25rem;
+  border: 1px solid var(--radio-border);
+  font-size: .72rem;
+}
+
+.apex-radio-row-actions time,
+.apex-radio-row-actions > span,
+.apex-radio-overlay time,
+.apex-radio-cluster time {
+  font-family: var(--radio-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.apex-radio-row-actions > span small {
+  display: block;
+  color: var(--radio-muted);
+}
+
+.apex-radio-zoom summary,
+.apex-radio-settings summary {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  cursor: pointer;
+}
+
+.apex-radio-zoom summary::after,
+.apex-radio-settings summary::after {
+  content: '+';
+  color: var(--radio-muted);
+}
+
+.apex-radio-zoom[open] summary::after,
+.apex-radio-settings[open] summary::after {
+  content: '−';
+}
+
+.apex-radio-zoom-range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-block: .4rem .25rem;
+  color: var(--radio-muted);
+}
+
+.desk-track-view:has(> .apex-radio-overlay) {
+  position: relative;
+}
+
+.desk-track-view > .apex-radio-overlay {
+  position: absolute;
+  inset: auto auto .65rem .65rem;
+  z-index: 2;
+  max-width: calc(100% - 1.3rem);
+}
+
+.apex-radio-settings p {
+  margin: .35rem 0;
+  color: var(--radio-muted);
+}
+
+.apex-radio-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+.apex-radio-autoplay {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem .7rem;
+  margin: .45rem 0;
+  padding: .25rem .5rem .5rem;
+  border: 1px solid var(--radio-border);
+}
+
+.apex-radio-autoplay legend {
+  margin-inline-start: -.15rem;
+  padding-inline: .15rem;
+  color: var(--radio-muted);
+}
+
+.apex-radio-volume {
+  margin-inline-end: .75rem;
+}
+
+.apex-radio-volume input {
+  width: 5rem;
+}
+
+.apex-radio-overlay {
+  width: min(24rem, 100%);
+  padding: .625rem .75rem;
+  border: 1px solid var(--radio-border);
+  border-inline-start: .25rem solid var(--radio-team);
+  background: var(--radio-deep);
+  box-shadow: 0 .4rem 1rem #0005;
+  line-height: 1.25;
+}
+
+.apex-radio-overlay-driver {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: .4rem;
+}
+
+.apex-radio-overlay-driver > strong {
+  padding: .32rem .38rem;
+  background: color-mix(in srgb, var(--radio-team) 18%, var(--radio-deep));
+  font-family: var(--radio-mono);
+  font-size: 1.05rem;
+}
+
+.apex-radio-overlay-driver > div {
+  display: grid;
+  gap: .12rem;
+  font-size: .825rem;
+}
+
+.apex-radio-overlay-driver span {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  color: var(--radio-muted);
+  font-size: .68rem;
+}
+
+.apex-radio-overlay-transport input {
+  flex: 1;
+  min-width: 2rem;
+  width: 100%;
+}
+
+.apex-radio-overlay-transport button {
+  padding: .25rem;
+  border: 1px solid var(--radio-border);
+}
+
+.apex-radio-overlay-transport time,
+.apex-radio-overlay p {
+  color: var(--radio-muted);
+  font-size: .72rem;
+}
+
+.apex-radio-overlay p {
+  margin: .4rem 0 0;
+}
+
+.apex-radio-wave {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 1.25rem;
+  margin-block: .3rem;
+}
+
+.apex-radio-wave i {
+  flex: 1;
+  background: var(--radio-border);
+}
+
+.apex-radio-wave i[data-played='true'] {
+  background: var(--radio-accent);
+}
+
+.apex-radio-lane {
+  position: relative;
+  height: 1.6rem;
+  margin-inline: 6px;
+  color: var(--radio-muted);
+}
+
+.apex-radio-lane::before {
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px solid var(--radio-border);
+  content: '';
+}
+
+.apex-radio-marker {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.apex-radio-marker[data-important='true'] {
+  color: var(--radio-accent);
+}
+
+.apex-radio-marker[data-active='true'] {
+  z-index: 1;
+  color: var(--radio-text);
+}
+
+.apex-radio-marker[data-open='true'] {
+  z-index: 3;
+}
+
+.apex-radio-marker > button {
+  display: flex;
+  align-items: center;
+  gap: .16rem;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding-inline: .2rem;
+  border: 1px solid var(--radio-border);
+  border-radius: .175rem;
+  background: var(--radio-bg);
+  color: inherit;
+  white-space: nowrap;
+  font: .65rem var(--radio-mono);
+}
+
+.apex-radio-marker[data-active='true'] > button,
+.apex-radio-marker[data-open='true'] > button {
+  border-color: var(--radio-accent);
+}
+
+.apex-radio-cluster {
+  position: absolute;
+  bottom: calc(100% + .35rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(17rem, 70vw);
+  max-height: min(17rem, 45vh);
+  overflow: auto;
+  margin: 0;
+  padding: .25rem;
+  border: 1px solid var(--radio-border);
+  background: var(--radio-bg);
+  box-shadow: 0 .4rem 1rem #0007;
+  color: var(--radio-text);
+  font-size: .75rem;
+  list-style: none;
+}
+
+.apex-radio-marker[data-edge='left'] .apex-radio-cluster {
+  left: 0;
+  transform: none;
+}
+
+.apex-radio-marker[data-edge='right'] .apex-radio-cluster {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.apex-radio-cluster li {
+  display: flex;
+  align-items: stretch;
+}
+
+.apex-radio-cluster-jump {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: .4rem;
+  flex: 1;
+  padding: .4rem;
+  text-align: left;
+}
+
+.apex-radio-cluster-play {
+  flex: none;
+  padding-inline: .4rem;
+}
+
+.apex-radio-cluster button:is(:hover, :focus-visible),
+.apex-radio-row-actions button:hover,
+.apex-radio-overlay button:hover,
+.apex-radio-modes button:hover {
+  background: var(--radio-deep);
+}
+
+@media (max-width: 560px) {
+  .apex-radio-selects {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .apex-radio-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .apex-radio-row-context {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
