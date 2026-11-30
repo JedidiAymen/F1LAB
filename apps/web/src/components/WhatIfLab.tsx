@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './WhatIfLab.css'
+import '../ApexAnalysis.css'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -61,10 +62,11 @@ function fmtTime(s: number): string {
 // Lap timeline chart (SVG bar chart)
 // ---------------------------------------------------------------------------
 
-function LapTimeline({ actual, counterfactual, forkLap }: {
+function LapTimeline({ actual, counterfactual, forkLap, selectedLap }: {
   actual: BranchLap[]
   counterfactual: BranchLap[]
   forkLap: number
+  selectedLap: number
 }) {
   if (!actual.length) return null
   const maxTime = Math.max(...actual.map(l => l.lap_time_s), ...counterfactual.map(l => l.lap_time_s))
@@ -77,6 +79,7 @@ function LapTimeline({ actual, counterfactual, forkLap }: {
   return (
     <div className="whatif-timeline">
       <h4 className="whatif-section-title">Lap-time comparison</h4>
+      <div className="whatif-plot" role="region" aria-label="Scrollable lap-time chart" tabIndex={0}>
       <svg viewBox={`0 0 ${W} ${H}`} className="whatif-svg" role="img" aria-label="Lap time comparison chart">
         {actual.map((lap, i) => {
           const x = 10 + i * (barW + 1)
@@ -86,6 +89,7 @@ function LapTimeline({ actual, counterfactual, forkLap }: {
           const prefixEstimate = lap.estimation === 'estimated'
           return (
             <g key={lap.lap}>
+              {lap.lap === selectedLap && <rect x={x - 1} y={0} width={barW + 2} height={H} fill="var(--apex-text)" opacity=".22" />}
               {/* Actual bar */}
               <rect
                 x={x}
@@ -118,6 +122,7 @@ function LapTimeline({ actual, counterfactual, forkLap }: {
           )
         })}
       </svg>
+      </div>
       <div className="whatif-timeline-legend">
         <span><span className="whatif-legend-swatch" style={{ background: '#a7b4be' }} /> Recorded prefix</span>
         {actual.some((lap) => lap.estimation === 'estimated') && <span><span className="whatif-legend-swatch" style={{ background: '#e8bd72' }} /> Estimated prefix</span>}
@@ -133,9 +138,10 @@ function LapTimeline({ actual, counterfactual, forkLap }: {
 // Delta chart (cumulative time gap)
 // ---------------------------------------------------------------------------
 
-function DeltaChart({ actual, counterfactual }: {
+function DeltaChart({ actual, counterfactual, selectedLap }: {
   actual: BranchLap[]
   counterfactual: BranchLap[]
+  selectedLap: number
 }) {
   if (!actual.length || !counterfactual.length) return null
   const deltas = actual.map((l, i) => {
@@ -151,6 +157,7 @@ function DeltaChart({ actual, counterfactual }: {
   return (
     <div className="whatif-delta">
       <h4 className="whatif-section-title">Cumulative gap: alternate − baseline (s)</h4>
+      <div className="whatif-plot" role="region" aria-label="Scrollable cumulative gap chart" tabIndex={0}>
       <svg viewBox={`0 0 ${W} ${H}`} className="whatif-svg" role="img" aria-label="Cumulative gap chart">
         <line x1={10} y1={midY} x2={W - 10} y2={midY} stroke="#444" strokeWidth={1} />
         {deltas.map((d, i) => {
@@ -160,6 +167,7 @@ function DeltaChart({ actual, counterfactual }: {
           const isFork = actual[i]?.is_fork_lap
           return (
             <g key={i}>
+              {actual[i].lap === selectedLap && <rect x={x - 1} y={0} width={barW + 2} height={H} fill="var(--apex-text)" opacity=".22" />}
               <rect x={x} y={y} width={barW} height={Math.max(h, 1)}
                 fill={d < 0 ? '#6f6' : '#f66'} opacity={0.8} />
               {isFork && (
@@ -170,12 +178,41 @@ function DeltaChart({ actual, counterfactual }: {
           )
         })}
       </svg>
+      </div>
       <div className="whatif-timeline-legend">
         <span><span className="whatif-legend-swatch" style={{ background: '#6f6' }} /> What-if faster</span>
         <span><span className="whatif-legend-swatch" style={{ background: '#f66' }} /> What-if slower</span>
       </div>
     </div>
   )
+}
+
+const timeSource = { historical: 'Recorded', estimated: 'Estimated', simulated: 'Simulated' }
+
+function BranchLapInspector({ result }: { result: BranchResult }) {
+  const [selectedLap, setSelectedLap] = useState(result.fork_lap + 1)
+  const baseline = result.actual_laps.find((lap) => lap.lap === selectedLap)
+  const alternate = result.counterfactual_laps.find((lap) => lap.lap === selectedLap)
+  const delta = baseline && alternate ? alternate.cumulative_race_time_s - baseline.cumulative_race_time_s : null
+  return <>
+    <div className="apex-whatif-inspector">
+      <label>Inspect lap
+        <select value={selectedLap} onChange={(event) => setSelectedLap(Number(event.target.value))}>
+          {result.actual_laps.map((lap) => <option key={lap.lap} value={lap.lap}>Lap {lap.lap} · {timeSource[lap.estimation]}</option>)}
+        </select>
+      </label>
+      {baseline && alternate && <table aria-label={`Lap ${selectedLap} strategy comparison`}>
+        <thead><tr><th scope="col">Scenario</th><th scope="col">Timing</th><th scope="col">Time (s)</th><th scope="col">Tyre</th></tr></thead>
+        <tbody>{([['Baseline', baseline], ['Alternate', alternate]] as const).map(([label, lap]) => <tr key={label}>
+          <th scope="row">{label}</th><td>{timeSource[lap.estimation]}</td><td>{lap.lap_time_s.toFixed(3)}</td>
+          <td>{lap.compound}{lap.pitted_this_lap && ' · Pit stop'}</td>
+        </tr>)}</tbody>
+      </table>}
+      {delta !== null && <p>Alternate − baseline through lap {selectedLap} <strong>{delta > 0 ? '+' : ''}{delta.toFixed(3)} s</strong></p>}
+    </div>
+    <LapTimeline actual={result.actual_laps} counterfactual={result.counterfactual_laps} forkLap={result.fork_lap} selectedLap={selectedLap} />
+    <DeltaChart actual={result.actual_laps} counterfactual={result.counterfactual_laps} selectedLap={selectedLap} />
+  </>
 }
 
 // ---------------------------------------------------------------------------
@@ -221,7 +258,7 @@ function StrategyEditorInline({ label, value, onChange, compounds, scheduledLaps
               {compounds.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
-          <button className="whatif-remove" title="Remove"
+          <button className="whatif-remove" aria-label={`Remove ${label.toLowerCase()} stop ${i + 1}`}
             onClick={() => onChange({ ...value, pit_stops: value.pit_stops.filter((_, j) => j !== i) })}>
             ✕
           </button>
@@ -263,9 +300,12 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
   const [counterfactual, setCounterfactual] = useState<StrategyDef>({
     start_compound: 'MEDIUM', pit_stops: [{ lap: 25, compound: 'HARD' }]
   })
-  const [result, setResult] = useState<BranchResult | null>(null)
+  const [run, setRun] = useState<{ inputs: string; result: BranchResult } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const branchRequest = useRef<AbortController | null>(null)
+  const inputs = JSON.stringify({ driver_number: driverNumber, fork_lap: forkLap, actual_strategy: actual, counterfactual_strategy: counterfactual })
+  const result = run?.inputs === inputs ? run.result : null
 
   useEffect(() => {
     // State resets on session change by remounting (parent passes key={slug}).
@@ -282,43 +322,50 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
         setCounterfactual({ start_compound: med, pit_stops: [{ lap: Math.round(d.scheduled_laps * 0.47), compound: hard }] })
       })
       .catch((e: unknown) => { if (!ctrl.signal.aborted) setInfoError(String(e)) })
-    return () => ctrl.abort()
+    return () => {
+      ctrl.abort()
+      branchRequest.current?.abort()
+    }
   }, [sessionSlug, baseUrl])
 
   function runBranch() {
     if (!info) return
     setLoading(true)
     setError(null)
-    setResult(null)
+    setRun(null)
+    const controller = new AbortController()
+    branchRequest.current = controller
     fetch(`${baseUrl}/api/v1/strategy/${sessionSlug}/whatif`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ driver_number: driverNumber, fork_lap: forkLap, actual_strategy: actual, counterfactual_strategy: counterfactual }),
+      body: inputs,
+      signal: controller.signal,
     })
       .then(r => r.ok ? r.json() : r.json().then((e: { detail: string }) => Promise.reject(e.detail)))
-      .then((d: BranchResult) => { setResult(d); setLoading(false) })
-      .catch((e: unknown) => { setError(String(e)); setLoading(false) })
+      .then((d: BranchResult) => { if (!controller.signal.aborted) setRun({ inputs, result: d }) })
+      .catch((e: unknown) => { if (!controller.signal.aborted) setError(String(e)) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
   }
 
   if (infoError) return (
-    <div className="whatif-lab whatif-lab--error">
-      <p>What-If Lab unavailable: {infoError}</p>
+    <div className="whatif-lab whatif-lab--error apex-analysis">
+      <p role="alert">What-If Lab unavailable: {infoError}</p>
     </div>
   )
-  if (!info) return <div className="whatif-lab whatif-lab--loading"><p>Loading…</p></div>
+  if (!info) return <div className="whatif-lab whatif-lab--loading apex-analysis"><p role="status">Loading strategy inputs…</p></div>
 
   const compounds = info.available_compounds.map(c => c.compound)
 
   return (
-    <div className="whatif-lab" data-session={sessionSlug}>
+    <div className="whatif-lab apex-analysis" data-session={sessionSlug}>
       <header className="whatif-header">
-        <h2>What-If Lab</h2>
-        <span className="whatif-meta">{sessionSlug}</span>
+        <h2 className="apex-analysis-title">What-If Lab</h2>
+        <span className="whatif-meta">Retrospective simulation · {info.scheduled_laps} laps</span>
       </header>
 
       <p className="whatif-explainer">
-        Compare two simulations from a chosen lap. To compare a simulation against recorded
-        Monza laps, use Fork strategy here in Race Control.
+        Compare two strategies after a chosen lap. Both use the same recorded or estimated timing through the fork.
+        Each strategy’s earlier pit choices determine its tyre state in the simulated portion.
       </p>
 
       <div className="whatif-controls">
@@ -356,7 +403,7 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
         {loading ? 'Branching…' : 'Run what-if'}
       </button>
 
-      {error && <p className="whatif-error">{error}</p>}
+      {error && <p className="whatif-error" role="alert">{error}</p>}
 
       {result && (
         <div className="whatif-result">
@@ -366,11 +413,11 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
               <span className="whatif-summary-label-sub">{result.actual_strategy_label}</span>
               <span className="whatif-summary-time">{fmtTime(result.actual_total_race_time_s)}</span>
             </div>
-            <div className={`whatif-summary-delta ${result.counterfactual_is_faster ? 'whatif-delta--faster' : 'whatif-delta--slower'}`}>
+            <div className={`whatif-summary-delta ${result.counterfactual_is_faster ? 'whatif-delta--faster' : result.delta_counterfactual_vs_actual_s ? 'whatif-delta--slower' : ''}`} role="status">
               {result.delta_counterfactual_vs_actual_s > 0 ? '+' : ''}
               {result.delta_counterfactual_vs_actual_s.toFixed(3)}s
               <span className="whatif-delta-label">
-                {result.counterfactual_is_faster ? '← what-if faster' : '← what-if slower'}
+                {result.counterfactual_is_faster ? 'Alternate faster' : result.delta_counterfactual_vs_actual_s ? 'Alternate slower' : 'Equal simulated time'}
               </span>
             </div>
             <div className="whatif-summary-card">
@@ -380,16 +427,7 @@ export default function WhatIfLab({ sessionSlug, baseUrl }: WhatIfLabProps) {
             </div>
           </div>
 
-          <LapTimeline
-            actual={result.actual_laps}
-            counterfactual={result.counterfactual_laps}
-            forkLap={result.fork_lap}
-          />
-
-          <DeltaChart
-            actual={result.actual_laps}
-            counterfactual={result.counterfactual_laps}
-          />
+          <BranchLapInspector result={result} />
 
           <details className="whatif-limits">
             <summary>Simulation limits</summary>

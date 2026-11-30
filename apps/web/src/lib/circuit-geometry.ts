@@ -38,11 +38,11 @@ export type CircuitProjection = {
   lapOrigin: [number, number] | null
 }
 
-export function projectCircuit(geometry: CircuitGeometry, width = 900, height = 530): CircuitProjection | null {
+export function projectCircuit(geometry: CircuitGeometry, width = 900, height = 530, quarterTurn = false): CircuitProjection | null {
   const points = geometry.centerline_xy
   if (points.length < 2 || points.some((point) => point.length !== 2 || !point.every(Number.isFinite))) return null
-  const xs = points.map((point) => point[0])
-  const ys = points.map((point) => point[1])
+  const xs = points.map(([x, y]) => quarterTurn ? -y : x)
+  const ys = points.map(([x, y]) => quarterTurn ? x : y)
   const minX = Math.min(...xs)
   const minY = Math.min(...ys)
   if (Math.max(...xs) === minX && Math.max(...ys) === minY) return null
@@ -53,8 +53,8 @@ export function projectCircuit(geometry: CircuitGeometry, width = 900, height = 
   const offsetX = (width - spanX * scale) / 2
   const offsetY = (height - spanY * scale) / 2
   const project = (x: number, y: number): [number, number] => [
-    offsetX + (x - minX) * scale,
-    height - offsetY - (y - minY) * scale,
+    offsetX + ((quarterTurn ? -y : x) - minX) * scale,
+    height - offsetY - ((quarterTurn ? x : y) - minY) * scale,
   ]
   const origin = geometry.start_line?.xy
   return {
@@ -65,8 +65,8 @@ export function projectCircuit(geometry: CircuitGeometry, width = 900, height = 
 }
 
 /** The map flips provider Y into screen Y, so its direction angle is negated. */
-export function headingScreenDegrees(radians: number | null): number | null {
-  return radians == null || !Number.isFinite(radians) ? null : -radians * 180 / Math.PI
+export function headingScreenDegrees(radians: number | null, quarterTurn = false): number | null {
+  return radians == null || !Number.isFinite(radians) ? null : -radians * 180 / Math.PI - (quarterTurn ? 90 : 0)
 }
 
 export function projectTrail(context: LocationContext, projection: CircuitProjection) {

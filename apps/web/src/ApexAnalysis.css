@@ -1,0 +1,201 @@
+/* Workspace chrome shares APEX tokens. Data colors retain their own semantics. */
+.apex-analysis {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--apex-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.apex-analysis :is(h1, .apex-analysis-title) {
+  font: 700 clamp(38px, 5vw, 72px)/.93 var(--apex-display);
+  letter-spacing: -.015em;
+  text-transform: uppercase;
+  color: var(--apex-text);
+}
+
+.apex-analysis :is(.panel, .research-panel, .strategy-editor, .whatif-strategy-editor) {
+  min-width: 0;
+  border-color: var(--apex-rule);
+  border-radius: var(--apex-radius);
+  background-color: var(--apex-surface);
+}
+
+.apex-analysis :is(h2, h3, h4):not(.apex-analysis-title) {
+  font-family: var(--apex-display);
+  letter-spacing: .01em;
+}
+
+.apex-analysis :is(h2, h3):not(.apex-analysis-title) { font-weight: 650; }
+.apex-analysis :is(.eyebrow, .pace-stamp, .prediction-stamp, .strategy-lab-meta, .whatif-meta) { font-family: var(--apex-mono); }
+.apex-analysis :is(.prediction-heading, .pace-heading, .research-heading, .strategy-lab-header, .whatif-header) { align-items: start; }
+.apex-analysis :is(.prediction-heading, .pace-heading) h1 span { color: inherit; font-weight: inherit; }
+.apex-analysis :is(.prediction-main, .pace-main, .research-heading, .research-panel, .forecast-heading, .forecast-select, .limits-grid > div) { min-width: 0; }
+.apex-analysis :is(.forecast-heading p, .pace-heading p, .prediction-heading p, .research-heading p, .whatif-explainer, .strategy-table-note, .pace-note, .ot-note, .dna-note) {
+  color: var(--apex-muted);
+  line-height: 1.55;
+}
+.apex-analysis :is(.metric-details, .metric-label, .limits-grid small, .prediction-results-heading p, .forecast-note, .forecast-legend, .reliability figcaption, .forecast-evidence span, .forecast-evidence strong small) { color: var(--apex-muted); }
+.apex-analysis :is(.metric-title, .metric-details, .forecast-evidence, .forecast-select select, .select-wrap select, .rank-track) { max-width: 100%; }
+.apex-analysis :is(.forecast-select select, .select-wrap select) { min-width: 0; width: 100%; }
+.apex-analysis :is(.forecast-table, .prediction-table) { min-width: 534px; }
+.apex-analysis :is(.forecast-table-wrap, .prediction-table-wrap, .research-table-scroll, .strategy-table-scroll, .ot-table-scroll, .dna-normalization-scroll) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.apex-analysis :is(.forecast-table th, .prediction-table th, .strategy-table th, .ot-table th, .research-table-scroll thead th) { color: var(--apex-muted); }
+.apex-analysis :is(.forecast-table thead th, .prediction-table thead th, .forecast-evidence > div, .prediction-event-metrics, .reliability svg, .pace-evidence > div) {
+  background: var(--apex-bg);
+  border-color: var(--apex-rule);
+}
+.apex-analysis :is(.prediction-table, .ot-table) th[scope='row'] { padding-inline: 8px; border-top: 1px solid var(--apex-rule); background: transparent; color: var(--apex-text); text-align: left; font-size: inherit; }
+.apex-analysis :is(.forecast, .prediction-metric.selected-model) { border-top: 2px solid var(--apex-accent); box-shadow: none; }
+.apex-analysis :is(.prediction-metric > strong, .forecast-evidence strong, .pace-evidence strong, .research-verdict strong, .whatif-summary-time) {
+  font: 700 clamp(27px, 3vw, 40px)/1 var(--apex-display);
+  letter-spacing: 0;
+}
+.apex-analysis .forecast-evidence { margin-inline: 0; gap: 1px; border-color: var(--apex-rule); background: var(--apex-rule); }
+.apex-analysis :is(.select-wrap select, .forecast-select select, .pace-controls select, .strategy-lab-controls select, .strategy-lab-worlds select, .strategy-editor :is(input, select), .research-failure-controls select),
+.apex-analysis.whatif-lab :is(input, select) {
+  color: var(--apex-text);
+  background-color: var(--apex-bg);
+  border-color: var(--apex-rule);
+  border-radius: var(--apex-radius);
+  min-height: 40px;
+}
+.apex-analysis :is(.prediction-tabs, .strategy-lab-tabs) { border-color: var(--apex-rule); background: var(--apex-bg); }
+.apex-analysis .strategy-lab-tabs { min-height: 48px; height: auto; max-width: 100%; width: fit-content; flex-wrap: wrap; justify-content: start; }
+.apex-analysis .strategy-lab-tab::after { content: none; }
+.apex-analysis :is(.strategy-lab-tab, .prediction-tabs button) { min-height: 40px; color: var(--apex-muted); box-shadow: none; }
+.apex-analysis :is(.strategy-lab-tab--active, .prediction-tabs button.active) { background: var(--apex-surface-raised); color: var(--apex-text); box-shadow: inset 0 -2px var(--apex-accent); }
+.apex-analysis :is(.strategy-lab-run, .whatif-run) { min-height: 42px; background: var(--apex-accent); border-color: var(--apex-accent); color: var(--apex-bg); font-weight: 750; }
+.apex-analysis :is(.strategy-lab-run, .whatif-run):hover:not(:disabled) { background: var(--apex-accent-text); border-color: var(--apex-accent-text); color: var(--apex-bg); }
+.apex-analysis :is(.strategy-lab-run, .whatif-run):disabled { opacity: .55; }
+.apex-analysis :is(.strategy-editor, .whatif-strategy-editor) { border-inline-start: 2px solid var(--apex-rule); }
+.apex-analysis :is(.strategy-editor, .whatif-strategy-editor):nth-child(2) { border-inline-start-color: var(--apex-accent); }
+.apex-analysis :is(.strategy-lab-custom-grid, .whatif-strategy-grid, .ot-grid, .pace-detail) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.apex-analysis :is(.strategy-editor-pit, .whatif-pit-row) > label { min-width: 0; }
+.apex-analysis :is(.strategy-editor-pit, .whatif-pit-row) :is(input, select) { width: 100%; min-width: 0; }
+.apex-analysis :is(.strategy-table, .ot-table) { white-space: nowrap; }
+.apex-analysis .strategy-table-stints { min-width: 144px; }
+.apex-analysis .strategy-table-stints .strategy-compound-badge { margin: 0; }
+.apex-stint-strip { display: flex; gap: 2px; align-items: stretch; min-height: 20px; }
+.apex-stint-strip > span { display: grid; place-items: center; min-width: 21px; border-bottom: 2px solid currentColor; background: var(--apex-surface-raised); font: 650 11px var(--apex-mono); }
+.apex-analysis .whatif-summary-card { background: var(--apex-surface); border-color: var(--apex-rule); min-width: 0; }
+.apex-analysis .whatif-summary-label-sub { overflow-wrap: anywhere; }
+.apex-analysis :is(.whatif-svg, .pace-chart svg) { background: var(--apex-bg); }
+.apex-analysis .whatif-svg { display: block; width: 100%; min-width: 460px; }
+.apex-analysis .whatif-plot { max-width: 100%; overflow: auto hidden; }
+.apex-whatif-inspector { display: grid; gap: 12px; padding: 12px; border-block: 1px solid var(--apex-rule); }
+.apex-whatif-inspector label { display: grid; grid-template-columns: auto minmax(0, 160px); align-items: center; justify-content: start; gap: 10px; }
+.apex-whatif-inspector :is(select, table) { min-width: 0; }
+.apex-whatif-inspector :is(th, td) { text-align: left; padding: 6px; border-bottom: 1px solid var(--apex-rule); }
+.apex-whatif-inspector th { color: var(--apex-muted); }
+.apex-analysis .pace-chart-select { display: flex; align-items: center; gap: 10px; padding: 8px 10px; color: var(--apex-muted); font-size: 12px; }
+.apex-analysis .pace-chart-select select { min-height: 35px; border: 1px solid var(--apex-rule); border-radius: var(--apex-radius); padding-inline: 7px; color: var(--apex-text); background: var(--apex-bg); }
+.apex-analysis .pace-plot-scroll { overflow-x: auto; }
+.apex-analysis .pace-plot-scroll svg { min-width: 500px; }
+.apex-analysis .pace-axis { fill: var(--apex-muted); font-size: 13px; }
+.apex-analysis .pace-selected-lap { stroke: var(--apex-sector); stroke-dasharray: 4 3; stroke-width: 1.5; pointer-events: none; }
+.apex-analysis .pace-controls select { min-width: 0; max-width: 100%; }
+.apex-analysis .pace-controls label { min-width: 0; }
+.apex-analysis :is(.dna-section, .ot-panel) { margin-block: 12px; padding: 12px; }
+.apex-analysis :is(.dna-section, .ot-panel) h3 { margin-block: 0 8px; font-size: 22px; }
+.apex-analysis .dna-track { background: var(--apex-bg); border-color: var(--apex-rule); }
+.apex-analysis .ot-rel { max-width: 270px; }
+.apex-analysis .ot-table th[scope='row'] { border-top: 0; border-bottom: 1px solid var(--apex-rule); }
+
+.apex-analysis.research-observatory { background: var(--apex-bg); }
+.apex-analysis .research-heading h1 { margin-block: 0 8px; }
+.apex-analysis .research-panel { border: 1px solid var(--apex-rule); padding: 16px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.apex-analysis .research-panel h2 { font-size: 25px; margin-block: 0 4px; }
+.apex-analysis :is(.research-observatory p, .research-verdict p, .research-panel p, .research-status, .research-lineage dt, .research-panel label) { color: var(--apex-muted); }
+.apex-analysis .research-verdict {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .75fr);
+  align-items: center;
+  gap: 16px;
+  background: var(--apex-surface);
+  border: 1px solid var(--apex-rule);
+  border-inline-start: 3px solid var(--apex-accent);
+  padding: 14px 16px;
+}
+.apex-analysis .research-verdict strong { color: var(--apex-accent-text); }
+.apex-analysis .research-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.apex-analysis .paired-case-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.apex-analysis .paired-case-grid button { border: 1px solid var(--apex-rule); }
+.apex-analysis .paired-case-grid button[aria-pressed=true] { border-color: var(--apex-accent-text); }
+.apex-analysis .paired-investigation { padding: 12px; border-top: 2px solid var(--apex-rule); background: var(--apex-bg); }
+.apex-analysis .paired-investigation[data-arm='candidate'] { border-top-color: var(--apex-accent); }
+.apex-analysis .paired-investigation > h3:first-child { margin-block: 0 8px; }
+.apex-analysis :is(.research-failure-controls, .research-trace-filter) { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.apex-analysis .research-failure-controls > label { display: grid; margin-bottom: 0; gap: 3px; }
+.apex-analysis .research-failure-controls select { padding-inline: 7px; }
+.apex-analysis .research-failures button { justify-content: space-between; gap: 8px; white-space: normal; height: auto; min-height: 34px; text-align: left; }
+.apex-analysis .research-failures button span + span { flex-shrink: 0; font-family: var(--apex-mono); }
+.apex-analysis .agent-incident { margin-block: 12px; padding-inline: 12px; border-inline-start: 2px solid var(--apex-accent); }
+.apex-analysis .research-trace-filter { align-items: center; min-height: 30px; }
+.apex-analysis .research-trace-filter input { accent-color: var(--apex-accent); }
+.apex-analysis details summary { min-height: 32px; cursor: pointer; }
+.apex-analysis :is(.strategy-table, .prediction-table, .forecast-table, .ot-table, .dna-normalization-scroll table, .research-table-scroll table) td { font-family: var(--apex-mono); }
+
+.apex-telemetry { min-width: 0; max-width: 100%; }
+.apex-telemetry .telemetry-heading { gap: 8px; height: auto; min-height: 56px; }
+.apex-telemetry .telemetry-channel-controls > span { color: var(--apex-muted); }
+.apex-telemetry .telemetry-chart-wrap { overflow: visible; background: var(--apex-bg); }
+.apex-telemetry .apex-telemetry-plot { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.apex-telemetry .telemetry-chart { min-width: 610px; }
+.apex-telemetry .apex-telemetry-canvas { fill: var(--apex-bg); }
+.apex-telemetry .telemetry-axis-label { fill: var(--apex-muted); font: 13px var(--apex-mono); }
+.apex-telemetry .telemetry-axis-title { fill: var(--apex-muted); font-size: 11px; }
+.apex-telemetry .telemetry-line-a { stroke: #ff7f72; }
+.apex-telemetry .telemetry-line-b { stroke: #81c4f7; stroke-dasharray: 5 2; }
+.apex-telemetry .telemetry-line-delta { stroke: var(--apex-sector); }
+.apex-telemetry .key-a { background: #ff7f72; }
+.apex-telemetry .key-b { background: transparent; border-top: 2px dashed #81c4f7; }
+.apex-telemetry .key-delta { background: var(--apex-sector); }
+.apex-telemetry .telemetry-legend { justify-content: start; flex-wrap: wrap; gap: 8px 16px; color: var(--apex-muted); }
+.apex-telemetry .apex-telemetry-hit { fill: transparent; cursor: crosshair; }
+.apex-telemetry .apex-inspection-cursor { stroke: var(--apex-sector); stroke-dasharray: none; }
+.apex-telemetry :is(.apex-telemetry-inspect, .apex-telemetry-window) { display: flex; flex-wrap: wrap; gap: 9px 16px; align-items: end; padding: 9px 13px; color: var(--apex-muted); }
+.apex-telemetry .apex-telemetry-inspect { border-top: 1px solid var(--apex-rule); }
+.apex-telemetry .apex-telemetry-inspect label { flex: 1 1 160px; min-width: 0; display: grid; gap: 5px; font-size: 12px; }
+.apex-telemetry .apex-telemetry-inspect label span { display: flex; justify-content: space-between; gap: 8px; }
+.apex-telemetry .apex-telemetry-inspect input { width: 100%; min-height: 24px; accent-color: var(--apex-accent); }
+.apex-telemetry .apex-telemetry-reading { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; }
+.apex-telemetry .apex-telemetry-reading strong { color: var(--apex-text); font-family: var(--apex-mono); }
+.apex-telemetry .apex-telemetry-window label { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px; }
+.apex-telemetry .apex-telemetry-window select { min-height: 34px; }
+.apex-replay-fork .fork-result { border-inline-start: 2px solid var(--apex-accent); background: var(--apex-surface); padding: 10px 12px; }
+.apex-replay-fork .fork-result h3 { font: 650 24px/1 var(--apex-display); }
+.apex-replay-fork :is(.fork-result p, .fork-laps td) { font-family: var(--apex-mono); }
+.apex-replay-fork .fork-laps small { font-family: 'Geist Variable', sans-serif; }
+.apex-replay-fork .fork-legend { margin-top: 10px; }
+
+:is(.apex-analysis, .apex-telemetry, .apex-replay-fork) :focus-visible {
+  outline: 2px solid var(--apex-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 850px) {
+  .apex-analysis :is(.research-columns, .research-verdict, .pace-detail, .ot-grid) { grid-template-columns: minmax(0, 1fr); }
+  .apex-analysis .forecast-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .apex-analysis :is(.strategy-lab-custom-grid, .whatif-strategy-grid, .ot-grid, .limits-grid) { grid-template-columns: minmax(0, 1fr); }
+  .apex-analysis :is(.strategy-lab-header, .whatif-header, .prediction-results-heading) { gap: 9px; flex-wrap: wrap; }
+  .apex-analysis .prediction-contract { grid-template-columns: 32px minmax(0, 1fr); }
+  .apex-analysis .contract-status { white-space: normal; }
+  .apex-analysis .forecast { padding-inline: 12px; }
+  .apex-analysis .forecast-select { width: 100%; }
+  .apex-analysis .forecast-reliability .reliability { min-width: 0; }
+  .apex-analysis .forecast-evidence > div { padding-inline: 9px; }
+  .apex-analysis .whatif-summary { grid-template-columns: minmax(0, 1fr); }
+  .apex-analysis .whatif-summary-delta { order: 1; }
+  .apex-analysis .pace-main { padding-inline: 12px; }
+  .apex-analysis .pace-heading { flex-wrap: wrap; gap: 10px; }
+  .apex-analysis .contrib-row { grid-template-columns: minmax(76px, 116px) minmax(0, 1fr) 54px; }
+  .apex-analysis .contrib-row > span { overflow-wrap: anywhere; }
+}

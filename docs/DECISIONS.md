@@ -392,3 +392,7 @@ Keep one playback clock while the driver, inspector and display tabs change. The
 ## Fan race experience
 
 The race story is the default entry. Analysis stays at /race-control. Chapter and chart interactions seek the existing clock. Use a signed pairwise gap from comparable same-time observations and suppress future chart samples in spoiler mode. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)
+
+## APEX presentation and radio
+
+Use racing red for actions and persistent selection, with green reserved for semantic state. Fit the provider trace to the rendered viewport and apply the same display transform to positions and trails. Radio metadata uses signed canonical session seconds and a single authorized audio element. Keep source indexes local and treat event proximity as a contextual estimate. [UX sources](APEX_EXPERIENCE.md) · [Radio architecture](TEAM_RADIO_ARCHITECTURE.md)

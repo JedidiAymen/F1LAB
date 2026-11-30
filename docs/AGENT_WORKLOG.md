@@ -1457,3 +1457,7 @@ The user rejected the green palette. Revised the race story to asphalt, warm whi
 ## APEX radio indexing checkpoint
 
 Source `b3db112`. Added `session/team_radio.py` and the read-only replay API route. The offline document joins provider UTC seconds to the replay origin, deduplicates published records, and applies an as-of contextual scoring rule. The three cached provider indexes retain 288 unique records and publish zero audio URLs. [Architecture and commands](TEAM_RADIO_ARCHITECTURE.md) · [Coverage, sources and permissions](TEAM_RADIO_DATA_COVERAGE.md) · [Ranking](RADIO_INTELLIGENCE.md)
+
+## APEX interface and replay integration
+
+Starting workstation revision `8aec1a2`, with fan replay checkpoint `b3db112` and radio ingest `85d3dea`. Split the shell from the lazy replay module, wired one audio controller to that module’s clock, preserved selected drivers across workspaces, and changed the way map and charts fill responsive windows. Reviewer findings resulted in capture waits, better filter and tab fit, and trace framing. See [APEX review](APEX_REVIEW.md) for evidence and [agent execution](APEX_AGENT_EXECUTION.md) for ownership.

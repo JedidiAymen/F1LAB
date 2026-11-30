@@ -1,0 +1,197 @@
+/* APEX tokens shared by replay, discovery, strategy, radio and research. */
+:root {
+  --apex-bg: #090b0e;
+  --apex-surface: #15181e;
+  --apex-surface-raised: #1d222b;
+  --apex-rule: #343b47;
+  --apex-text: #f4f5f7;
+  --apex-muted: #b0b8c5;
+  --apex-accent: #ff3434;
+  --apex-accent-text: #ff8181;
+  --apex-sector: #f4c430;
+  --apex-green: #28cf88;
+  --apex-display: "Barlow Condensed", "Arial Narrow", "Geist Variable", sans-serif;
+  --apex-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --apex-space: 8px;
+  --apex-radius: 4px;
+  --apex-focus: #ff9b94;
+  --apex-ease: cubic-bezier(.2,.72,.25,1);
+  --apex-feedback: 120ms;
+  --apex-workspace: 220ms;
+}
+body { color-scheme: dark; }
+.apex-brand { display: inline-flex; gap: 7px; align-items: center; width: max-content; font-family: var(--apex-display); font-size: 29px; font-weight: 700; letter-spacing: -.02em; line-height: 1; color: var(--apex-text); }
+.apex-mark { display: inline-block; width: 21px; height: 18px; background: var(--apex-accent); clip-path: polygon(0 100%, 55% 0, 100% 0, 45% 100%); }
+.apex-brand .apex-brand-edition { border-left: 1px solid var(--apex-rule); padding-inline-start: 8px; font-family: var(--apex-mono); font-size: 10px; font-weight: 600; letter-spacing: .16em; color: var(--apex-muted); }
+.desk-shell, .desk-fork-sheet, .fan-player-shell {
+  --desk-bg: var(--apex-bg); --desk-surface: var(--apex-surface); --desk-rule: var(--apex-rule);
+  --desk-text: var(--apex-text); --desk-muted: var(--apex-muted); --desk-focus: var(--apex-accent-text);
+  --background: var(--apex-bg); --foreground: var(--apex-text); --card: var(--apex-surface);
+  --secondary: var(--apex-surface-raised); --muted: var(--apex-surface-raised); --accent: var(--apex-surface-raised);
+}
+.desk-shell :focus-visible,.fan-paper :focus-visible,.desk-fork-sheet :focus-visible { outline: 2px solid var(--apex-focus); outline-offset: 2px; }
+.desk-header,.fan-watch-header { border-color: var(--apex-rule); background: var(--apex-bg); }
+.desk-navigation button,.desk-subnav button { min-height: 42px; }
+.desk-navigation button[aria-current],.desk-subnav button[aria-current] { border-bottom-color: var(--apex-accent); }
+.desk-session h1,.fan-player .desk-session-title h1 { font: 700 clamp(27px,3vw,49px)/.95 var(--apex-display); letter-spacing: .005em; text-transform: uppercase; }
+.desk-session-status,.timing-row .gap,.timing-row .pos,.driver-metrics strong,.desk-clock-labels,.car-number,.control-row time,.fan-follow > div,.battle-reading strong { font-family: var(--apex-mono); font-variant-numeric: tabular-nums; }
+.desk-session { border-top: 1px solid var(--apex-rule); }
+.apex-transport-label { font-size: 10px; color: var(--apex-muted); }
+.desk-transport .play-button { background: var(--apex-accent); color: #090b0e; }
+.desk-transport .scrubber [data-slot='slider-range'] { background: var(--apex-accent); }
+.desk-grid .track-wrap { background: #0d1117; }
+.desk-grid .track-panel .panel-heading h2 { color: var(--apex-text); }
+.desk-grid .panel-heading h2 { font-family: var(--apex-display); font-size: 21px; letter-spacing: .015em; }
+.desk-grid .timing-row.active { background: #382529; border-left-color: var(--apex-accent); }
+.timing-row { position: relative; }
+.timing-pos-change { display: inline-block; margin-inline-start: 3px; font-size: 9px; color: var(--apex-green); }
+.timing-pos-change[data-direction='down'] { color: var(--apex-accent-text); }
+.apex-timing-metric { color: var(--apex-muted); background: var(--apex-surface); border: 1px solid var(--apex-rule); border-radius: 3px; font-size: 11px; min-height: 26px; }
+.apex-favorite { margin: 0 13px 8px; }
+.apex-event-filters { padding: 7px 10px; display: flex; gap: 5px; flex-wrap: wrap; }
+.apex-event-filters button { border: 1px solid var(--apex-rule); background: transparent; color: var(--apex-muted); min-height: 30px; padding: 3px 7px; font-size: 11px; cursor: pointer; }
+.apex-event-filters button[aria-pressed='true'] { color: var(--apex-text); border-color: var(--apex-accent-text); }
+.apex-map-tools { position: absolute; right: 10px; bottom: 9px; display: flex; gap: 4px; z-index: 1; }
+.apex-map-tools button { min-width: 34px; min-height: 34px; font-size: 12px; background: var(--apex-bg); color: var(--apex-text); border: 1px solid var(--apex-rule); border-radius: 3px; cursor: pointer; }
+.apex-map-tools button:disabled { opacity: .55; cursor: default; }
+.apex-mode { display: flex; align-items: center; gap: 6px; }
+.apex-mode button { min-height: 36px; }
+.apex-discovery.fan-paper,.apex-story.fan-paper { --paper: var(--apex-bg); --ink: var(--apex-text); --rule: var(--apex-rule); --asphalt: var(--apex-surface); --race-red: var(--apex-accent-text); --track-ink: var(--apex-text); color-scheme: dark; }
+.apex-discovery .paper-header,.apex-story .paper-header { padding-inline: max(4vw,18px); }
+.apex-story .paper-primary,.apex-discovery .paper-primary { background: var(--apex-accent); color: #090b0e; border-radius: var(--apex-radius); }
+.apex-story .paper-primary:hover,.apex-discovery .paper-primary:hover { background: #fb7771; }
+.apex-discovery .paper-hero { position: relative; display: grid; grid-template-columns: 1fr minmax(230px,27%); padding: clamp(24px,6vw,96px) max(4vw,18px); min-height: clamp(470px,49vw,710px); max-width: none; isolation: isolate; border-bottom: 1px solid var(--apex-rule); overflow: hidden; }
+.apex-discovery .paper-hero-copy { position: relative; z-index: 1; max-width: 720px; }
+.apex-cover-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 63% center; z-index: -2; }
+.apex-discovery .paper-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#090b0ef7 0%,#090b0edb 30%,#090b0e48 73%,#090b0e28); }
+.apex-discovery .paper-hero h1,.apex-story .paper-hero h1 { font: 700 clamp(64px,10vw,154px)/.84 var(--apex-display); text-transform: uppercase; letter-spacing: -.023em; }
+.apex-story .paper-hero { max-width: 1340px; }
+.apex-story .paper-hero h1 { font-size: clamp(58px,8vw,118px); }
+.apex-story .paper-section h2,.apex-discovery .paper-section h2 { font-family: var(--apex-display); font-weight: 700; text-transform: uppercase; letter-spacing: .016em; }
+.apex-library-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.apex-resume { color: var(--apex-text); display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 13px; border: 1px solid #b0b8c5; border-radius: var(--apex-radius); font-size: 13px; font-weight: 650; }
+.apex-discovery .circuit-cover,.apex-story .circuit-cover { background-color: #101318; min-height: 0; border: 1px solid var(--apex-rule); color: var(--apex-text); }
+.apex-discovery .circuit-cover { max-width: 336px; width: 100%; justify-self: end; }
+.apex-discovery .circuit-cover-art { height: clamp(180px,20vw,310px); }
+.apex-discovery .circuit-cover-top,.apex-story .circuit-cover-top,.apex-discovery .circuit-cover figcaption,.apex-story .circuit-cover figcaption { background: var(--apex-surface); }
+.apex-library-index { padding-top: 28px; }
+.apex-race-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 18px; }
+.apex-race-card { min-width: 0; display: grid; gap: 6px; padding: 14px; border-top: 2px solid var(--apex-rule); background: var(--apex-surface); color: var(--apex-text); min-height: 108px; }
+.apex-race-card:is(a):hover { border-color: var(--apex-accent); }
+.apex-race-card strong { font-family: var(--apex-display); font-size: 29px; line-height: 1; }
+.apex-race-card small,.apex-race-card span { color: var(--apex-muted); font-size: 12px; }
+.apex-race-card .apex-availability { color: var(--apex-green); }
+.apex-race-card[aria-disabled='true'] .apex-availability { color: var(--apex-muted); }
+.apex-story .story-moment-lap { font-family: var(--apex-mono); color: var(--apex-accent-text); }
+.apex-story .story-moment h3 { font-family: var(--apex-display); font-size: clamp(24px,2.6vw,35px); font-weight: 650; }
+.apex-analysis-route { max-width: 1580px; margin-inline: auto; width: 100%; min-width: 0; }
+.apex-race-cards :is(a,button),.apex-resume,.apex-event-filters button { transition: border-color var(--apex-feedback) var(--apex-ease), background-color var(--apex-feedback) var(--apex-ease); }
+@media (max-width: 800px) {
+  .apex-discovery .paper-hero { grid-template-columns: 1fr; gap: 23px; padding: 32px 18px; }
+  .apex-discovery .paper-hero::after { background: linear-gradient(90deg,#090b0eea,#090b0e75),linear-gradient(0deg,#090b0e 0%,transparent 60%); }
+  .apex-discovery .circuit-cover { justify-self: start; max-width: 260px; }
+  .apex-discovery .circuit-cover-art { height: 150px; }
+  .apex-race-cards { grid-template-columns: 1fr; }
+  .apex-brand { font-size: 24px; }
+  .desk-navigation button { min-height: 39px; }
+  .apex-transport-label { display: none; }
+  .fan-player .desk-session-title h1 { font-size: 37px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .apex-race-cards :is(a,button),.apex-resume,.apex-event-filters button { transition: none; }
+}
+.track-svg[data-zoomed='true'] { touch-action: none; cursor: grab; }
+.track-svg[data-zoomed='true']:active { cursor: grabbing; }
+.apex-map-tools button { display: grid; place-items: center; }
+.apex-map-tools button[aria-pressed='true'] { color: var(--apex-accent-text); border-color: var(--apex-accent-text); }
+.apex-radio-ring { stroke: var(--apex-sector); stroke-dasharray: 3 2; }
+.desk-shell .desk-brand.apex-brand, .fan-watch-header .fan-watch-brand.apex-brand { font-family: var(--apex-display); }
+.apex-discovery .paper-header .apex-brand { font-size: 30px; }
+.apex-discovery .paper-intro { color: var(--apex-text); }
+.apex-story .paper-intro { color: var(--apex-muted); }
+.apex-timing-metric { min-width: 0; max-width: 100%; padding: 0 1px; }
+@media (pointer: coarse) {
+  .apex-map-tools button { min-width: 42px; min-height: 42px; }
+}
+.apex-watch-actions { display: flex; gap: 12px; align-items: center; justify-self: end; }
+.apex-watch-actions a { font-size: 12px; white-space: nowrap; }
+.apex-discovery .paper-hero-copy { animation: none; }
+.apex-loading { color: var(--apex-muted); padding: 24px; }
+.desk-grid .timing-head,.desk-grid .timing-row { grid-template-columns: 32px minmax(44px,1fr) 61px 24px; }
+.desk-grid .driver-cell svg { flex-shrink: 0; color: var(--apex-sector); }
+.desk-grid .driver-cell::before { content: ''; flex: 0 0 2px; height: 13px; background: var(--driver-color); }
+@media (max-width: 800px) {
+  .desk-header .desk-session-select { margin-inline-start: auto; max-width: min(200px,54vw); }
+  .desk-navigation { gap: clamp(12px,4vw,20px); }
+  .fan-watch-header { grid-template-columns: 1fr auto; }
+  .apex-watch-actions { grid-column: 1 / -1; justify-self: stretch; justify-content: space-between; }
+  .fan-watch-header .apex-brand { justify-self: end; }
+}
+.desk-grid[hidden] { display: none; }
+.apex-radio-workspace { flex: 1; min-height: 0; overflow: auto; width: 100%; }
+.apex-marker-filter { margin-inline-start: auto; }
+.apex-marker-filter select { color: var(--apex-text); background: var(--apex-bg); border: 1px solid var(--apex-rule); font: 11px Geist Variable, sans-serif; padding: 3px; }
+.desk-grid .timing-row.apex-transmitting { box-shadow: inset -3px 0 var(--apex-sector); }
+.desk-grid .driver-cell .lucide-radio { color: var(--apex-sector); }
+@media (max-width: 800px) {
+  .desk-navigation { justify-content: space-between; gap: 10px; }
+  .desk-navigation button { font-size: 12px; }
+}
+.desk-markers .apex-control-marker { background: var(--apex-muted); height: 5px; }
+.fan-player .desk-grid[hidden] { display: none; }
+.desk-marker:focus-visible { z-index: 2; }
+.apex-discovery .paper-hero { min-height: clamp(450px,45vw,660px); }
+.apex-discovery .circuit-cover { max-width: 290px; align-self: end; }
+.apex-discovery .circuit-cover-art { height: clamp(150px,16vw,235px); }
+.apex-discovery .circuit-cover figcaption strong { font-size: 15px; }
+.desk-session-status { display: flex; align-items: center; }
+.desk-session-status .desk-replay-mode { padding: 4px 8px; min-width: 65px; text-align: center; border: 1px solid var(--apex-rule); border-radius: 2px; }
+.desk-clock-labels { align-items: center; gap: 9px; }
+.desk-markers .apex-control-marker { background: transparent; height: 15px; }
+.desk-markers .apex-control-marker::before { background: var(--apex-muted); height: 4px; }
+.apex-radio-center { max-width: 1240px; margin: 0 auto; }
+.apex-radio-workspace { background: var(--apex-bg); }
+@media (min-width: 801px) {
+  .apex-radio-workspace { padding: 14px 24px; }
+}
+@media (max-width: 800px) {
+  .apex-discovery .circuit-cover { max-width: 290px; }
+  .desk-session-status .desk-replay-mode { min-width: 0; }
+}
+.apex-radio-sighting {
+  position: absolute;
+  inset: auto auto 49px 12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 31px;
+  padding-inline: 8px;
+  border: 1px solid var(--apex-rule);
+  border-inline-start: 2px solid var(--apex-sector);
+  background: var(--apex-bg);
+  font-size: 11px;
+}
+.apex-radio-sighting strong,.apex-radio-sighting time { font-family: var(--apex-mono); }
+.apex-radio-sighting svg { color: var(--apex-sector); }
+.apex-active-radio { display: flex; align-items: start; flex-wrap: wrap; gap: 8px; padding: 5px 12px; }
+@media (max-width: 800px) {
+  .desk-track-view .circuit3d { min-height: clamp(245px, 65vw, 345px); }
+}
+.apex-radio-overlay-driver > strong > span { display: block; font-size: 9px; }
+.apex-radio-overlay-driver time { margin-inline-start: 4px; }
+.apex-radio-clip-context { padding-block-end: 4px; }
+.desk-track-view .circuit3d { background: #10151d; }
+.desk-track-view .circuit3d-canvas { position: absolute !important; inset: 0; }
+.desk-track-view .circuit3d-caption,.desk-track-view .circuit3d-focus { z-index: 1; }
+.apex-radio-threshold { margin-block-start: 8px; }
+.apex-radio-threshold select { background: var(--apex-bg); border: 1px solid var(--apex-rule); padding: 4px 8px; }
+@media (max-width: 800px) {
+  .race-desk .desk-track-view > .apex-radio-overlay {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: none;
+    box-shadow: none;
+  }
+}

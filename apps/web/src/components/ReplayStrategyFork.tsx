@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { formatSessionTime } from '@/lib/session-context'
+import '../ApexAnalysis.css'
 
 export type ForkAnchor = { driverId: string; driverName: string; seconds: number }
 type Compound = 'SOFT' | 'MEDIUM' | 'HARD'
@@ -43,6 +44,10 @@ const compoundName = (compound: Compound) => compound.charAt(0) + compound.slice
 const signed = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(3)} s`
 
 export function ReplayStrategyFork({ slug, anchor }: { slug: string; anchor: ForkAnchor }) {
+  return <ForkComparison key={`${slug}:${anchor.driverId}:${anchor.seconds}`} slug={slug} anchor={anchor} />
+}
+
+function ForkComparison({ slug, anchor }: { slug: string; anchor: ForkAnchor }) {
   const path = `/api/v1/replay/${slug}/strategy-fork`
   const [context, setContext] = useState<Context | null>(null)
   const [pitLap, setPitLap] = useState(0)
@@ -62,12 +67,13 @@ export function ReplayStrategyFork({ slug, anchor }: { slug: string; anchor: For
         if (controller.signal.aborted) return
         setContext(value)
         setPitLap(Math.min(value.first_pit_lap + 1, value.last_pit_lap))
+        setCompound(value.available_compounds.includes('HARD') ? 'HARD' : value.available_compounds[0] ?? 'HARD')
       })
       .catch((failure: Error) => {
         if (!controller.signal.aborted) setError(failure.message)
       })
     return () => controller.abort()
-  }, [anchor, path])
+  }, [anchor.driverId, anchor.seconds, path])
 
   async function run(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -97,12 +103,12 @@ export function ReplayStrategyFork({ slug, anchor }: { slug: string; anchor: For
     lap: lap.lap, recorded: lap.recorded.lap_time_s, simulated: lap.simulated_lap_time_s,
   }))
 
-  return <div className="fork-inspector">
+  return <div className="fork-inspector apex-replay-fork">
     {error && <p role="alert" className="fork-message">{error}</p>}
     {!context && !error && <p role="status" className="fork-message">Reading the replay at {formatSessionTime(anchor.seconds)}…</p>}
     {context && <>
       <p className="fork-context"><b>{anchor.driverName}</b> after lap {context.lap}<br />
-        {compoundName(context.compound)} · {context.tyre_age_laps} laps used · {formatSessionTime(context.seconds)}
+        {compoundName(context.compound)} · {context.tyre_age_laps} laps used · {formatSessionTime(context.seconds)} · {context.event_quality} boundary
       </p>
       <form className="fork-form" onSubmit={run}>
         <label>Pit lap<select value={pitLap} disabled={pending} onChange={(event) => { setPitLap(Number(event.target.value)); setResult(null) }}>
@@ -114,7 +120,7 @@ export function ReplayStrategyFork({ slug, anchor }: { slug: string; anchor: For
         <label>Fit compound<select value={compound} disabled={pending} onChange={(event) => { setCompound(event.target.value as Compound); setResult(null) }}>
           {context.available_compounds.map((option) => <option key={option} value={option}>{compoundName(option)}</option>)}
         </select></label>
-        <Button type="submit" disabled={pending}>{pending ? 'Simulating…' : 'Simulate stop'}</Button>
+        <Button type="submit" disabled={pending || context.available_compounds.length === 0}>{pending ? 'Simulating…' : 'Simulate stop'}</Button>
       </form>
     </>}
     {result && <>
@@ -136,7 +142,7 @@ export function ReplayStrategyFork({ slug, anchor }: { slug: string; anchor: For
         </ResponsiveContainer>
       </div>
       <table className="fork-laps" aria-label="Recorded and simulated lap times">
-        <thead><tr><th>Lap</th><th>Recorded</th><th>Simulated</th><th>Δ total</th></tr></thead>
+        <thead><tr><th scope="col">Lap</th><th scope="col">Recorded (s)</th><th scope="col">Simulated (s)</th><th scope="col">Δ total</th></tr></thead>
         <tbody>{result.laps.map((lap) => <tr key={lap.lap}>
           <th scope="row">{lap.lap}</th>
           <td>{lap.recorded.lap_time_s?.toFixed(3) ?? '—'}{lap.recorded.pit_event_id && <small>Recorded stop</small>}</td>

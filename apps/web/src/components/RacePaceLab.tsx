@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './RacePaceLab.css'
+import '../ApexAnalysis.css'
 
 type RaceRef = { race_id: string; year: number; event: string; circuit: string; laps: number; drivers: number[] }
 type Contribution = { feature: string; seconds: number }
@@ -73,12 +74,12 @@ export function RacePaceLab() {
     return { lo: lo - margin, hi: hi + margin, first: laps[0].target_lap, last: laps.at(-1)!.target_lap }
   }, [laps])
 
-  const selected = laps?.find((l) => l.target_lap === selectedLap) ?? laps?.find((l) => l.green_clean) ?? null
+  const selected = laps?.find((l) => l.target_lap === selectedLap) ?? laps?.find((l) => l.green_clean) ?? laps?.[0]
 
   if (error && !manifest) return (
-    <div className="workstation pace-lab"><main className="pace-main"><div className="pace-error" role="alert">Race pace artifacts unavailable: {error}</div></main></div>
+    <div className="workstation pace-lab apex-analysis"><main className="pace-main"><div className="pace-error" role="alert">Race pace artifacts unavailable: {error}</div></main></div>
   )
-  if (!manifest || !race) return <div className="workstation pace-lab"><main className="pace-main"><p className="pace-note">Loading race pace forecasts…</p></main></div>
+  if (!manifest || !race) return <div className="workstation pace-lab apex-analysis"><main className="pace-main"><p className="pace-note" role="status">Loading race pace forecasts…</p></main></div>
 
   const lightgbm = manifest.summary.green_table.find((r) => r.model === 'lightgbm')
   const anchor = manifest.summary.green_table.find((r) => r.model === 'anchor_median3')
@@ -91,7 +92,7 @@ export function RacePaceLab() {
   const maxContribution = Math.max(0.01, ...(selected?.contributions.map((c) => Math.abs(c.seconds)) ?? [0]))
 
   return (
-    <div className="workstation pace-lab">
+    <div className="workstation pace-lab apex-analysis">
       <main className="pace-main">
         <div className="pace-heading">
           <div>
@@ -111,23 +112,39 @@ export function RacePaceLab() {
 
         <section className="pace-controls panel">
           <label><span className="eyebrow">RACE</span>
-            <select aria-label="Race" value={raceId} onChange={(e) => { const next = manifest.races.find((r) => r.race_id === e.target.value)!; setRaceId(next.race_id); setDriver(next.drivers.includes(driver) ? driver : next.drivers[0]); setSelectedLap(null) }}>
+            <select aria-label="Race" value={raceId} onChange={(e) => {
+              const next = manifest.races.find((r) => r.race_id === e.target.value)
+              if (!next) return
+              setError(null)
+              setRaceId(next.race_id)
+              setDriver(next.drivers.includes(driver) ? driver : next.drivers[0])
+              setSelectedLap(null)
+            }}>
               {manifest.races.map((r) => <option key={r.race_id} value={r.race_id}>{r.year} · {r.event}</option>)}
             </select></label>
           <label><span className="eyebrow">DRIVER #</span>
-            <select aria-label="Driver number" value={driver} onChange={(e) => { setDriver(Number(e.target.value)); setSelectedLap(null) }}>
+            <select aria-label="Driver number" value={driver} onChange={(e) => { setError(null); setDriver(Number(e.target.value)); setSelectedLap(null) }}>
               {race.drivers.map((d) => <option key={d} value={d}>#{d}</option>)}
             </select></label>
         </section>
 
         <section className="pace-chart panel" aria-label="Forecast versus actual lap time">
-          {!laps || !view ? <p className="pace-note">Loading…</p> : (
+          {error ? <p className="pace-error" role="alert">{error}</p>
+            : !laps ? <p className="pace-note" role="status">Loading selected driver forecast…</p>
+            : !view ? <p className="pace-note">No lap forecasts are available for this driver.</p> : (
             <>
+              <label className="pace-chart-select">Inspect forecast lap
+                <select value={selected?.target_lap ?? ''} onChange={(event) => setSelectedLap(Number(event.target.value))}>
+                  {laps.map((lap) => <option key={lap.target_lap} value={lap.target_lap}>Lap {lap.target_lap}</option>)}
+                </select>
+              </label>
+              <div className="pace-plot-scroll" role="region" aria-label="Scrollable forecast chart" tabIndex={0}>
               <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Actual and forecast lap times" data-testid="pace-chart">
                 {[0, 0.25, 0.5, 0.75, 1].map((f) => { const s = view.lo + (view.hi - view.lo) * f; return <g key={f}><line className="pace-grid" x1={PAD.left} x2={W - PAD.right} y1={y(s)} y2={y(s)} /><text className="pace-axis" x={PAD.left - 6} y={y(s) + 3} textAnchor="end">{s.toFixed(1)}</text></g> })}
                 <path className="pace-band" d={band} />
                 <path className="pace-baseline" d={line((l) => l.baseline_seconds)} />
                 <path className="pace-forecast" d={line((l) => l.forecast_seconds)} />
+                {selected && <line className="pace-selected-lap" x1={x(selected.target_lap)} x2={x(selected.target_lap)} y1={PAD.top} y2={H - PAD.bottom} />}
                 {laps.map((l) => (
                   <circle key={l.target_lap} cx={x(l.target_lap)} cy={y(l.actual_seconds)} r={selected?.target_lap === l.target_lap ? 5 : 3}
                     className={l.green_clean ? 'pace-dot clean' : 'pace-dot other'} onClick={() => setSelectedLap(l.target_lap)}>
@@ -136,6 +153,7 @@ export function RacePaceLab() {
                 ))}
                 {[...new Set(laps.map((l) => l.target_lap).filter((n) => n % 10 === 0))].map((n) => <text key={n} className="pace-axis" x={x(n)} y={H - 8} textAnchor="middle">L{n}</text>)}
               </svg>
+              </div>
               <p className="pace-legend"><i className="pace-dot clean inline" /> actual green-clean · <i className="pace-dot other inline" /> actual, not green clean (pit, SC, yellow, red) · <span className="lg forecast" /> forecast · <span className="lg baseline" /> rolling-median baseline · shaded 10–90% interval. Axis range is robust (IQR-based); laps outside it sit on the edge.</p>
             </>
           )}

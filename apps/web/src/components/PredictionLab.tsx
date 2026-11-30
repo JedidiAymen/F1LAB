@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, CircleAlert, FlaskConical } from 'lucide-react'
 import { ForecastPanel } from './ForecastPanel'
 import './PredictionLab.css'
+import '../ApexAnalysis.css'
 
 type Split = 'validation' | 'test'
 type PhaseKey = 'after_fp1' | 'after_fp2' | 'pre_qualifying'
@@ -70,6 +71,7 @@ export function PredictionLab() {
   const [selectedKey, setSelectedKey] = useState('')
   const [phaseKey, setPhaseKey] = useState<PhaseKey>('pre_qualifying')
   const [split, setSplit] = useState<Split>('test')
+  const [rankOrder, setRankOrder] = useState<'model' | 'actual'>('model')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -134,9 +136,12 @@ export function PredictionLab() {
     (row) => row.model === phase.selected_model && row.baseline === phase.baseline,
   ) ?? phase?.uncertainty[split].find((row) => row.baseline === phase.baseline)
   const comparisonModelName = comparisonBootstrap ? modelName(comparisonBootstrap.model) : selectedModelName
+  const rankings = visibleResult && phase ? [...visibleResult.rankings].sort((a, b) => rankOrder === 'actual'
+    ? a.actual_rank - b.actual_rank
+    : a.predicted_rank[phase.selected_model] - b.predicted_rank[phase.selected_model]) : []
 
   return (
-    <div className="workstation prediction-workstation">
+    <div className="workstation prediction-workstation apex-analysis">
 
       <main className="prediction-main">
         <div className="prediction-heading">
@@ -177,17 +182,18 @@ export function PredictionLab() {
                 {phaseKeys.map((key) => {
                   const item = manifest.phases.find((candidate) => candidate.key === key)
                   return <button key={key} type="button" className={phaseKey === key ? 'active' : ''}
-                    onClick={() => { setPhaseKey(key); setError(null); setResult(null) }}>
+                    aria-pressed={phaseKey === key}
+                    onClick={() => { if (phaseKey !== key) { setPhaseKey(key); setError(null); setResult(null) } }}>
                     {item?.label ?? key}
                   </button>
                 })}
               </div>
               <div className="prediction-tabs" role="group" aria-label="Evaluation split">
-                <button type="button" className={split === 'test' ? 'active' : ''} onClick={() => {
-                  setSplit('test'); setSelectedKey(''); setError(null); setResult(null)
+                <button type="button" className={split === 'test' ? 'active' : ''} aria-pressed={split === 'test'} onClick={() => {
+                  if (split !== 'test') { setSplit('test'); setSelectedKey(''); setError(null); setResult(null) }
                 }}>2025 · HELD OUT</button>
-                <button type="button" className={split === 'validation' ? 'active' : ''} onClick={() => {
-                  setSplit('validation'); setSelectedKey(''); setError(null); setResult(null)
+                <button type="button" className={split === 'validation' ? 'active' : ''} aria-pressed={split === 'validation'} onClick={() => {
+                  if (split !== 'validation') { setSplit('validation'); setSelectedKey(''); setError(null); setResult(null) }
                 }}>2024 · MODEL SELECTION</button>
               </div>
               <label className="prediction-weekend-select">
@@ -236,12 +242,19 @@ export function PredictionLab() {
               </div>
               {eventLoading && <div className="prediction-table-loading">Loading event predictions…</div>}
               {visibleResult && !eventLoading && (
-                <div className="prediction-table-wrap">
-                  <table className="prediction-table">
-                    <thead><tr><th>MODEL ORDER</th><th>DRIVER</th>
+                <>
+                <label className="pace-chart-select">Sort rankings
+                  <select value={rankOrder} onChange={(event) => setRankOrder(event.target.value === 'actual' ? 'actual' : 'model')}>
+                    <option value="model">{selectedModelName} rank</option>
+                    <option value="actual">Actual eligible rank</option>
+                  </select>
+                </label>
+                <div className="prediction-table-wrap" role="region" aria-label="Scrollable weekend rankings" tabIndex={0}>
+                  <table className="prediction-table" aria-label="Weekend rankings">
+                    <thead><tr><th aria-sort={rankOrder === 'model' ? 'ascending' : undefined}>MODEL ORDER</th><th>DRIVER</th>
                       {visibleResult.models.map((model) => <th key={model}>{modelName(model)}</th>)}
-                      <th>ACTUAL ELIGIBLE RANK</th><th>Q CLASSIFICATION</th></tr></thead>
-                    <tbody>{visibleResult.rankings.map((row) => (
+                      <th aria-sort={rankOrder === 'actual' ? 'ascending' : undefined}>ACTUAL ELIGIBLE RANK</th><th>Q CLASSIFICATION</th></tr></thead>
+                    <tbody>{rankings.map((row) => (
                       <tr key={row.driver} className={row.predicted_rank[phase.selected_model] === 1 ? 'selected-pole-row' : ''}>
                         <td className="predicted-order">{String(row.predicted_rank[phase.selected_model]).padStart(2, '0')}</td>
                         <td className="prediction-driver">{row.driver}</td>
@@ -254,6 +267,7 @@ export function PredictionLab() {
                     ))}</tbody>
                   </table>
                 </div>
+                </>
               )}
               {visibleResult && <div className="prediction-event-metrics">
                 {visibleResult.metrics.map((metric) => <span key={metric.model}>{modelName(metric.model)} MAE <b>{displayMetric(metric.position_mae)}</b></span>)}

@@ -96,7 +96,12 @@ export function RadioTimelineMarkers({
                       {radioAudioUrl(clip) ? (
                         <button className="apex-radio-cluster-play" type="button"
                           aria-label={`${playing ? 'Pause' : 'Play'} ${clip.acronym} radio at ${radioTime(clip.seconds)}`}
-                          onClick={() => playing ? radio.pauseClip() : radio.playClip(clip.id)}>
+                          onClick={() => {
+                            if (playing) radio.pauseClip()
+                            else radio.playClip(clip.id)
+                            setExpanded(null)
+                            document.getElementById(triggerId)?.focus()
+                          }}>
                           {playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
                         </button>
                       ) : null}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import './StrategyLab.css'
 import MlPaceOverlay from './MlPaceOverlay'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import '../ApexAnalysis.css'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -55,6 +57,8 @@ interface CustomStrategy {
   start_compound: string
   pit_stops: PitStopEntry[]
 }
+
+type StrategyMode = 'best' | 'compare' | 'mc'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -129,9 +133,8 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
   const [mcError, setMcError] = useState<string | null>(null)
   const [nWorlds, setNWorlds] = useState(200)
 
-  const [activeTab, setActiveTab] = useState<'best' | 'compare' | 'mc'>('best')
-
-  const abortRef = useRef<AbortController | null>(null)
+  const [activeTab, setActiveTab] = useState<StrategyMode>('best')
+  const requests = useRef<Partial<Record<StrategyMode, AbortController>>>({})
 
   // Load info on session change
   useEffect(() => {
@@ -153,13 +156,18 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
         if (ctrl.signal.aborted) return
         setInfoError(String(e))
       })
-    return () => ctrl.abort()
+    const requestsForSession = requests.current
+    return () => {
+      ctrl.abort()
+      Object.values(requestsForSession).forEach((request) => request.abort())
+    }
   }, [sessionSlug, baseUrl])
 
-  function abort() {
-    abortRef.current?.abort()
-    abortRef.current = new AbortController()
-    return abortRef.current.signal
+  function startRequest(mode: StrategyMode) {
+    requests.current[mode]?.abort()
+    const controller = new AbortController()
+    requests.current[mode] = controller
+    return controller.signal
   }
 
   function runBest() {
@@ -167,7 +175,7 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
     setBestLoading(true)
     setBestError(null)
     setBestResults(null)
-    const signal = abort()
+    const signal = startRequest('best')
     const params = new URLSearchParams({
       max_stops: String(maxStops),
       top_n: String(topN),
@@ -176,9 +184,9 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
     })
     fetch(`${baseUrl}/api/v1/strategy/${sessionSlug}/best?${params}`, { signal })
       .then(r => r.ok ? r.json() : r.json().then((e: { detail: string }) => Promise.reject(e.detail)))
-      .then((d: { ranked: RankedStrategy[] }) => { setBestResults(d.ranked); setBestLoading(false) })
+      .then((d: { ranked: RankedStrategy[] }) => { if (!signal.aborted) { setBestResults(d.ranked); setBestLoading(false) } })
       .catch((e: unknown) => {
-        if ((e as Error)?.name === 'AbortError') return
+        if (signal.aborted) return
         setBestError(String(e)); setBestLoading(false)
       })
   }
@@ -188,7 +196,7 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
     setCompareLoading(true)
     setCompareError(null)
     setCompareResults(null)
-    const signal = abort()
+    const signal = startRequest('compare')
     fetch(`${baseUrl}/api/v1/strategy/${sessionSlug}/compare`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -196,9 +204,9 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
       signal,
     })
       .then(r => r.ok ? r.json() : r.json().then((e: { detail: string }) => Promise.reject(e.detail)))
-      .then((d: { ranked: RankedStrategy[] }) => { setCompareResults(d.ranked); setCompareLoading(false) })
+      .then((d: { ranked: RankedStrategy[] }) => { if (!signal.aborted) { setCompareResults(d.ranked); setCompareLoading(false) } })
       .catch((e: unknown) => {
-        if ((e as Error)?.name === 'AbortError') return
+        if (signal.aborted) return
         setCompareError(String(e)); setCompareLoading(false)
       })
   }
@@ -208,7 +216,7 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
     setMcLoading(true)
     setMcError(null)
     setMcResults(null)
-    const signal = abort()
+    const signal = startRequest('mc')
     fetch(`${baseUrl}/api/v1/strategy/${sessionSlug}/montecarlo`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -220,9 +228,9 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
       signal,
     })
       .then(r => r.ok ? r.json() : r.json().then((e: { detail: string }) => Promise.reject(e.detail)))
-      .then((d: { ranked: MCRankedStrategy[] }) => { setMcResults(d.ranked); setMcLoading(false) })
+      .then((d: { ranked: MCRankedStrategy[] }) => { if (!signal.aborted) { setMcResults(d.ranked); setMcLoading(false) } })
       .catch((e: unknown) => {
-        if ((e as Error)?.name === 'AbortError') return
+        if (signal.aborted) return
         setMcError(String(e)); setMcLoading(false)
       })
   }
@@ -235,44 +243,46 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
 
   if (infoError) {
     return (
-      <div className="strategy-lab strategy-lab--error">
-        <p>Strategy Lab unavailable: {infoError}</p>
+      <div className="strategy-lab strategy-lab--error apex-analysis">
+        <p role="alert">Strategy Lab unavailable: {infoError}</p>
       </div>
     )
   }
   if (!info) {
-    return <div className="strategy-lab strategy-lab--loading"><p>Loading strategy model…</p></div>
+    return <div className="strategy-lab strategy-lab--loading apex-analysis"><p role="status">Loading strategy model…</p></div>
   }
 
   const limits = info.simulation_limits
 
   return (
-    <div className="strategy-lab" data-session={sessionSlug}>
+    <div className="strategy-lab apex-analysis" data-session={sessionSlug}>
       <header className="strategy-lab-header">
-        <h2>Strategy Lab</h2>
+        <div>
+          <h2 className="apex-analysis-title">Strategy Lab</h2>
+          <p className="strategy-table-note">Simulate tyre and pit-stop choices for this race.</p>
+        </div>
         <span className="strategy-lab-meta">
           {info.scheduled_laps} laps · Base pace {info.base_lap_time_s.toFixed(3)} s
           {info.safety_car_laps.length > 0 && ` · SC laps ${info.safety_car_laps.join(',')}`}
         </span>
       </header>
 
-      <div className="strategy-lab-tabs" role="tablist">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as StrategyMode)}>
+      <TabsList className="strategy-lab-tabs" aria-label="Strategy analysis mode" variant="line">
         {(['best', 'compare', 'mc'] as const).map(t => (
-          <button
+          <TabsTrigger
             key={t}
-            role="tab"
-            aria-selected={activeTab === t}
+            value={t}
             className={`strategy-lab-tab${activeTab === t ? ' strategy-lab-tab--active' : ''}`}
-            onClick={() => setActiveTab(t)}
           >
             {t === 'best' ? 'Find strategies' : t === 'compare' ? 'Compare strategies' : 'Monte Carlo'}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
       {/* ---- BEST STRATEGIES TAB ---- */}
       {activeTab === 'best' && (
-        <div className="strategy-lab-panel" role="tabpanel">
+        <TabsContent className="strategy-lab-panel" value="best" aria-busy={bestLoading}>
           <div className="strategy-lab-controls">
             <label>
               Max stops
@@ -281,13 +291,13 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
               </select>
             </label>
             <label>
-              Top N
+              Results
               <select value={topN} onChange={e => setTopN(Number(e.target.value))}>
                 {[5, 8, 10, 15, 20].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
             <label>
-              Pit step
+              Pit-lap step
               <select value={pitStep} onChange={e => setPitStep(Number(e.target.value))}>
                 {[1, 2, 3, 5].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
@@ -314,14 +324,14 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
               {bestLoading ? 'Simulating…' : 'Find strategies'}
             </button>
           </div>
-          {bestError && <p className="strategy-lab-error">{bestError}</p>}
-          {bestResults && <StrategyTable rows={bestResults} />}
-        </div>
+          {bestError && <p className="strategy-lab-error" role="alert">{bestError}</p>}
+          {bestResults && <StrategyTable rows={bestResults} scheduledLaps={info.scheduled_laps} />}
+        </TabsContent>
       )}
 
       {/* ---- CUSTOM COMPARE TAB ---- */}
       {activeTab === 'compare' && (
-        <div className="strategy-lab-panel" role="tabpanel">
+        <TabsContent className="strategy-lab-panel" value="compare" aria-busy={compareLoading}>
           <div className="strategy-lab-custom-grid">
             <StrategyEditor
               label="Strategy A"
@@ -345,14 +355,14 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
           >
             {compareLoading ? 'Simulating…' : 'Compare strategies'}
           </button>
-          {compareError && <p className="strategy-lab-error">{compareError}</p>}
-          {compareResults && <StrategyTable rows={compareResults} />}
-        </div>
+          {compareError && <p className="strategy-lab-error" role="alert">{compareError}</p>}
+          {compareResults && <StrategyTable rows={compareResults} scheduledLaps={info.scheduled_laps} />}
+        </TabsContent>
       )}
 
       {/* ---- MONTE CARLO TAB ---- */}
       {activeTab === 'mc' && (
-        <div className="strategy-lab-panel" role="tabpanel">
+        <TabsContent className="strategy-lab-panel" value="mc" aria-busy={mcLoading}>
           <div className="strategy-lab-custom-grid">
             <StrategyEditor
               label="Strategy A"
@@ -382,10 +392,11 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
           >
             {mcLoading ? `Running ${nWorlds} worlds…` : `Run Monte Carlo (${nWorlds} worlds)`}
           </button>
-          {mcError && <p className="strategy-lab-error">{mcError}</p>}
+          {mcError && <p className="strategy-lab-error" role="alert">{mcError}</p>}
           {mcResults && <MCTable rows={mcResults} />}
-        </div>
+        </TabsContent>
       )}
+      </Tabs>
 
       <MlPaceOverlay sessionSlug={sessionSlug} baseUrl={baseUrl}
         compounds={info.available_compounds.map((c) => c.compound)} scheduledLaps={info.scheduled_laps} />
@@ -418,7 +429,7 @@ function StrategyEditor({ label, value, onChange, compounds, scheduledLaps }: St
   }
   function addPit() {
     const lastLap = value.pit_stops.at(-1)?.lap ?? Math.round(scheduledLaps / 2)
-    onChange({ ...value, pit_stops: [...value.pit_stops, { lap: lastLap + 5, compound: compounds[0] }] })
+    onChange({ ...value, pit_stops: [...value.pit_stops, { lap: Math.min(scheduledLaps - 1, lastLap + 5), compound: compounds[0] }] })
   }
   function removePit(i: number) {
     onChange({ ...value, pit_stops: value.pit_stops.filter((_, j) => j !== i) })
@@ -450,7 +461,7 @@ function StrategyEditor({ label, value, onChange, compounds, scheduledLaps }: St
               {compounds.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
-          <button className="strategy-editor-remove" onClick={() => removePit(i)} title="Remove pit stop">✕</button>
+          <button className="strategy-editor-remove" onClick={() => removePit(i)} aria-label={`Remove ${label} stop ${i + 1}`}>✕</button>
         </div>
       ))}
       {value.pit_stops.length < 3 && (
@@ -464,10 +475,11 @@ function StrategyEditor({ label, value, onChange, compounds, scheduledLaps }: St
 // Results tables
 // ---------------------------------------------------------------------------
 
-function StrategyTable({ rows }: { rows: RankedStrategy[] }) {
+function StrategyTable({ rows, scheduledLaps }: { rows: RankedStrategy[]; scheduledLaps: number }) {
   return (
     <div className="strategy-table-wrap">
-      <table className="strategy-table">
+      <div className="strategy-table-scroll" role="region" aria-label="Scrollable strategy results" tabIndex={0}>
+      <table className="strategy-table" aria-label="Simulated strategy results">
         <thead>
           <tr>
             <th>#</th>
@@ -486,7 +498,15 @@ function StrategyTable({ rows }: { rows: RankedStrategy[] }) {
               <td className="strategy-table-label">{r.label}</td>
               <td>{r.stops}</td>
               <td className="strategy-table-stints">
-                {r.compounds.map((c, j) => <CompoundBadge key={j} compound={c} />)}
+                <div className="apex-stint-strip" role="img" aria-label={r.compounds.map((compound, index) =>
+                  `${compound}, ${(r.pit_laps[index] ?? scheduledLaps) - (r.pit_laps[index - 1] ?? 0)} laps`).join('; ')}>
+                  {r.compounds.map((compound, index) => {
+                    const start = r.pit_laps[index - 1] ?? 0
+                    const end = r.pit_laps[index] ?? scheduledLaps
+                    return <span key={index} aria-hidden="true" title={`${compound}, laps ${start + 1}–${end}`}
+                      style={{ flexGrow: end - start, flexBasis: 0, color: COMPOUND_COLORS[compound] ?? '#b0b8c5' }}>{compound[0]}</span>
+                  })}
+                </div>
               </td>
               <td className="strategy-table-time">{fmtRaceTime(r.total_race_time_s)}</td>
               <td className="strategy-table-delta">{fmtDelta(r.delta_vs_reference_s)}</td>
@@ -495,6 +515,7 @@ function StrategyTable({ rows }: { rows: RankedStrategy[] }) {
           ))}
         </tbody>
       </table>
+      </div>
       <p className="strategy-table-note">All results are simulated estimates — not measured race times.</p>
     </div>
   )
@@ -503,7 +524,8 @@ function StrategyTable({ rows }: { rows: RankedStrategy[] }) {
 function MCTable({ rows }: { rows: MCRankedStrategy[] }) {
   return (
     <div className="strategy-table-wrap">
-      <table className="strategy-table strategy-table--mc">
+      <div className="strategy-table-scroll" role="region" aria-label="Scrollable Monte Carlo results" tabIndex={0}>
+      <table className="strategy-table strategy-table--mc" aria-label="Simulated Monte Carlo results">
         <thead>
           <tr>
             <th>#</th>
@@ -533,7 +555,8 @@ function MCTable({ rows }: { rows: MCRankedStrategy[] }) {
           ))}
         </tbody>
       </table>
-      <p className="strategy-table-note">Monte Carlo (shared noise worlds). All results are simulated estimates.</p>
+      </div>
+      <p className="strategy-table-note">Simulated estimates. Both strategies are scored in the same noise worlds using seed 42.</p>
     </div>
   )
 }

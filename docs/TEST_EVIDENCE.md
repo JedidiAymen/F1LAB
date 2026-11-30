@@ -628,3 +628,22 @@ Real local replay evidence covers Monza 2025, Monaco 2023 and São Paulo 2024. T
 - `.venv/bin/ruff check src tests scripts` and `.venv/bin/mypy src/f1_racelab` passed. From `apps/web`, `npm run lint`, `npm run test:unit` and `npm run build` passed with 18 Node tests. Vite reports the large deferred Three.js chunk.
 - From `apps/web`, `F1LAB_E2E_WEB_PORT=5193 F1LAB_E2E_API_PORT=8023 npm run test:e2e` passed all 30 Chromium tests in 1.2 minutes. The browser evidence used the real local Monza, Monaco and São Paulo packs. The no-WebGL test deliberately blocks context creation and checks that the 2D race remains at the same time.
 - Ran the three fan tests separately on ports 5194 and 8024 and captured final desktop and mobile images and normal/reduced motion videos. See [the demo guide](FAN_RACE_EXPERIENCE.md). No formal fan usability study or frame rate benchmark was performed.
+
+## APEX experience and Team Radio
+
+Environment used Python 3.12.14, Node 22.23.2, Vite 8.3.2, Playwright 1.64.1 and local cached historical packs.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend lint | `cd apps/web && npm run lint` | Passed |
+| TypeScript and production build | `cd apps/web && npm run build` | Passed with Vite chunk-size warning |
+| Frontend unit tests | `cd apps/web && npm run test:unit` | 30 passed |
+| Chromium production-preview end-to-end | `cd apps/web && F1LAB_E2E_BASE_URL=http://127.0.0.1:5202 npm run test:e2e` | 35 passed |
+| Backend | `.venv/bin/pytest -q -rs` | 279 passed, 11 skipped |
+| Backend radio and offline path | `.venv/bin/pytest -q tests/test_team_radio.py tests/test_openf1_offline.py` | 13 passed in 1.42 s |
+| Browser replay benchmark | `cd apps/web && F1LAB_BENCH_BASE_URL=http://127.0.0.1:5202 npm run benchmark:replay` | Passed on all three race packs in 14.3 s |
+| Browser capture | `F1LAB_REVIEW_URL=http://127.0.0.1:5202 node apps/web/scripts/capture-apex.cjs data/processed/apex-reviewed after` | 36 desktop and mobile views with no capture errors or document overflow |
+
+Backend skips require optional DuckDB, Torch, PySpark and Delta Lake dependencies. Existing deprecation and dataframe warnings remain. Playwright uses real Monza, Monaco and São Paulo replay for synchronization. The authorized radio fixture uses generated silent WAV with HTTP range support and exercises in-clip keyboard seek, volume state, transport reset and both driver highlights. The radio provenance audit uses historical JSON indexes. Screen captures are visual inspection evidence. [Detailed review and benchmark](APEX_REVIEW.md)
+
+During review, the production benchmark exposed a pause indicator that accepted a nearly synchronized response. It now matches the requested millisecond exactly. An ephemeral preview subsequently stopped during the Chromium suite. The final suite uses a persistent preview process on the same built site.

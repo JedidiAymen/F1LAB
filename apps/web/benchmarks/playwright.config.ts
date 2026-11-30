@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
+const previewUrl = process.env.F1LAB_BENCH_BASE_URL
+
 // Deliberately separate from the correctness suite: opt in with benchmark:replay.
 export default defineConfig({
   testDir: '.',
@@ -10,14 +12,14 @@ export default defineConfig({
   outputDir: '../../../data/processed/browser_benchmarks/results',
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:5182',
+    baseURL: previewUrl ?? 'http://127.0.0.1:5182',
     browserName: 'chromium',
     viewport: { width: 1440, height: 1000 },
     headless: true,
     trace: 'off',
     screenshot: 'off',
   },
-  webServer: [
+  webServer: previewUrl ? [] : [
     {
       cwd: '..',
       command: '../../.venv/bin/uvicorn f1_racelab.api:app --host 127.0.0.1 --port 8012',

@@ -7,7 +7,7 @@ import path from 'node:path'
 
 const panelNames = [
   'Timing tower', 'Circuit position map', 'Driver focus', 'Race control feed',
-  'Weather observations', 'Session summary', 'Tyre stints', 'Telemetry comparison',
+  'Session summary', 'Tyre stints',
 ]
 const playbackWindowMs = 4000
 const sha256 = (value: string | Buffer) => createHash('sha256').update(value).digest('hex')
@@ -84,7 +84,7 @@ test('record real replay browser observations without performance thresholds', a
   for (const [index, sessionName] of ['2025 Italian Grand Prix', '2023 Monaco Grand Prix', '2024 São Paulo Grand Prix'].entries()) {
     activeSlug = catalog[index].slug
     if (index === 0) {
-      await page.goto('/')
+      await page.goto('/race-control')
       await expect(page.locator('.timing-row')).toHaveCount(20)
     } else {
       await page.getByRole('combobox', { name: 'Historical session' }).click()
@@ -130,7 +130,7 @@ test('record real replay browser observations without performance thresholds', a
       return { elapsed_ms: performance.now() - start, intervals_ms: intervals, long_task_supported: supported, long_tasks: longTasks, clock_changes: clockChanges, panel_mismatch_frames: mismatches, hidden_frames: hiddenFrames, visibility: document.visibilityState }
     }, { duration: playbackWindowMs, names: panelNames })
     await page.getByRole('button', { name: 'Pause replay' }).click()
-    await expect(page.locator('.source-footer')).toContainText('SYNCED')
+    await expect(page.getByRole('region', { name: 'Session summary' })).toHaveAttribute('data-synced', 'true')
     const pausedClocks = await clocks(page)
     const slider = page.getByRole('slider', { name: 'Session time' })
     const seeks = [raceStart]
@@ -148,9 +148,10 @@ test('record real replay browser observations without performance thresholds', a
     expect(pausedClocks.agree).toBe(true)
   }
   await Promise.all(completions)
-  const sourcePaths = ['apps/web/src/App.tsx', 'apps/web/src/App.css', 'apps/web/src/components/TrackMap.tsx', 'apps/web/src/lib/circuit-geometry.ts', 'src/f1_racelab/api.py', 'src/f1_racelab/session/location_history.py', 'src/f1_racelab/session/geometry.py', 'src/f1_racelab/session/openf1_replay.py', 'apps/web/src/lib/playback-clock.ts', 'apps/web/package-lock.json', 'apps/web/benchmarks/replay-performance.spec.ts', 'apps/web/benchmarks/playwright.config.ts']
+  const sourcePaths = ['apps/web/src/App.tsx', 'apps/web/src/App.css', 'apps/web/src/components/ReplayWorkspace.tsx', 'apps/web/src/Apex.css', 'apps/web/src/components/TrackMap.tsx', 'apps/web/src/lib/circuit-geometry.ts', 'src/f1_racelab/api.py', 'src/f1_racelab/session/location_history.py', 'src/f1_racelab/session/geometry.py', 'src/f1_racelab/session/openf1_replay.py', 'apps/web/src/lib/playback-clock.ts', 'apps/web/package-lock.json', 'apps/web/benchmarks/replay-performance.spec.ts', 'apps/web/benchmarks/playwright.config.ts']
   const sourceHashes = Object.fromEntries(await Promise.all(sourcePaths.map(async (name) => [name, sha256(await readFile(path.join(repo, name)))])))
-  const report = { schema_version: 1, started_utc: startedUtc, completed_utc: new Date().toISOString(), command: 'cd apps/web && npm run benchmark:replay', evidence: 'real cached historical replay data; local headless Chromium; development Vite server',
+  const server = process.env.F1LAB_BENCH_BASE_URL ? 'local production preview' : 'development Vite server'
+  const report = { schema_version: 1, started_utc: startedUtc, completed_utc: new Date().toISOString(), command: process.env.F1LAB_BENCH_BASE_URL ? `cd apps/web && F1LAB_BENCH_BASE_URL=${process.env.F1LAB_BENCH_BASE_URL} npm run benchmark:replay` : 'cd apps/web && npm run benchmark:replay', evidence: `real cached historical replay data; local headless Chromium; ${server}`,
     interpretation: ['RAF callback cadence measures scheduling in a visible document, not painted GPU frame rate.', 'State-request duration includes local proxy/network, API computation and browser delivery; body bytes are decoded JSON, not on-wire transfer size.', 'Heap is Chromium JS heap without forced GC, not total process/GPU memory.', 'Seek latency includes Playwright input dispatch and synchronized DOM observation; it is not solely API latency.', 'One bounded run per session; no statistical performance regression or 60 FPS claim.'],
     environment: { git_head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim(), git_status: execFileSync('git', ['status', '--short'], { cwd: repo, encoding: 'utf8' }).trim(), source_sha256: sourceHashes, node: process.version, platform: process.platform, arch: process.arch, os_release: os.release(), cpu_model: os.cpus()[0]?.model, logical_cpus: os.cpus().length, browser: browser.version(), playwright: JSON.parse(await readFile(path.join(repo, 'apps/web/node_modules/@playwright/test/package.json'), 'utf8')).version, viewport: testInfo.project.use.viewport, headless: true, playback_speed: 1, playback_window_ms: playbackWindowMs }, sessions, state_requests: records, page_errors: errors }
   const outputDir = path.join(repo, 'data/processed/browser_benchmarks')

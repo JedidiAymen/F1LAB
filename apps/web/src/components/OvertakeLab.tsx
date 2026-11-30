@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './OvertakeLab.css'
+import '../ApexAnalysis.css'
 
 type Row = { model: string; n: number; brier: number; log_loss: number; auc: number; average_precision: number; ece: number }
 type Paired = { model: string; baseline: string; mean_delta: number; ci_low: number; ci_high: number; clusters: number }
@@ -53,29 +54,32 @@ export function OvertakeLab() {
   }, [])
 
   return (
-    <main className="ot">
+    <main className="ot apex-analysis">
       <span className="eyebrow">OVERTAKE INTELLIGENCE · WALK-FORWARD · NOT LIVE</span>
-      <h2>Will the car behind pass next lap?</h2>
+      <h2 className="apex-analysis-title">Will the car behind pass next lap?</h2>
       {error && <p className="ot-note" role="alert">Unavailable: {error}</p>}
+      {!error && !data && <p className="ot-note" role="status">Loading saved overtake comparisons…</p>}
       {data && (
         <>
           <p className="ot-lede">
             Pairs within 3 s on track; pit stops and neutralised laps are excluded. {data.races_scored} races scored by
             models fitted only on earlier races.
           </p>
+          <div className="ot-table-scroll" role="region" aria-label="Scrollable overtake models" tabIndex={0}>
           <table className="ot-table" aria-label="Model comparison">
             <thead><tr><th>MODEL</th><th>BRIER</th><th>LOG-LOSS</th><th>AUC</th><th>AVG PREC.</th><th>ECE</th></tr></thead>
             <tbody>
               {[...data.table].sort((a, b) => a.brier - b.brier).map((row) => (
                 <tr key={row.model}>
-                  <td>{label(row.model)}</td><td>{fixed(row.brier, 4)}</td><td>{fixed(row.log_loss, 4)}</td>
+                  <th scope="row">{label(row.model)}</th><td>{fixed(row.brier, 4)}</td><td>{fixed(row.log_loss, 4)}</td>
                   <td>{fixed(row.auc)}</td><td>{fixed(row.average_precision)}</td><td>{fixed(row.ece, 4)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
           <div className="ot-grid">
-            <section aria-label="Paired Brier difference">
+            <section className="panel ot-panel" aria-label="Paired Brier difference">
               <h3>Brier change vs gap-only logistic</h3>
               <ul className="ot-paired">
                 {data.paired_brier_vs_logistic_gap.map((row) => (
@@ -88,11 +92,21 @@ export function OvertakeLab() {
               </ul>
               <p className="ot-note">Negative = better. Interval = race-clustered bootstrap; most skill is the gap itself.</p>
             </section>
-            <section aria-label="Calibration">
+            <section className="panel ot-panel" aria-label="Calibration">
               <h3>Reliability (calibrated LightGBM)</h3>
               <Reliability bins={data.reliability_lightgbm_calibrated} />
+              <details>
+                <summary>Calibration bin values</summary>
+                <table className="ot-table" aria-label="Overtake calibration bins">
+                  <thead><tr><th scope="col">Pairs</th><th scope="col">Forecast</th><th scope="col">Observed</th></tr></thead>
+                  <tbody>{data.reliability_lightgbm_calibrated.map((bin, index) => <tr key={index}>
+                    <td>{bin.n}</td><td>{(bin.mean_predicted * 100).toFixed(1)}%</td><td>{(bin.observed * 100).toFixed(1)}%</td>
+                  </tr>)}</tbody>
+                </table>
+              </details>
             </section>
           </div>
+          <div className="ot-table-scroll" role="region" aria-label="Scrollable overtake seasons" tabIndex={0}>
           <table className="ot-table" aria-label="By season">
             <thead><tr><th>SEASON</th><th>PAIRS</th><th>PASS RATE</th><th>MEAN FORECAST</th><th>BRIER</th><th>AUC</th></tr></thead>
             <tbody>
@@ -104,6 +118,7 @@ export function OvertakeLab() {
               ))}
             </tbody>
           </table>
+          </div>
         </>
       )}
     </main>

@@ -216,3 +216,7 @@ Shared Race Control, Strategy and Research navigation, viewport-fitted circuit, 
 ## Fan race experience
 
 The fan library, Monza story, event-based replay, battle chart, tyre strategy and optional 3D are integrated. Other available races use provider-backed moments. Expanding editorial coverage remains independent of adding replay packs. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)
+
+## APEX experience
+
+The focused branch adds an archive, shared-clock fan and engineer replay, Radio Center and responsive analytical workspaces. The next radio dependency is verified permission and availability for audio retrieval and playback. Transcript research also requires a permitted dataset and a human-reviewed evaluation. [Implementation](APEX_EXPERIENCE.md) · [Review](APEX_REVIEW.md)

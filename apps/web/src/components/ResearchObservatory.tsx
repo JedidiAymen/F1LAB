@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { AgentInvestigation } from '@/components/AgentInvestigation'
 import { PairedAgentStudy } from '@/components/PairedAgentStudy'
+import '../ApexAnalysis.css'
 
 type Comparison = { model: string; rows: number; mae_s: number; bias_s: number; unmatched_rows: number; vs_persistence: { mean_delta: number; ci_low: number; ci_high: number; clusters: number } }
 type Race = { race_id: string; event: string; year: number; rows: number; mae_s: number; bias_s: number }
@@ -25,6 +26,7 @@ export function ResearchObservatory() {
   const [data, setData] = useState<Report | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [season, setSeason] = useState('all')
+  const [failureOrder, setFailureOrder] = useState<'mae' | 'bias'>('mae')
   const [selectedRace, setSelectedRace] = useState<string | null>(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -36,11 +38,11 @@ export function ResearchObservatory() {
     return () => controller.abort()
   }, [])
   const races = useMemo(() => data?.races.filter((race) => season === 'all' || String(race.year) === season)
-    .sort((a, b) => b.mae_s - a.mae_s) ?? [], [data, season])
+    .sort((a, b) => failureOrder === 'mae' ? b.mae_s - a.mae_s : Math.abs(b.bias_s) - Math.abs(a.bias_s)).slice(0, 5) ?? [], [data, season, failureOrder])
   const race = races.find((item) => item.race_id === selectedRace) ?? races[0]
   const candidate = data?.comparison.find((item) => item.model === 'lightgbm')
   return (
-    <main className="research-observatory">
+    <main className="research-observatory apex-analysis">
       <header className="research-heading">
         <div>
           <h1>Research & reliability</h1>
@@ -62,7 +64,7 @@ export function ResearchObservatory() {
         <div className="research-columns">
           <section className="research-panel" aria-label="Benchmark candidates">
             <h2>Benchmark ledger</h2><p>Errors in seconds on previously inspected green-flag laps.</p>
-            <div className="research-table-scroll"><table>
+            <div className="research-table-scroll" role="region" aria-label="Scrollable benchmark ledger" tabIndex={0}><table aria-label="Benchmark ledger">
               <thead><tr><th>Candidate</th><th>MAE</th><th>Bias</th><th>Scored laps</th></tr></thead>
               <tbody>{[...data.comparison].sort((a, b) => a.mae_s - b.mae_s).map((row) => <tr key={row.model}>
                 <th scope="row">{modelName(row.model)}</th><td>{number(row.mae_s)}</td><td>{signed(row.bias_s)}</td><td>{row.rows.toLocaleString()}</td>
@@ -70,7 +72,7 @@ export function ResearchObservatory() {
             </table></div>
             <p>One served binary version. These candidates are saved benchmark forecasts, not separately deployed models.</p>
             <h3>Season bias</h3>
-            <div className="research-chart" role="img" aria-label="LightGBM bias by season in seconds">
+            <div className="research-chart" role="img" aria-label={`LightGBM bias by season. ${data.seasons.map((item) => `${item.year}: ${signed(item.bias_s)} seconds`).join('. ')}`}>
               <ResponsiveContainer width="100%" height="100%"><BarChart data={data.seasons} margin={{ left: 0, right: 20, top: 12, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" /><XAxis dataKey="year" stroke="var(--muted-foreground)" />
                 <YAxis unit=" s" stroke="var(--muted-foreground)" width={62} /><Tooltip contentStyle={{ background: 'var(--popover)', borderColor: 'var(--border)', color: 'var(--foreground)' }} />
@@ -80,7 +82,7 @@ export function ResearchObservatory() {
           </section>
           <section className="research-panel" aria-label="Input distribution drift">
             <h2>What changed in the inputs?</h2><p>{data.drift.reference} → {data.drift.current}. PSI is descriptive, not a diagnosis.</p>
-            <div className="research-table-scroll"><table>
+            <div className="research-table-scroll" role="region" aria-label="Scrollable input drift" tabIndex={0}><table aria-label="Input distribution drift">
               <thead><tr><th>Feature</th><th>PSI</th><th>Missing before</th><th>Missing now</th></tr></thead>
               <tbody>{[...data.drift.features].sort((a, b) => (b.psi ?? -1) - (a.psi ?? -1)).map((feature) => <tr key={feature.feature}>
                 <th scope="row">{modelName(feature.feature)}</th><td>{feature.psi == null ? 'Unknown' : number(feature.psi)}</td>
@@ -89,13 +91,21 @@ export function ResearchObservatory() {
             </table></div>
             <p>{data.drift.reference_rows.toLocaleString()} reference rows; {data.drift.current_rows.toLocaleString()} current rows. Weather, calendar and circuit mix can all change these distributions.</p>
             <h3>Failure review</h3>
-            <label htmlFor="research-season">Season</label>
-            <Select value={season} onValueChange={(value) => setSeason(value ?? 'all')}>
-              <SelectTrigger id="research-season" aria-label="Research season"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectGroup><SelectItem value="all">All seasons</SelectItem>{data.seasons.map((item) => <SelectItem key={item.year} value={String(item.year)}>{item.year}</SelectItem>)}</SelectGroup></SelectContent>
-            </Select>
-            <div className="research-failures" aria-label="Race failure cases">{races.slice(0, 5).map((item) => <Button key={item.race_id} variant={race?.race_id === item.race_id ? 'secondary' : 'ghost'} onClick={() => setSelectedRace(item.race_id)}>
-              {item.year} {item.event}<span>{number(item.mae_s)} s</span>
+            <div className="research-failure-controls">
+              <div><label htmlFor="research-season">Season</label>
+                <Select value={season} onValueChange={(value) => setSeason(value ?? 'all')}>
+                  <SelectTrigger id="research-season" aria-label="Research season"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectGroup><SelectItem value="all">All seasons</SelectItem>{data.seasons.map((item) => <SelectItem key={item.year} value={String(item.year)}>{item.year}</SelectItem>)}</SelectGroup></SelectContent>
+                </Select>
+              </div>
+              <label>Sort failures
+                <select value={failureOrder} onChange={(event) => setFailureOrder(event.target.value === 'bias' ? 'bias' : 'mae')}>
+                  <option value="mae">Highest MAE</option><option value="bias">Largest absolute bias</option>
+                </select>
+              </label>
+            </div>
+            <div className="research-failures" aria-label="Race failure cases">{races.map((item) => <Button key={item.race_id} variant={race?.race_id === item.race_id ? 'secondary' : 'ghost'} aria-pressed={race?.race_id === item.race_id} onClick={() => setSelectedRace(item.race_id)}>
+              <span>{item.year} {item.event}</span><span>{failureOrder === 'mae' ? number(item.mae_s) : signed(item.bias_s)} s</span>
             </Button>)}</div>
             {race && <p role="status" aria-label="Selected failure">{race.year} {race.event}: {race.rows.toLocaleString()} scored laps; MAE {number(race.mae_s)} s; bias {signed(race.bias_s)} s. Outcome-filtered cohort.</p>}
           </section>
@@ -110,7 +120,7 @@ export function ResearchObservatory() {
           </dl><p>{data.served_card.data_license}. {data.served_card.intended_use}.</p></>}
           <details><summary>Source hashes and feature availability</summary>
             <dl className="research-lineage">{Object.entries(data.sources).map(([name, hash]) => <div key={name}><dt>{name}</dt><dd><code>{hash}</code></dd></div>)}</dl>
-            {data.served_card && <div className="research-table-scroll"><table><thead><tr><th>Feature</th><th>Unit</th><th>Known when</th></tr></thead><tbody>{data.served_card.features.map((feature) => <tr key={feature.name}><th scope="row">{feature.name}</th><td>{feature.unit}</td><td>{feature.available_at}</td></tr>)}</tbody></table></div>}
+            {data.served_card && <div className="research-table-scroll" role="region" aria-label="Scrollable feature availability" tabIndex={0}><table><thead><tr><th>Feature</th><th>Unit</th><th>Known when</th></tr></thead><tbody>{data.served_card.features.map((feature) => <tr key={feature.name}><th scope="row">{feature.name}</th><td>{feature.unit}</td><td>{feature.available_at}</td></tr>)}</tbody></table></div>}
           </details>
           <details><summary>Limits of this evidence</summary><ul>{data.limitations.map((item) => <li key={item}>{item}</li>)}</ul></details>
           <a href="http://127.0.0.1:5000" target="_blank" rel="noreferrer">Open local MLflow <ExternalLink size={12} /></a><p>Optional service on this computer. Registration-source SHA for an imported artifact is not its original training SHA.</p>

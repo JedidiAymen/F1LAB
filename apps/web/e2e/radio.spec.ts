@@ -1,0 +1,131 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { RadioClip } from '../src/components/radio/radio-api'
+
+function clip(id: string, seconds: number, overrides: Partial<RadioClip> = {}): RadioClip {
+  return {
+    id, seconds, driver_id: '16', acronym: 'LEC', driver_name: 'Charles Leclerc', team: 'Ferrari',
+    team_color: 'F00000', observed_at: '2025-09-07T13:00:00Z', duration_seconds: null,
+    recording_url: null, availability: 'metadata_only', importance: 0, category: 'unclassified',
+    reason: '', related_event_id: null, related_seconds: null, ...overrides,
+  }
+}
+
+async function mockRadio(page: Page, events: RadioClip[]) {
+  await page.route('**/api/v1/replay/monza-2025/radio', (route) => route.fulfill({
+    json: {
+      schema_version: 1, slug: 'monza-2025', source: 'OpenF1', status: 'available', events,
+      coverage: { published_rows: events.length, duplicates: 0, rejected: 0, drivers: 1, reason: 'Synthetic browser fixture' },
+    },
+  }))
+}
+
+function silentWav(seconds: number) {
+  const sampleRate = 8000
+  const sampleBytes = seconds * sampleRate * 2
+  const wave = Buffer.alloc(44 + sampleBytes)
+  wave.write('RIFF', 0)
+  wave.writeUInt32LE(wave.length - 8, 4)
+  wave.write('WAVEfmt ', 8)
+  wave.writeUInt32LE(16, 16)
+  wave.writeUInt16LE(1, 20)
+  wave.writeUInt16LE(1, 22)
+  wave.writeUInt32LE(sampleRate, 24)
+  wave.writeUInt32LE(sampleRate * 2, 28)
+  wave.writeUInt16LE(2, 32)
+  wave.writeUInt16LE(16, 34)
+  wave.write('data', 36)
+  wave.writeUInt32LE(sampleBytes, 40)
+  return wave
+}
+
+test('authorized timeline audio uses the browser player and highlights the matching driver', async ({ page }, testInfo) => {
+  const audioDuration = 30
+  const requested: string[] = []
+  await mockRadio(page, [
+    clip('metadata', 1750, { recording_url: '/__radio-fixture/metadata.wav' }),
+    clip('authorized', 1754, { recording_url: '/__radio-fixture/authorized.wav', availability: 'playable', duration_seconds: audioDuration }),
+  ])
+  const wave = silentWav(audioDuration)
+  await page.route('**/__radio-fixture/*.wav', (route) => {
+    const request = route.request()
+    requested.push(new URL(request.url()).pathname)
+    const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers().range ?? '')
+    const headers = { 'accept-ranges': 'bytes' }
+    if (!range) return route.fulfill({ headers, contentType: 'audio/wav', body: wave })
+    const start = Number(range[1])
+    const end = range[2] ? Math.min(Number(range[2]), wave.length - 1) : wave.length - 1
+    if (start > end) return route.fulfill({ status: 416, headers: { 'content-range': `bytes */${wave.length}` } })
+    return route.fulfill({
+      status: 206,
+      headers: { ...headers, 'content-range': `bytes ${start}-${end}/${wave.length}` },
+      contentType: 'audio/wav',
+      body: wave.subarray(start, end + 1),
+    })
+  })
+  await page.goto('/race-control')
+  const map = page.getByRole('region', { name: 'Circuit position map' })
+  const track = page.locator('[data-slot="slider-track"]')
+  await expect(track).toBeVisible()
+  const bounds = await track.boundingBox()
+  expect(bounds).not.toBeNull()
+  await track.click({ position: { x: bounds!.width * 0.35, y: 2 } })
+  await expect(map.getByRole('button', { name: /Select Charles Leclerc/i })).toBeVisible()
+  const timeline = page.getByTestId('radio-timeline')
+  await timeline.getByRole('button', { name: '2 radio exchanges near 29:10' }).click()
+  await expect(timeline.getByRole('button', { name: 'Seek to LEC radio at 29:10' })).toBeVisible()
+  await expect(timeline.getByRole('button', { name: 'Play LEC radio at 29:10' })).toHaveCount(0)
+  expect(requested).toEqual([])
+  await timeline.getByRole('button', { name: 'Play LEC radio at 29:14' }).click()
+
+  const player = page.getByTestId('radio-overlay')
+  const tower = page.getByRole('region', { name: 'Timing tower' })
+  await expect(player).toContainText('Charles Leclerc')
+  await expect(tower.locator('.timing-row.apex-transmitting')).toContainText('LEC')
+  await expect(map.locator('.apex-radio-ring')).toBeVisible()
+  expect(requested).toContain('/__radio-fixture/authorized.wav')
+  expect(requested).not.toContain('/__radio-fixture/metadata.wav')
+
+  await page.screenshot({ path: testInfo.outputPath('authorized-radio-fixture-desktop.png') })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(player).toBeVisible()
+  await player.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath('authorized-radio-fixture-mobile.png') })
+  await page.setViewportSize({ width: 1440, height: 1000 })
+
+  await player.getByRole('button', { name: 'Mute radio' }).click()
+  await expect(player.getByRole('button', { name: 'Unmute radio' })).toBeVisible()
+  await player.getByRole('button', { name: 'Pause radio' }).click()
+  await expect(player.getByRole('button', { name: 'Play radio' })).toBeVisible()
+  await expect(tower.locator('.timing-row.apex-transmitting')).toHaveCount(0)
+  const clipSeek = player.getByRole('slider', { name: 'Seek within radio clip' })
+  await clipSeek.press('Home')
+  await clipSeek.press('ArrowRight')
+  await expect(clipSeek).toHaveValue('0.1')
+  await player.getByRole('button', { name: 'Play radio' }).click()
+  await expect(tower.locator('.timing-row.apex-transmitting')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Restart replay' }).click()
+  await expect(player).toHaveCount(0)
+  await expect(tower.locator('.timing-row.apex-transmitting')).toHaveCount(0)
+})
+
+test('spoiler mode hides future radio and its contextual categories until the replay reaches them', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('f1lab-hide-spoilers', 'true'))
+  await mockRadio(page, [
+    clip('known', 0, {
+      importance: 70, category: 'pit stop', reason: 'Pit context associated with this exchange',
+      related_event_id: 'synthetic-pit', related_seconds: 1,
+    }),
+    clip('future', 1),
+  ])
+  await page.goto('/race-control?radio')
+  const center = page.getByTestId('radio-center')
+  const timeline = page.getByTestId('radio-timeline')
+  await expect(center).toContainText('1 revealed')
+  await expect(center.locator('[data-radio-id="future"]')).toHaveCount(0)
+  await expect(center.getByText('Pit context associated with this exchange')).toHaveCount(0)
+  await expect(timeline.getByRole('button', { name: /2 radio exchanges/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Play replay' }).click()
+  await expect(center).toContainText('2 revealed')
+  await expect(center.getByText('Pit context associated with this exchange')).toBeVisible()
+  await expect(timeline.getByRole('button', { name: /2 radio exchanges/ })).toBeVisible()
+})

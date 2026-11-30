@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './DriverDnaLab.css'
+import '../ApexAnalysis.css'
 
 type Row = { model: string; accuracy: number; ci?: [number, number] }
 type Summary = {
@@ -19,7 +20,7 @@ function Bars({ rows, reference, referenceLabel }: { rows: Row[]; reference: num
       {rows.map((row) => (
         <li key={row.model}>
           <span>{row.model}</span>
-          <div className="dna-track">
+          <div className="dna-track" role="img" aria-label={`${referenceLabel} ${pct(reference)}${row.ci ? `. 95% interval from ${pct(row.ci[0])} to ${pct(row.ci[1])}` : ''}`}>
             <i style={{ width: pct(row.accuracy) }} />
             {row.ci && <b style={{ left: pct(row.ci[0]), width: pct(row.ci[1] - row.ci[0]) }} />}
             <u style={{ left: pct(reference) }} title={referenceLabel} />
@@ -49,10 +50,11 @@ export function DriverDnaLab() {
   }, [])
 
   return (
-    <main className="dna">
+    <main className="dna apex-analysis">
       <span className="eyebrow">DRIVER DNA · EVALUATION · NOT A LIVE MODEL</span>
-      <h2>Can telemetry tell drivers apart?</h2>
+      <h2 className="apex-analysis-title">Can telemetry tell drivers apart?</h2>
       {error && <p className="dna-note" role="alert">Unavailable: {error}</p>}
+      {!error && !data && <p className="dna-note" role="status">Loading saved driver comparisons…</p>}
       {data && (
         <>
           <p className="dna-lede">
@@ -60,13 +62,13 @@ export function DriverDnaLab() {
             256 points of lap distance. {data.shared_drivers.length} drivers race in all three events.
             Saved neural runs used {data.seeds.length} seeds on {data.device}.
           </p>
-          <section aria-label="Cross-circuit identification">
+          <section className="panel dna-section" aria-label="Cross-circuit identification">
             <h3>Task A · identify the driver on an unseen circuit</h3>
             <p className="dna-note">{data.normalization_protocol}</p>
             <Bars rows={data.task_a} reference={data.chance_task_a} referenceLabel="chance" />
             <p className="dna-note">Marker = chance ({pct(data.chance_task_a)}). Drivers who kept the same car can be recognised by the car.</p>
           </section>
-          <section aria-label="Teammate discrimination">
+          <section className="panel dna-section" aria-label="Teammate discrimination">
             <h3>Task B · tell two teammates apart (same car)</h3>
             <Bars rows={data.task_b} reference={data.majority_task_b} referenceLabel="majority baseline" />
             <p className="dna-note">Marker = majority baseline ({pct(data.majority_task_b)}); bar overlay = 95% interval over teammate pairs.</p>
@@ -76,10 +78,10 @@ export function DriverDnaLab() {
               ))}
             </ul>
           </section>
-          {data.normalization_study && <section aria-label="Training-only normalization study">
+          {data.normalization_study && <section className="panel dna-section" aria-label="Training-only normalization study">
             <h3>Does the result survive training-only preprocessing?</h3>
             <p className="dna-note">Same {data.normalization_study.laps.toLocaleString()} inspected laps and splits. Training-only rows use raw handcrafted features; scalers and models fit on training laps only.</p>
-            <div className="dna-normalization-scroll"><table aria-label="Normalization comparison">
+            <div className="dna-normalization-scroll" role="region" aria-label="Scrollable normalization results" tabIndex={0}><table aria-label="Normalization comparison">
               <thead><tr><th>Model</th><th>Task A transductive</th><th>Task A train only</th><th>Task B train only</th></tr></thead>
               <tbody>{Object.entries(data.normalization_study.models).map(([name, row]) => <tr key={name}>
                 <th scope="row">{name}</th><td>{pct(row.transductive.task_a.accuracy)}</td><td>{pct(row.inductive_normalization.task_a.accuracy)}</td><td>{pct(row.inductive_normalization.task_b.mean_accuracy)}</td>

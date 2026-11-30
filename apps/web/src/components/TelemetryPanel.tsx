@@ -1,16 +1,28 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type PointerEvent, type ReactNode } from 'react'
 import {
   channelValue, comparisonCursorAtSessionTime, referenceLapStartSessionSeconds,
   TELEMETRY_CHANNELS, telemetryChannelPath,
-  type LapComparison, type TelemetryChannelId,
+  type LapComparison, type TelemetryChannelId, type TelemetryComparisonSample,
 } from '@/lib/telemetry-comparison'
 import { distanceSegments } from '@/lib/telemetry-segments'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import '../ApexAnalysis.css'
 
 const PLOT = { left: 74, right: 980, top: 40, bottom: 166, deltaTop: 218, deltaBottom: 294 }
 const formatSeconds = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(3)} s`
 const formatValue = (value: number | null) => value === null ? 'Unavailable' : Number.isInteger(value) ? String(value) : value.toFixed(1)
+
+function closestSample(samples: TelemetryComparisonSample[], distance: number) {
+  let left = 0
+  let right = samples.length - 1
+  while (right - left > 1) {
+    const middle = Math.floor((left + right) / 2)
+    if (samples[middle].distance_m < distance) left = middle
+    else right = middle
+  }
+  return right >= 0 && distance - samples[left].distance_m > samples[right].distance_m - distance ? right : left
+}
 
 export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available, loading, error, controls, onSeek, simplified = false }: {
   seconds: number
@@ -23,22 +35,30 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
   controls?: ReactNode
   onSeek: (seconds: number) => void
 }) {
-  const [segmentIndex, setSegmentIndex] = useState<number | null>(null)
+  const [selection, setSelection] = useState<{ key: string; index: number; zoom: boolean } | null>(null)
+  const [preview, setPreview] = useState<{ sample: TelemetryComparisonSample; persistent: boolean } | null>(null)
+  const comparisonKey = comparison ? `${comparison.session_key}/${comparison.lap_a.driver_number}/${comparison.lap_a.lap_number}/${comparison.lap_b.driver_number}/${comparison.lap_b.lap_number}` : ''
+  const currentSelection = selection?.key === comparisonKey ? selection : null
+  const segmentIndex = currentSelection?.index ?? null
   const segments = useMemo(() => distanceSegments(comparison?.samples ?? []), [comparison])
   const segment = segmentIndex == null ? undefined : segments[segmentIndex]
+  const zoomed = currentSelection?.zoom ? segment : undefined
   const [expandedChannels, setExpandedChannels] = useState(false)
   const [channelId, setChannelId] = useState<TelemetryChannelId>('speed')
   const channel = TELEMETRY_CHANNELS.find((entry) => entry.id === channelId)!
   const cursor = comparison ? comparisonCursorAtSessionTime(comparison, clockOriginUtc, seconds) : null
   const lapStart = comparison ? referenceLapStartSessionSeconds(comparison, clockOriginUtc) : null
-  // Build full traces only when the artifact or channel changes, never on clock ticks.
+  // Build the traces only when the artifact, channel or viewport changes.
   const plot = useMemo(() => {
-    const samples = comparison?.samples ?? []
-    const distanceEnd = comparison?.common_distance_end_m || 1
+    const distanceStart = zoomed?.start.distance_m ?? comparison?.samples[0]?.distance_m ?? 0
+    const distanceEnd = zoomed?.end.distance_m ?? comparison?.common_distance_end_m ?? 1
+    const samples = zoomed
+      ? comparison?.samples.filter((sample) => sample.distance_m >= distanceStart && sample.distance_m <= distanceEnd) ?? []
+      : comparison?.samples ?? []
     const values = samples.flatMap((sample) => [channelValue(sample, channel, 'a'), channelValue(sample, channel, 'b')]).filter((value): value is number => value !== null)
     const max = Math.max(channel.defaultMax, ...values)
     const y = (value: number) => PLOT.bottom - value / max * (PLOT.bottom - PLOT.top)
-    const x = (distance: number) => PLOT.left + distance / distanceEnd * (PLOT.right - PLOT.left)
+    const x = (distance: number) => PLOT.left + (distance - distanceStart) / (distanceEnd - distanceStart || 1) * (PLOT.right - PLOT.left)
     const deltas = samples.map((sample) => sample.delta_time_b_minus_a_seconds)
     const minDelta = Math.min(0, ...deltas)
     const maxDelta = Math.max(0, ...deltas)
@@ -47,18 +67,33 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
     const deltaMax = maxDelta + padding
     const deltaY = (value: number) => PLOT.deltaBottom - (value - deltaMin) / (deltaMax - deltaMin) * (PLOT.deltaBottom - PLOT.deltaTop)
     return {
-      distanceEnd, max, x, y, deltaMin, deltaMax, deltaY,
+      samples, distanceStart, distanceEnd, max, x, y, deltaMin, deltaMax, deltaY,
       availableA: samples.some((sample) => channelValue(sample, channel, 'a') !== null),
       availableB: samples.some((sample) => channelValue(sample, channel, 'b') !== null),
       pathA: telemetryChannelPath(samples, channel, 'a', (distance, value) => [x(distance), y(value)]),
       pathB: telemetryChannelPath(samples, channel, 'b', (distance, value) => [x(distance), y(value)]),
       deltaPath: samples.map((sample, index) => `${index === 0 ? 'M' : 'L'}${x(sample.distance_m).toFixed(2)} ${deltaY(sample.delta_time_b_minus_a_seconds).toFixed(2)}`).join(' '),
     }
-  }, [comparison, channel])
-  const cursorX = cursor ? plot.x(cursor.distance_m) : null
+  }, [comparison, channel, zoomed])
+  const cursorX = cursor && cursor.distance_m >= plot.distanceStart && cursor.distance_m <= plot.distanceEnd ? plot.x(cursor.distance_m) : null
+  // Sample identity drops stale inspections when the selected lap pair or zoom changes.
+  const previewIndex = preview ? closestSample(plot.samples, preview.sample.distance_m) : -1
+  const inspected = plot.samples[previewIndex] === preview?.sample ? preview?.sample : undefined
+  const activeIndex = inspected ? previewIndex : closestSample(plot.samples, cursor?.distance_m ?? plot.distanceStart)
+
+  function sampleAtPointer(event: PointerEvent<SVGRectElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const fraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width))
+    const distance = plot.distanceStart + fraction * (plot.distanceEnd - plot.distanceStart)
+    return plot.samples[closestSample(plot.samples, distance)]
+  }
+
+  function seekSample(sample: TelemetryComparisonSample) {
+    if (lapStart !== null) onSeek(lapStart + sample.elapsed_a_seconds)
+  }
 
   return (
-    <section className="telemetry-panel panel" aria-label="Telemetry comparison" data-testid="telemetry-panel"
+    <section className="telemetry-panel panel apex-telemetry" aria-label="Telemetry comparison" data-testid="telemetry-panel"
       data-session-time={seconds} data-cursor-distance={cursor?.distance_m.toFixed(3) ?? ''}
       data-cursor-visible={cursor ? 'true' : 'false'} data-channel={channelId}
       data-reference-driver={comparison?.lap_a.driver_number ?? ''} data-reference-lap={comparison?.lap_a.lap_number ?? ''}
@@ -91,9 +126,11 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
               {(!plot.availableA || !plot.availableB) && <p className="telemetry-channel-unavailable" role="status">
                 {channel.label} unavailable for {!plot.availableA ? `#${comparison.lap_a.driver_number}` : ''}{!plot.availableA && !plot.availableB ? ' and ' : ''}{!plot.availableB ? `#${comparison.lap_b.driver_number}` : ''}. Missing readings are gaps.
               </p>}
+              <div className="apex-telemetry-plot" role="region" aria-label="Scrollable telemetry traces" tabIndex={0}
+                data-distance-start={plot.distanceStart} data-distance-end={plot.distanceEnd}>
               <svg className="telemetry-chart" viewBox="0 0 1020 354" role="img"
                 aria-label={`${channel.label} and B minus A time across estimated distance. ${comparison.lap_a.lap_duration_seconds.toFixed(3)} second reference lap.`}>
-                <rect x="0" y="0" width="1020" height="354" fill="#151c21" />
+                <rect x="0" y="0" width="1020" height="354" className="apex-telemetry-canvas" />
                 {segment && <rect x={plot.x(segment.start.distance_m)} y={PLOT.top}
                   width={plot.x(segment.end.distance_m) - plot.x(segment.start.distance_m)}
                   height={PLOT.deltaBottom - PLOT.top} fill="var(--desk-focus)" opacity=".14" />}
@@ -113,23 +150,61 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
                     {!crowdedWithZero && <text x={PLOT.left - 12} y={y + 4} textAnchor="end" className="telemetry-axis-label">{delta.toFixed(2)}</text>}
                   </g>
                 })}
-                {[0, 0.25, 0.5, 0.75, 1].map((fraction) => <g key={`distance-${fraction}`}>
-                  <line x1={plot.x(plot.distanceEnd * fraction)} x2={plot.x(plot.distanceEnd * fraction)} y1={PLOT.top} y2={PLOT.deltaBottom} className="telemetry-grid-line telemetry-grid-vertical" />
-                  <text x={plot.x(plot.distanceEnd * fraction)} y="316" textAnchor="middle" className="telemetry-axis-label">{Math.round(plot.distanceEnd * fraction)}</text>
-                </g>)}
+                {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
+                  const distance = plot.distanceStart + (plot.distanceEnd - plot.distanceStart) * fraction
+                  return <g key={fraction}>
+                    <line x1={plot.x(distance)} x2={plot.x(distance)} y1={PLOT.top} y2={PLOT.deltaBottom} className="telemetry-grid-line telemetry-grid-vertical" />
+                    <text x={plot.x(distance)} y="316" textAnchor="middle" className="telemetry-axis-label">{Math.round(distance)}</text>
+                  </g>
+                })}
                 <text x="10" y="25" className="telemetry-axis-title">{channel.axis}</text>
-                <text x="10" y="258" className="telemetry-axis-title">B − A (S)</text>
+                <text x="10" y="204" className="telemetry-axis-title">B − A (S)</text>
                 <text x={(PLOT.left + PLOT.right) / 2} y="346" textAnchor="middle" className="telemetry-axis-title">ESTIMATED DISTANCE FROM LAP START (M)</text>
                 <path d={plot.pathA} className="telemetry-line telemetry-line-a" data-testid="telemetry-trace-a" />
                 <path d={plot.pathB} className="telemetry-line telemetry-line-b" data-testid="telemetry-trace-b" />
                 <path d={plot.deltaPath} className="telemetry-line telemetry-line-delta" />
                 {cursorX !== null && <line x1={cursorX} x2={cursorX} y1={PLOT.top} y2={PLOT.deltaBottom} className="telemetry-cursor" data-testid="telemetry-cursor" />}
+                {inspected && <line x1={plot.x(inspected.distance_m)} x2={plot.x(inspected.distance_m)} y1={PLOT.top} y2={PLOT.deltaBottom} className="telemetry-cursor apex-inspection-cursor" />}
+                <rect className="apex-telemetry-hit" x={PLOT.left} y={PLOT.top} width={PLOT.right - PLOT.left} height={PLOT.deltaBottom - PLOT.top}
+                  onPointerMove={(event) => {
+                    if (event.pointerType === 'touch' || (inspected && preview?.persistent)) return
+                    const sample = sampleAtPointer(event)
+                    if (sample && sample !== inspected) setPreview({ sample, persistent: false })
+                  }}
+                  onPointerLeave={() => setPreview((current) => current?.persistent ? current : null)}
+                  onPointerDown={(event) => {
+                    if (event.pointerType === 'touch' || event.button !== 0) return
+                    const sample = sampleAtPointer(event)
+                    if (sample) {
+                      setPreview(null)
+                      seekSample(sample)
+                    }
+                  }} />
               </svg>
-              <div className="telemetry-legend" aria-hidden="true">
-                <span><i className="telemetry-key key-a" />#{comparison.lap_a.driver_number} {channel.label.toLowerCase()}</span>
-                <span><i className="telemetry-key key-b" />#{comparison.lap_b.driver_number} {channel.label.toLowerCase()}</span>
+              </div>
+              <div className="telemetry-legend">
+                <span><i className="telemetry-key key-a" />A · #{comparison.lap_a.driver_number} L{comparison.lap_a.lap_number}</span>
+                <span><i className="telemetry-key key-b" />B · #{comparison.lap_b.driver_number} L{comparison.lap_b.lap_number}</span>
                 <span><i className="telemetry-key key-delta" />B − A cumulative time</span>
               </div>
+              {plot.samples.length > 1 && <div className="apex-telemetry-inspect">
+                <label>
+                  <span>Inspect distance <output>{Math.round(plot.samples[activeIndex].distance_m)} m</output></span>
+                  <input type="range" aria-label="Inspect distance" min="0" max={plot.samples.length - 1} value={activeIndex}
+                    aria-valuetext={`${Math.round(plot.samples[activeIndex].distance_m)} metres`}
+                    onChange={(event) => setPreview({ sample: plot.samples[Number(event.target.value)], persistent: true })} />
+                </label>
+                <Button variant="outline" size="sm" disabled={lapStart === null} onClick={() => {
+                  seekSample(plot.samples[activeIndex])
+                  setPreview(null)
+                }}>Seek replay here</Button>
+                {inspected && <div className="apex-telemetry-reading" aria-label="Inspected telemetry sample">
+                  <span>Lap A <strong>{formatValue(channelValue(inspected, channel, 'a'))}</strong> {channel.unit}</span>
+                  <span>Lap B <strong>{formatValue(channelValue(inspected, channel, 'b'))}</strong> {channel.unit}</span>
+                  <span>B − A <strong>{formatSeconds(inspected.delta_time_b_minus_a_seconds)}</strong></span>
+                  <Button variant="ghost" size="xs" onClick={() => setPreview(null)}>Follow replay</Button>
+                </div>}
+              </div>}
             </TabsContent>
           </Tabs>
           <div className="telemetry-readout" aria-live="polite">
@@ -144,11 +219,13 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
           </div>
           <details className="desk-segments">
             <summary>Distance segments</summary>
+            <div className="apex-telemetry-window">
             <label>Estimated distance window
               <select value={segmentIndex ?? ''} onChange={(event) => {
                 const index = event.target.value === '' ? null : Number(event.target.value)
-                setSegmentIndex(index)
-                if (index !== null && lapStart !== null) onSeek(lapStart + segments[index].start.elapsed_a_seconds)
+                setSelection(index === null ? null : { key: comparisonKey, index, zoom: currentSelection?.zoom ?? false })
+                setPreview(null)
+                if (index !== null) seekSample(segments[index].start)
               }}>
                 <option value="">Choose a window</option>
                 {segments.map((item, index) => <option key={item.index} value={index}>
@@ -156,6 +233,11 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
                 </option>)}
               </select>
             </label>
+            {currentSelection && segment && <Button variant="outline" size="sm" onClick={() => {
+              setSelection({ ...currentSelection, zoom: !zoomed })
+              setPreview(null)
+            }}>{zoomed ? 'Show full lap' : 'Zoom to window'}</Button>}
+            </div>
             {segment && <div className="fork-inspector">
               <p role="status">B − A change {formatSeconds(segment.deltaSeconds)}</p>
               <table className="fork-laps" aria-label="Selected segment comparison">

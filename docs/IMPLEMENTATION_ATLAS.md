@@ -456,3 +456,7 @@ RaceStory and race-story.ts resolve authored copy against manifest events. App.t
 ## APEX team radio ingestion
 
 `src/f1_racelab/session/team_radio.py` holds the versioned manifest, OpenF1 metadata builder, signed time normalization and as-of scoring. `src/f1_racelab/api.py` exposes `GET /api/v1/replay/{slug}/radio`. Local inputs and outputs stay under ignored data directories. `tests/test_team_radio.py` exercises validation, deduplication, context and missing or corrupt indexes. [Contract and reproduction](TEAM_RADIO_ARCHITECTURE.md)
+
+## APEX interface
+
+`apps/web/src/App.tsx` holds the archive and routed shell. `components/ReplayWorkspace.tsx` mounts one `PlaybackClock` and applies canonical snapshots to timing, driver focus, circuit, telemetry, transport and radio. `lib/apex-replay.ts` holds browser bookmarks and favorites, plus source-observation position deltas. `components/radio/radio-player.ts` owns playback and queue through one audio element. `TrackMap.tsx` and `Circuit3D.tsx` own view presentation and shared driver activity. `ApexAnalysis.css` and the analytical components preserve provenance and restructure the presentation. [Verification and file group references](APEX_REVIEW.md)

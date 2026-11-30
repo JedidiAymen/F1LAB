@@ -9,6 +9,7 @@ export function AgentInvestigation() {
   const [data, setData] = useState<Evaluation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [citationsOnly, setCitationsOnly] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/v1/research/agent-evaluation', { signal: controller.signal }).then(async (response) => {
@@ -19,9 +20,11 @@ export function AgentInvestigation() {
     return () => controller.abort()
   }, [])
   const incident = data?.cases.find((item) => item.scenario_id === selected) ?? data?.cases[0]
+  const steps = incident?.trace.filter((step) => step.tool_id && (!citationsOnly || incident.evidence_ids.includes(step.tool_id))) ?? []
   return <section className="research-panel" aria-label="Agent investigation replay">
     <h2>Forecast Debug Agent</h2><p>Replay what the local model examined before it made a diagnosis. This view runs no queries or model calls.</p>
     {error && <p role="status">{error}</p>}
+    {!data && !error && <p role="status">Loading saved investigations…</p>}
     {data && <>
       <Badge variant="outline">{data.evidence}</Badge>
       <p>{data.solver}: {(data.summary.accuracy * 100).toFixed(0)}% root-cause accuracy across {data.summary.cases} cases. Mean latency {data.summary.mean_seconds.toFixed(2)} s; {data.summary.tool_calls} tool calls; {data.summary.false_citation_ids} nonexistent citation IDs.</p>
@@ -31,11 +34,13 @@ export function AgentInvestigation() {
         <SelectTrigger id="agent-incident" aria-label="Saved incident"><SelectValue /></SelectTrigger>
         <SelectContent><SelectGroup>{data.cases.map((item) => <SelectItem key={item.scenario_id} value={item.scenario_id}>{item.scenario_id}</SelectItem>)}</SelectGroup></SelectContent>
       </Select>
-      {incident && <div aria-label="Incident evidence">
+      {incident && <div className="agent-incident" aria-label="Incident evidence" key={incident.scenario_id}>
         <h3>{incident.correct ? 'Correct diagnosis' : 'Incorrect diagnosis'}: {incident.predicted.replaceAll('_', ' ')}</h3>
         <p>Planted cause: {incident.expected.replaceAll('_', ' ')}. Inference {incident.seconds.toFixed(2)} s. Cited observations: {incident.evidence_ids.join(', ')}.</p>
         <p>{incident.explanation}</p>
-        {incident.trace.filter((step) => step.tool_id).map((step) => <details key={step.tool_id}>
+        <label className="research-trace-filter"><input type="checkbox" checked={citationsOnly} onChange={(event) => setCitationsOnly(event.target.checked)} /> Show cited observations only</label>
+        {steps.length === 0 && <p>No saved tool observations match this filter.</p>}
+        {steps.map((step) => <details key={step.tool_id}>
           <summary>{step.tool_id}: {step.action}</summary>
           <pre>{JSON.stringify(step.args, null, 2)}</pre>
           <pre>{step.observation}</pre>

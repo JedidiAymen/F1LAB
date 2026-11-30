@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Flag, Play } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
+import { ApexBrand } from '@/components/ApexBrand'
+import { apexMotion } from '@/lib/apex-motion'
+import { readBookmark } from '@/lib/apex-replay'
 import { Link } from 'react-router-dom'
 import { projectCircuit, type CircuitGeometry } from '@/lib/circuit-geometry'
 import { raceMoments, type RaceMoment } from '@/lib/race-story'
@@ -61,23 +65,35 @@ function MomentLink({ slug, moment }: { slug: string; moment: RaceMoment }) {
 export function RaceLibrary({ sessions, failed }: { sessions: RaceCatalogEntry[]; failed: boolean }) {
   const featured = sessions.find((race) => race.slug === 'monza-2025' && race.available) ?? sessions.find((race) => race.available)
   const story = useStoryManifest(featured?.slug)
-  return <main className="fan-paper race-library">
-    <header className="paper-header"><Link to="/" className="paper-brand">F1LAB</Link><Link to="/race-control?analysis=research">Analysis <ArrowUpRight size={15} /></Link></header>
+  const bookmark = readBookmark()
+  const resume = sessions.find((race) => race.slug === bookmark?.slug && race.available)
+  const reduceMotion = useReducedMotion()
+  return <main className="fan-paper race-library apex-discovery">
+    <header className="paper-header"><ApexBrand /><Link to="/race-control?analysis=research">Analysis <ArrowUpRight size={15} /></Link></header>
     {featured ? <>
       <div className="paper-hero">
-        <div className="paper-hero-copy">
-          <p className="edition-line"><span /> Race library</p>
-          <h1>The races<br />worth replaying.</h1>
+        <img className="apex-cover-photo" src="/apex-cover.webp" alt="" fetchPriority="high" />
+        <motion.div className="paper-hero-copy" initial={reduceMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={apexMotion.entrance}>
+          <p className="edition-line"><span /> Grand Prix archive</p>
+          <h1>Race<br />Replay</h1>
           <p className="paper-intro">Follow the battles, pit stops and turning points of a Grand Prix, lap by lap.</p>
-          <Link className="paper-primary" to={`/race/${featured.slug}`}>Explore {featured.display_name} {featured.season} <ArrowUpRight size={19} /></Link>
-        </div>
-        <CircuitCover geometry={story?.manifest?.geometry} name={featured.display_name} round={featured.round} laps={story?.manifest?.scheduled_laps} />
+          <div className="apex-library-actions">
+            <Link className="paper-primary" to={`/race/${featured.slug}`}>Explore {featured.display_name} {featured.season} <ArrowUpRight size={19} /></Link>
+            {resume && <Link className="apex-resume" to={`/race/${resume.slug}/watch?resume=1`}><Play size={13} /> Resume {resume.display_name}</Link>}
+          </div>
+        </motion.div>
+        <CircuitCover geometry={story?.manifest?.geometry} name={featured.circuit} round={featured.round} laps={story?.manifest?.scheduled_laps} />
       </div>
-      <section className="paper-section race-index" aria-labelledby="available-races">
-        <h2 id="available-races">Available races</h2>
-        {sessions.filter((race) => race.available).map((race) => <Link to={`/race/${race.slug}`} className="race-index-row" key={race.slug}>
-          <span>{race.season}</span><strong>{race.title.replace(`${race.season} `, '')}</strong><span>{race.display_name}</span><ArrowUpRight size={20} aria-hidden="true" />
-        </Link>)}
+      <section className="paper-section apex-library-index" aria-labelledby="available-races">
+        <h2 id="available-races">Grand Prix archive</h2>
+        <div className="apex-race-cards">
+          {sessions.map((race) => {
+            const content = <><small>{race.season} · Round {race.round}</small><strong>{race.title.replace(`${race.season} `, '')}</strong><span>{race.circuit}</span><span className="apex-availability">{race.available ? 'Race replay available' : 'Replay pack unavailable'}</span></>
+            return race.available
+              ? <Link to={`/race/${race.slug}`} className="apex-race-card" key={race.slug}>{content}</Link>
+              : <article className="apex-race-card" key={race.slug} aria-disabled="true">{content}</article>
+          })}
+        </div>
       </section>
     </> : <section className="paper-section"><h1>Race library</h1><p role={failed ? 'alert' : 'status'}>{failed ? 'The replay service is unavailable.' : sessions.length ? 'No local replay packs are available.' : 'Finding races…'}</p></section>}
   </main>
@@ -91,7 +107,7 @@ export function RaceStory({ race, hideSpoilers, toggleSpoilers }: {
   const data = useStoryManifest(race.available ? race.slug : undefined)
   const moments = data?.manifest ? raceMoments(race.slug, data.manifest) : []
   const isMonza = race.slug === 'monza-2025'
-  return <main className="fan-paper">
+  return <main className="fan-paper apex-story">
     <header className="paper-header">
       <Link to="/"><ArrowLeft size={17} aria-hidden="true" /> All races</Link>
       <button type="button" aria-pressed={hideSpoilers} onClick={toggleSpoilers}>Hide spoilers</button>

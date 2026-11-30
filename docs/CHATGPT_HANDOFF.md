@@ -1,4 +1,16 @@
-# F1LAB handoff — current checkpoint, 2026-11-29
+# F1LAB handoff — APEX checkpoint, 2026-11-30
+
+## APEX experience and Team Radio
+
+Branch `feat/apex-experience` descends from `feat/race-engineering-workstation` at `8aec1a2` via the fan replay checkpoint `b3db112`. The radio index checkpoint is `85d3dea`, with playback components at `35e953d`. APEX adds the red-and-asphalt archive, explicit resume and favorites, a single fan/engineer player, a zoomable circuit, the optional framed 3D camera, a radio workspace with clustered timeline, and refreshed analytics and strategy workspaces. [Implementation and local startup](APEX_EXPERIENCE.md) · [Before and after, check results and benchmark](APEX_REVIEW.md) · [Delegation and review](APEX_AGENT_EXECUTION.md)
+
+`apps/web/src/App.tsx` routes the archive and workspaces. `components/ReplayWorkspace.tsx` owns the only replay clock, publishes signed session seconds, and keeps driver focus and time across workspace changes. `components/radio` holds shared mode filters, the one-element player, queue policies and browser UI. `src/f1_racelab/session/team_radio.py` normalizes provider time, validates session identity, creates stable IDs and derives contextual estimates. `Apex.css`, `ApexAnalysis.css` and `lib/apex-motion.ts` define the presentation.
+
+The local radio audit found 32 Monza, 195 Monaco and 61 São Paulo published records. Availability is metadata-only, so original recordings and transcripts are unavailable. Authorized fixtures exercise playback and cancellation. The metadata heuristic tags 12 records at its default threshold and remains unevaluated against human judgment. [Architecture](TEAM_RADIO_ARCHITECTURE.md) · [Coverage and permissions](TEAM_RADIO_DATA_COVERAGE.md) · [Research limits](RADIO_INTELLIGENCE.md)
+
+To demo, build or locate all three packs, build the radio indexes with `.venv/bin/python -m f1_racelab.session.team_radio`, start the API and Vite, and open the archive. Use **Explore Monza 2025** and **Play from start**, then switch between circuit and Radio Center. Choose an Important row and seek to its published timestamp. Select a driver in Race Control, enter 3D and try Orbit or Top, or open Compare laps. Scientific result values and deterministic simulation remain inherited. Known gaps include licensed historical audio and permitted transcripts, provider-sourced corner/sector geometry, physical phone runs and broad long-duration performance measurements.
+
+## Earlier checkpoints
 
 ## Fan-first race stories
 

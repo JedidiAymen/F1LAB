@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './ForecastPanel.css'
+import '../ApexAnalysis.css'
 
 type SummaryRow = {
   model: string; year: number; events: number; position_mae: number
@@ -99,7 +100,11 @@ export function ForecastPanel() {
     const [year, round] = selected.split(':')
     const controller = new AbortController()
     fetch(`/api/v1/predictions/qualifying/walkforward/event?year=${year}&round=${round}`, { signal: controller.signal })
-      .then((response) => response.json() as Promise<EventForecast>)
+      .then(async (response) => {
+        const body = await response.json()
+        if (!response.ok) throw new Error(body.detail ?? 'Weekend forecast unavailable')
+        return body as EventForecast
+      })
       .then(setEvent)
       .catch((cause) => { if (cause.name !== 'AbortError') setError(String(cause.message ?? cause)) })
     return () => controller.abort()
@@ -141,7 +146,7 @@ export function ForecastPanel() {
         </div>
         <label className="forecast-select">
           <span className="eyebrow">GRAND PRIX</span>
-          <select aria-label="Walk-forward Grand Prix" value={selected} onChange={(e) => { setEvent(null); setSelected(e.target.value) }}>
+          <select aria-label="Walk-forward Grand Prix" value={selected} onChange={(e) => { setEvent(null); setError(null); setSelected(e.target.value) }}>
             {manifest.events.map((item) => (
               <option key={key(item)} value={key(item)}>{item.year} · R{String(item.round).padStart(2, '0')} · {item.event}</option>
             ))}
@@ -172,9 +177,11 @@ export function ForecastPanel() {
         </div>
       </div>
 
+      {error && <p className="forecast-note" role="alert">{error}</p>}
+      {!event && !error && selected && <p className="forecast-note" role="status">Loading weekend forecast…</p>}
       <div className="forecast-body">
-        <div className="forecast-table-wrap">
-          <table className="forecast-table">
+        <div className="forecast-table-wrap" role="region" aria-label="Scrollable rank probabilities" tabIndex={0}>
+          <table className="forecast-table" aria-label="Walk-forward rank probabilities">
             <thead>
               <tr><th>#</th><th>DRIVER</th><th>P(POLE)</th><th>P(TOP 3)</th><th className="rank-col">RANK RANGE (P10–P90)</th><th>ACTUAL</th></tr>
             </thead>
@@ -189,7 +196,7 @@ export function ForecastPanel() {
                     <td><span className="bar-cell"><i className="bar pole" style={{ width: pct(driver.p_pole) }} />{pct(driver.p_pole)}</span></td>
                     <td><span className="bar-cell"><i className="bar top3" style={{ width: pct(driver.p_top3) }} />{pct(driver.p_top3)}</span></td>
                     <td className="rank-col">
-                      <div className="rank-track" aria-label={`Rank ${fixed(driver.rank_p10, 0)} to ${fixed(driver.rank_p90, 0)}, actual ${driver.actual_rank}`}>
+                      <div className="rank-track" role="img" aria-label={`P10–P90 rank ${fixed(driver.rank_p10, 0)} to ${fixed(driver.rank_p90, 0)}. Expected ${fixed(driver.expected_rank, 1)}, actual ${driver.actual_rank}`}>
                         {driver.rank_p10 != null && driver.rank_p90 != null && (
                           <span className="rank-range" style={{ left: x(driver.rank_p10), width: `calc(${x(driver.rank_p90)} - ${x(driver.rank_p10)})` }} />
                         )}

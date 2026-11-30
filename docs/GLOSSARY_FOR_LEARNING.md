@@ -338,3 +338,9 @@ A **fork** is a source event and canonical state from which a simulation advance
 ## Fan race experience
 
 A battle gap is the difference between two drivers’ source gaps to the leader, in seconds at the same replay cutoff. A positive B-minus-A gap means A leads. A lapped or stale observation cannot support that difference. [Implementation and reproduction](FAN_RACE_EXPERIENCE.md)
+
+## APEX replay and radio
+
+- **Replay bookmark** stores the latest position and focused driver in the current browser.
+- **Radio cluster** represents a set of nearby published timestamps in the timeline. Expanding it exposes individual timestamps, and the zoom control narrows the displayed time window.
+- **Contextual importance** is an estimate based on the time since a preceding observed race event. The score describes the temporal association and cannot establish the content of an unheard recording.
