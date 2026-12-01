@@ -195,3 +195,57 @@ body { color-scheme: dark; }
     box-shadow: none;
   }
 }
+
+.apex-library-nav { display: flex; align-items: center; gap: clamp(8px, 2.7vw, 40px); }
+.apex-library-nav a { min-height: 44px; font-size: .83rem; }
+.apex-library-nav a[aria-current], .apex-library-nav a:hover { color: var(--apex-accent-text); }
+.apex-library-section-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; }
+.apex-library-section-head a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: .88rem; }
+.apex-library-section-head a:hover, .apex-ledger-race a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.apex-race-ledger { list-style: none; padding: 0; margin: 16px 0 0; border-top: 2px solid var(--apex-accent); }
+.apex-race-ledger li { display: grid; grid-template-columns: clamp(53px, 10vw, 154px) minmax(0, 1fr) auto; align-items: center; padding: 13px 0; gap: 8px 14px; border-bottom: 1px solid var(--apex-rule); }
+.apex-ledger-date { font: 700 clamp(1.35rem, 3vw, 2.65rem)/1 var(--apex-display); }
+.apex-ledger-date small { display: block; font: 500 .72rem/1.4 'Geist Variable', sans-serif; color: var(--apex-muted); }
+.apex-ledger-race { display: grid; gap: 4px; }
+.apex-ledger-race :is(a,strong) { width: fit-content; font: 700 clamp(1.1rem, 3vw, 2.1rem)/1.05 var(--apex-display); }
+.apex-ledger-race span, .apex-ledger-unavailable { color: var(--apex-muted); font-size: .75rem; }
+.apex-ledger-play { display: flex; align-items: center; gap: 5px; padding: 0 11px; min-height: 44px; border: 1px solid var(--apex-rule); color: var(--apex-text); font-size: .79rem; }
+.apex-ledger-play:hover { border-color: var(--apex-accent-text); }
+.apex-programme { padding-top: clamp(35px, 7vw, 112px); }
+.apex-programme h1 { font: 700 clamp(2.8rem, 8.4vw, 7.5rem)/.88 var(--apex-display); margin: 0; }
+.apex-programme p { color: var(--apex-muted); }
+.apex-season-filter { display: flex; align-items: center; gap: 10px; margin-top: 25px; }
+.apex-season-filter select { min-height: 44px; border: 1px solid var(--apex-rule); background: var(--apex-surface); padding-inline: 12px; }
+@media (max-width: 450px) {
+  .apex-library-nav { flex-wrap: wrap; justify-content: end; column-gap: 11px; row-gap: 0; }
+  .apex-library-nav a { min-height: 33px; }
+  .apex-discovery .paper-header { gap: 10px; }
+  .apex-ledger-unavailable { max-width: 70px; }
+}
+
+.apex-weekend-field { padding-top: clamp(30px, 6vw, 76px); }
+.apex-weekend-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(237px, 1fr)); gap: 10px; list-style: none; margin: 14px 0 0; padding: 0; }
+.apex-weekend-teams > li { border-inline-start: 3px solid var(--apex-rule); background: var(--apex-surface); padding: 12px 14px; }
+.apex-weekend-teams h3 { font: 700 1.55rem/1 var(--apex-display); margin: 0 0 10px; }
+.apex-weekend-teams ul { list-style: none; margin: 0; padding: 0; }
+.apex-weekend-teams ul li { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 7px; padding: 4px 0; font-size: .83rem; }
+.apex-weekend-teams ul span { color: var(--apex-muted); font-variant-numeric: tabular-nums; }
+
+.apex-source-note { color: var(--apex-muted); font-size: .82rem; }
+.apex-classification-scroll { overflow-x: auto; }
+.apex-classification { width: 100%; border-collapse: collapse; font-size: .86rem; min-width: 390px; font-variant-numeric: tabular-nums; }
+.apex-classification :is(th,td) { padding: 10px 8px; border-bottom: 1px solid var(--apex-rule); text-align: start; }
+.apex-classification thead { color: var(--apex-muted); }
+.apex-classification :is(th,td):first-child { padding-inline-start: 3px; }
+.apex-classification tbody tr:hover { background: var(--apex-surface); }
+
+.track-footer { align-items: center; }
+.track-footer-quality { display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; }
+.track-footer .apex-map-tools { position: static; flex: 0 0 auto; }
+@media (max-width: 450px) {
+  .desk-grid .track-footer .dot { margin-inline: 1px 4px; }
+  .track-footer .apex-map-tools button { min-width: 31px; }
+}
+@media (max-width: 450px) and (pointer: coarse) {
+  .track-footer .apex-map-tools button { min-width: 39px; }
+}

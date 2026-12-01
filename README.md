@@ -17,18 +17,21 @@ git-ignored (OpenF1 terms are non-commercial, see
 | --- | --- | --- |
 | Qualifying forecast | Walk-forward ensemble with rank probabilities (`/api/v1/predictions/qualifying/walkforward`) | 2024-25 pooled: 0.27 positions better than latest practice (interval excludes zero). **2026: no transfer** (+0.05, interval includes zero). |
 | Race-pace forecast | Next-lap LightGBM, out-of-fold UI (`/api/v1/pace/*`), versioned prediction endpoint (`POST /api/v1/pace/predict`) | 65 scored races, 57,679 green laps. 0.575 s MAE vs 0.593 s for last-lap persistence: **difference -0.018 s, race-clustered 95% CI [-0.057, +0.029], not significant**; persistence is better in 2025. Raw 80% interval covers 75%; a chronological conformal correction reaches 80%. Safety-car laps are out of distribution. |
-| Replay and Race Control | Three historical races, shared clock, 2D map, race control | Deterministic seek; see [replay docs](docs/RACE_CONTROL_UI.md) |
-| Strategy and What-If | Deterministic simulator, seeded Monte Carlo | Assumption-driven, calibrated on Monza 2025 only |
+| Race archive, Theater and Race Control | Three race weekends, shared replay frame, 2D and 3D, bookmarks, close-pair suggestions | Monza 2025, Monaco 2023 and São Paulo 2024. [Race Theater](docs/RACE_THEATER.md) |
+| Telemetry Studio | Distance-aligned comparison and stacked driving inputs | 2,232 accepted local laps across 57 driver-session pairs. [Coverage](docs/FEATURE_COMPLETENESS_MATRIX.md) |
+| Strategy and What-If | Dry-race tyre eligibility, deterministic pace, Monte Carlo and Monza replay branches | Verified tyre plans depend on source inventory. Timing model calibrated on Monza 2025 only. [Rule sources and limits](docs/SPORTING_REGULATIONS.md) |
 | Driver DNA | Three-race telemetry study; handcrafted, TCN and contrastive encoders; API/UI | 1,749 laps. Cross-circuit logistic accuracy falls **38.4% → 19.8%** under train-only normalization; teammate accuracy remains 88.8%. Original neural scores are transductive; no inductive neural result. |
 | Overtake Intelligence | Historical walk-forward comparison, calibration and API/UI | LightGBM Brier 0.0329 vs gap-only logistic 0.0407; isotonic calibration did not improve proper scores. |
 | Neural qualifying | Evaluated exploratory variants | No reliable gain over existing ensemble; not served. |
 | Forecast Debug Agent | Local Ollama evaluations and paired read-only incident replay | [Frozen paired study](docs/research/AGENT_PAIRED_EVALUATION.md): **6/16 correct in both arms**, accuracy change 0 points, family-bootstrap interval [−37.5, +37.5]. Five supported explanations per arm under engineering review. Earlier **2/8** retained separately; scripted reference is not LLM accuracy. |
 | Research & reliability | Saved forecast comparisons, season bias, input drift, provenance and agent traces | Reuses inspected experiments; no fresh holdout or live drift claim. |
-| RaceVision / Radio / Corner Intelligence | Not implemented | Camera-source audit exists; no detector, tracking or corner-model scores. |
+| Radio Center | Historical metadata, source-aware filters, playback adapter | 288 markers across three races, zero authorized historical recordings. [Radio architecture](docs/TEAM_RADIO_ARCHITECTURE.md) |
+| Historical data platform | Offline discovery, request planning, Parquet coverage QA | 495 cached OpenF1 sessions audited. Three replay packs available. [Data architecture](docs/DATA_PLATFORM_ARCHITECTURE.md) |
+| RaceVision and corner intelligence | Research and source audits | No production camera tracking or validated corner prediction. |
 
 ## Race stories
 
-Open the race library, choose a Grand Prix and jump into its key moments. The Monza story leads into a shared-clock replay with a two-driver gap chart, tyre stints and an optional 3D circuit. The familiar workbench remains available under **Analysis**. [Screenshots and reproduction](docs/FAN_RACE_EXPERIENCE.md)
+Open the season archive, choose a Grand Prix and jump to a recorded moment. Race weekends include available classifications and driver rosters. Race Theater offers a shared replay clock, a two-driver gap chart, tyre stints and a 3D follow camera. Race Control, Telemetry and Research open directly from the homepage. [Phase II audit and evidence](docs/APEX_PHASE_II.md)
 
 ## Race engineering workstation
 
@@ -52,6 +55,8 @@ docker compose --profile observability up -d prometheus  # optional, :9090
 docker compose --profile inference up -d inference      # optional, :8001; needs trained model
 .venv/bin/python -m f1_racelab.ml.common.reliability      # existing saved pace experiments
 .venv/bin/python scripts/smoke_compose.py --require-data # requires all three real packs
+.venv/bin/python -m f1_racelab.session.classification # generates three result artifacts from cached OpenF1 rows
+.venv/bin/python -m f1_racelab.telemetry.lap_library --all --offline # rebuilds from cached car data
 ```
 
 Training through the model registry records local provenance and optionally

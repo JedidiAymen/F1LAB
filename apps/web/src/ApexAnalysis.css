@@ -199,3 +199,8 @@
   .apex-analysis .contrib-row { grid-template-columns: minmax(76px, 116px) minmax(0, 1fr) 54px; }
   .apex-analysis .contrib-row > span { overflow-wrap: anywhere; }
 }
+
+.apex-telemetry-scroll-note { display: none; }
+@media (max-width: 780px) {
+  .apex-telemetry-scroll-note { display: block; margin: 6px 12px; color: var(--desk-muted); font-size: .75rem; }
+}

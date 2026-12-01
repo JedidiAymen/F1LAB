@@ -29,7 +29,7 @@ class SourceRecord(BaseModel):
     recording_url: str | None = None
 
 
-class RadioEvent(BaseModel):
+class RadioMarker(BaseModel):
     id: str
     driver_id: str
     acronym: str
@@ -38,14 +38,23 @@ class RadioEvent(BaseModel):
     team_color: str | None
     seconds: float = Field(allow_inf_nan=False)
     observed_at: AwareDatetime
-    duration_seconds: None = None
-    recording_url: None = None
-    availability: Literal["metadata_only", "missing_reference"]
     importance: int = Field(ge=0, le=100)
     category: str
     reason: str
     related_event_id: str | None
     related_seconds: float | None
+
+
+class RadioEvent(RadioMarker):
+    duration_seconds: None = None
+    recording_url: None = None
+    availability: Literal["metadata_only", "missing_reference"]
+
+
+class PlayableRadioEvent(RadioMarker):
+    duration_seconds: float = Field(gt=0, allow_inf_nan=False)
+    recording_url: str
+    availability: Literal["playable"]
 
 
 class Coverage(BaseModel):
@@ -56,7 +65,7 @@ class Coverage(BaseModel):
     reason: str
 
 
-class RadioManifest(BaseModel):
+class RadioManifestDetails(BaseModel):
     schema_version: Literal[1] = 1
     slug: str
     session_key: int
@@ -65,7 +74,14 @@ class RadioManifest(BaseModel):
     source_sha256: str | None = None
     status: Literal["available", "empty", "unavailable"]
     coverage: Coverage
+
+
+class RadioManifest(RadioManifestDetails):
     events: list[RadioEvent]
+
+
+class RadioPlaybackManifest(RadioManifestDetails):
+    events: list[RadioEvent | PlayableRadioEvent]
 
 
 def _reference(url: str | None) -> str:

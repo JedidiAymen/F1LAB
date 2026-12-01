@@ -46,3 +46,19 @@ test('APEX navigation and replay fit the supported viewports with reduced motion
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `radio at ${width}px`).toBeLessThanOrEqual(width)
   }
 })
+
+test('desk links restore the selected session and view across reload and browser history', async ({ page }) => {
+  await page.goto('/race-control?session=monaco-2023&view=telemetry')
+  const session = page.locator('main[data-replay-session="monaco-2023"]')
+  const comparison = page.getByRole('tab', { name: 'Compare laps' })
+  await expect(session).toBeVisible()
+  await expect(comparison).toHaveAttribute('aria-selected', 'true')
+  await page.reload()
+  await expect(comparison).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('button', { name: 'Strategy', exact: true }).click()
+  await expect(page).toHaveURL(/analysis=strategy/)
+  await expect(page.getByRole('navigation', { name: 'Strategy views' })).toBeVisible()
+  await page.goBack()
+  await expect(session).toBeVisible()
+  await expect(comparison).toHaveAttribute('aria-selected', 'true')
+})

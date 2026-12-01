@@ -340,3 +340,21 @@
   flex-direction: column;
   gap: 3px;
 }
+
+.strategy-tyre-status {
+  display: grid;
+  gap: .2rem;
+  min-inline-size: 11rem;
+  white-space: normal;
+}
+
+.strategy-tyre-status--compliant strong { color: #84dbad; }
+.strategy-tyre-status--invalid strong { color: #ff8b9c; }
+.strategy-tyre-status--uncertain strong { color: #ffd384; }
+.strategy-tyre-status small { color: var(--text-secondary, #a9b3c2); }
+.strategy-lab a { text-decoration: underline; text-underline-offset: .2em; }
+
+.strategy-scroll-note { display: none; }
+@media (max-width: 880px) {
+  .strategy-scroll-note { display: block; margin: 0 0 .55rem; color: var(--desk-muted, #b0b8c5); font-size: .76rem; }
+}

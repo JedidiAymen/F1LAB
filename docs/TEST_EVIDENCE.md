@@ -647,3 +647,47 @@ Environment used Python 3.12.14, Node 22.23.2, Vite 8.3.2, Playwright 1.64.1 and
 Backend skips require optional DuckDB, Torch, PySpark and Delta Lake dependencies. Existing deprecation and dataframe warnings remain. Playwright uses real Monza, Monaco and São Paulo replay for synchronization. The authorized radio fixture uses generated silent WAV with HTTP range support and exercises in-clip keyboard seek, volume state, transport reset and both driver highlights. The radio provenance audit uses historical JSON indexes. Screen captures are visual inspection evidence. [Detailed review and benchmark](APEX_REVIEW.md)
 
 During review, the production benchmark exposed a pause indicator that accepted a nearly synchronized response. It now matches the requested millisecond exactly. An ephemeral preview subsequently stopped during the Chromium suite. The final suite uses a persistent preview process on the same built site.
+
+## APEX Phase II · 2026-12-01
+
+The same locked Python 3.12.14 environment was used for the baseline and branch. Baseline `.venv/bin/pytest -q -rs` had 279 passed and 11 optional skips. Phase II `.venv/bin/pytest -q -rs --disable-warnings` had 290 passed and the same 11 skips. The skips comprise missing DuckDB, PyTorch, PySpark and Delta Lake integrations. The dependency environment was not changed to obtain a better count. Existing pandas warnings and the Starlette TestClient deprecation are recorded separately from assertions.
+
+```bash
+uv sync --dev --locked
+.venv/bin/pytest -q -rs --disable-warnings
+.venv/bin/python -m f1_racelab.session.classification
+.venv/bin/python -m f1_racelab.telemetry.lap_library --all --offline
+.venv/bin/python -m f1_racelab.data.replay_inventory --output data/processed/apex-phase-ii/replay-inventory.parquet
+.venv/bin/python -m f1_racelab.data.openf1_cache_inventory --through 2026-12-01T00:00:00Z
+npm --prefix apps/web run build
+npm --prefix apps/web run lint
+npm --prefix apps/web run test:unit
+```
+
+Frontend unit tests had 32 passed. Production TypeScript and Vite build passed with the known >500 kB main and Three.js chunks. Chromium 156.0.8078.4, Node 22.23.2 and Playwright 1.64.1 served the same production preview for the 46 passing browser tests. The first integration invocation raced an expiring preview process and failed at browser navigation. A new invocation owned both services for the full run and verified the routes. The real replay suites rely on local artifacts. Rights and player coverage rely on synthetic test grants and WAV audio. The workstation remains untested with physical mobile and screen-reader hardware.
+
+Serve FastAPI and Vite preview in two terminals, then run the browser checks from repository root:
+
+```bash
+.venv/bin/uvicorn f1_racelab.api:app --host 127.0.0.1 --port 8012
+F1LAB_API_URL=http://127.0.0.1:8012 npm --prefix apps/web run preview -- --host 127.0.0.1 --port 5198 --strictPort
+F1LAB_E2E_BASE_URL=http://127.0.0.1:5198 npm --prefix apps/web run test:e2e
+F1LAB_BENCH_BASE_URL=http://127.0.0.1:5198 npm --prefix apps/web run benchmark:replay
+F1LAB_REVIEW_URL=http://127.0.0.1:5198 node apps/web/scripts/capture-phase-ii.cjs data/processed/apex-phase-ii/browser-checked
+```
+
+### Replay benchmark
+
+One four-second 1× playback sample per real race at 1440×1000 on an Intel Core i7-13650HX with headless Chromium and the built local site. The sample recorded no long tasks or unsynchronized frames. These are callback timings and local API latencies.
+
+| Race | State request P95 | Slowest synchronized seek | rAF P95 | JS heap |
+| --- | ---: | ---: | ---: | ---: |
+| Monza | 10.3 ms | 102.7 ms | 16.7 ms | 10.1 MiB |
+| Monaco | 9.4 ms | 72.3 ms | 16.7 ms | 17.2 MiB |
+| São Paulo | 7.3 ms | 72.9 ms | 16.7 ms | 15.7 MiB |
+
+See [replay performance JSON](evidence/apex-phase-ii/replay-performance.json) and the [exploratory 3D sample](CIRCUIT_3D_ARCHITECTURE.md#exploratory-render-timing). Headless browser sampling cannot establish WebGL presentation performance on physical hardware.
+
+### Visual review and captures
+
+The normal-motion capture completed 28 checks across six widths with zero horizontal document overflow and no caught browser exceptions. It recorded the full flow at 390 and 1440 px. The capture first failed on a mobile native select queried by label and subsequently on the zero-width SVG cursor queried by visibility. The final script uses the combobox role and waits for the cursor to attach. Visual review also caught an in-progress homepage fade, a scrolled theater capture, and stacked telemetry axis label collisions. The capture now waits for the homepage to settle, returns the theater to its top, and labels stack lanes above their axes. Mobile tables and telemetry disclose their local horizontal scrolling. After the map tools moved into the footer, a dedicated Monza test verified at 390 and 1440 px that the map and its controls end above the fixed transport. The final full Chromium run passed all 46 tests. [Capture evidence](APEX_PHASE_II.md#running-product-evidence)

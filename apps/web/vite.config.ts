@@ -10,9 +10,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
-  // Discover the lazy research chart dependency before navigation; otherwise
-  // the first dev-only optimizer reload resets the selected workspace.
-  optimizeDeps: { include: ['recharts'] },
+  // Warm lazy dependencies before navigation so development optimization
+  // cannot reload the page and reset the replay on the first 3D open.
+  optimizeDeps: {
+    include: ['recharts', '@react-three/fiber', '@react-three/drei', 'three', 'three/addons/utils/BufferGeometryUtils.js'],
+  },
   resolve: {
     alias: {
       "@": import.meta.dirname + "/src",

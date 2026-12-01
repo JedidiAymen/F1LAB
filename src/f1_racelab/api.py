@@ -35,15 +35,31 @@ from f1_racelab.models.qualifying_phase_lab import (
 from f1_racelab.models.walkforward_lab import load_walkforward_lab, walkforward_event
 from f1_racelab.operations import HttpTelemetry, RequestTelemetryMiddleware
 from f1_racelab.session.catalog import DEFAULT_SESSION, SESSIONS
+from f1_racelab.session.classification import (
+    CLASSIFICATION_ROOT,
+    RaceClassification,
+    read_classification,
+)
 from f1_racelab.session.contracts import PitStopPayload, Quality, WeatherPayload
 from f1_racelab.session.location_history import build_location_context
+from f1_racelab.session.radio_media import attach_authorized_media
 from f1_racelab.session.replay_source import ReplaySource
-from f1_racelab.session.team_radio import RADIO_ROOT, RadioManifest, read_manifest
+from f1_racelab.session.team_radio import (
+    RADIO_ROOT,
+    RadioManifest,
+    RadioPlaybackManifest,
+    read_manifest,
+)
 from f1_racelab.session.timeline import MAX_STEP, MIN_STEP, build_timeline
 from f1_racelab.strategy import ml_overlay
 from f1_racelab.strategy.models import CIRCUIT_COMPOUNDS, RACE_SPECS, Compound
 from f1_racelab.strategy.monte_carlo import mc_compare
-from f1_racelab.strategy.optimizer import best_strategies, compare_strategies
+from f1_racelab.strategy.optimizer import (
+    best_strategies,
+    compare_strategies,
+    validate_simulation_plan,
+)
+from f1_racelab.strategy.regulations import RULES, SearchMode, assess_strategy
 from f1_racelab.strategy.replay_fork import (
     FORK_SESSION,
     ForkComparison,
@@ -92,6 +108,8 @@ def create_app(
     pack_paths: dict[str, Path] | None = None,
     telemetry_comparison_paths: dict[str, Path] | None = None,
     radio_root: Path = RADIO_ROOT,
+    classification_root: Path = CLASSIFICATION_ROOT,
+    radio_media_catalog: Path | None = None,
     telemetry_library_roots: dict[str, Path] | None = None,
     qualifying_prediction_path: Path | None = None,
     qualifying_phase_prediction_path: Path | None = None,
@@ -101,6 +119,8 @@ def create_app(
     agent_paired_path: Path | None = None,
 ) -> FastAPI:
     """Create an API bound to a local replay pack, allowing isolated fixtures."""
+    configured_media = os.getenv("F1LAB_RADIO_MEDIA_CATALOG")
+    media_path = radio_media_catalog or (Path(configured_media) if configured_media else None)
     paths = {slug: spec.pack_path for slug, spec in SESSIONS.items()}
     paths.update(pack_paths or {})
     telemetry_paths = {slug: comparison.path for slug, comparison in COMPARISONS.items()}
@@ -204,11 +224,21 @@ def create_app(
                  "title": spec.title, "display_name": spec.display_name, "circuit": spec.circuit,
                  "available": paths[slug].is_file()} for slug, spec in SESSIONS.items()]
 
-    @app.get("/api/v1/replay/{slug}/radio")
-    def team_radio(slug: str) -> RadioManifest:
+    @app.get("/api/v1/replay/{slug}/classification")
+    def race_classification(slug: str) -> RaceClassification:
         if slug not in SESSIONS:
             raise HTTPException(status_code=404, detail="Unknown replay session")
-        return read_manifest(SESSIONS[slug], radio_root)
+        try:
+            return read_classification(SESSIONS[slug], classification_root)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=503, detail="Race classification is unavailable.") from exc
+
+    @app.get("/api/v1/replay/{slug}/radio")
+    def team_radio(slug: str, response: Response) -> RadioPlaybackManifest | RadioManifest:
+        if slug not in SESSIONS:
+            raise HTTPException(status_code=404, detail="Unknown replay session")
+        response.headers["Cache-Control"] = "no-store"
+        return attach_authorized_media(read_manifest(SESSIONS[slug], radio_root), media_path)
 
     @app.get("/api/v1/replay/{slug}/manifest")
     def manifest(slug: str) -> dict:
@@ -547,6 +577,7 @@ def create_app(
             "scheduled_laps": spec.scheduled_laps,
             "base_lap_time_s": spec.base_lap_time_s,
             "safety_car_laps": list(spec.safety_car_laps),
+            "tyre_rules": RULES.get(slug),
             "available_compounds": [
                 {"compound": c, "lap_time_offset_s": m.lap_time_offset_s,
                  "linear_s_per_lap": m.linear_s_per_lap}
@@ -599,11 +630,16 @@ def create_app(
             raise HTTPException(status_code=422, detail=f"Invalid strategy payload: {exc}") from exc
         if not strategies:
             raise HTTPException(status_code=422, detail="At least one strategy is required")
-        results = compare_strategies(slug, strategies)
+        try:
+            results = compare_strategies(slug, strategies)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {
             "session_slug": slug,
+            "mode": "hypothetical",
             "ranked": [
                 {
+                    "assessment": r.assessment,
                     "label": r.label,
                     "stops": r.stops,
                     "total_race_time_s": r.total_race_time_s,
@@ -619,7 +655,8 @@ def create_app(
     @app.get("/api/v1/strategy/{slug}/best")
     def strategy_best(
         slug: str,
-        max_stops: int = Query(default=2, ge=0, le=3),
+        max_stops: int = Query(default=2, ge=0, le=2),
+        mode: SearchMode = "regulated",
         top_n: int = Query(default=10, ge=1, le=30),
         pit_step: int = Query(default=3, ge=1, le=10),
         compounds: str = Query(default="SOFT,MEDIUM,HARD",
@@ -638,14 +675,16 @@ def create_app(
             raise HTTPException(status_code=422,
                                 detail=f"Unknown compounds: {unknown}. Available: {sorted(valid)}")
         results = best_strategies(slug, driver_number, cast("list[Compound]", available),
-                                  max_stops=max_stops, top_n=top_n, pit_step=pit_step)
+                                  max_stops=max_stops, top_n=top_n, pit_step=pit_step, mode=mode)
         return {
             "session_slug": slug,
             "driver_number": driver_number,
             "searched_compounds": available,
+            "mode": mode,
             "ranked": [
                 {
                     "rank": i + 1,
+                    "assessment": r.assessment,
                     "label": r.label,
                     "stops": r.stops,
                     "total_race_time_s": r.total_race_time_s,
@@ -683,16 +722,31 @@ def create_app(
             raise HTTPException(status_code=422, detail=f"Invalid strategy payload: {exc}") from exc
         if not strategies:
             raise HTTPException(status_code=422, detail="At least one strategy is required")
-        n_worlds = min(int(body.get("n_worlds", 200)), 1000)
-        seed = int(body.get("seed", 42))
+        try:
+            for strategy in strategies:
+                validate_simulation_plan(slug, strategy)
+            n_worlds = min(int(body.get("n_worlds", 200)), 1000)
+            seed = int(body.get("seed", 42))
+            if n_worlds < 1:
+                raise ValueError("At least one Monte Carlo world is required.")
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        assessments = {
+            (strategy.driver_number, strategy.label): assess_strategy(
+                slug, strategy, race_laps=RACE_SPECS[slug].scheduled_laps
+            )
+            for strategy in strategies
+        }
         results = mc_compare(slug, strategies, n_worlds=n_worlds, seed=seed)
         return {
             "session_slug": slug,
+            "mode": "hypothetical",
             "n_worlds": n_worlds,
             "seed": seed,
             "ranked": [
                 {
                     "rank": i + 1,
+                    "assessment": assessments[r.driver_number, r.strategy_label],
                     "strategy_label": r.strategy_label,
                     "driver_number": r.driver_number,
                     "mean_race_time_s": r.mean_race_time_s,

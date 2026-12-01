@@ -120,35 +120,29 @@ def mc_compare(
     pit = CIRCUIT_PIT[session_slug]
     driver_numbers = [s.driver_number for s in strategies]
 
-    base_results: dict[str, list[LapState]] = {}
+    base_results: dict[Strategy, list[LapState]] = {}
     for strategy in strategies:
         res = simulate_race(spec=spec, strategies=[strategy], compounds=compounds,
                             fuel=fuel, pit=pit,
                             drivers=[driver] if driver else None, traffic=False)
-        base_results[strategy.label] = res[strategy.driver_number]
+        base_results[strategy] = res[strategy.driver_number]
 
-    world_times: dict[str, list[float]] = {s.label: [] for s in strategies}
+    world_times: dict[Strategy, list[float]] = {s: [] for s in strategies}
     for world_seed in range(seed, seed + n_worlds):
         world = MCWorld(world_seed, spec.scheduled_laps, driver_numbers,
                         lap_sigma_s=lap_sigma_s, pit_sigma_s=pit_sigma_s)
-        world_totals: dict[str, float] = {}
-        for strategy in strategies:
-            noisy = world.apply(base_results[strategy.label])
-            world_totals[strategy.label] = race_time(noisy)
-        for label, t in world_totals.items():
-            world_times[label].append(t)
+        for strategy, laps in base_results.items():
+            world_times[strategy].append(race_time(world.apply(laps)))
 
     results: list[MCResult] = []
-    all_world_means = {label: mean(times) for label, times in world_times.items()}
-    fastest_mean = min(all_world_means.values())
+    fastest_mean = min(mean(times) for times in world_times.values())
+    fastest_by_world = [min(times) for times in zip(*world_times.values(), strict=True)]
 
     for strategy in strategies:
         label = strategy.label
-        times = sorted(world_times[label])
+        times = sorted(world_times[strategy])
         n = len(times)
-        wins = sum(1 for world_seed in range(seed, seed + n_worlds)
-                   if world_times[label][world_seed - seed] == min(
-                       world_times[s.label][world_seed - seed] for s in strategies))
+        wins = sum(t == fastest for t, fastest in zip(world_times[strategy], fastest_by_world, strict=True))
         results.append(MCResult(
             strategy_label=label,
             driver_number=strategy.driver_number,

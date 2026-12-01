@@ -80,6 +80,11 @@
 .fan-follow select, .battle-picks select { color: var(--desk-text); background: var(--desk-bg); border: 1px solid var(--desk-rule); padding: 6px; border-radius: 3px; }
 .fan-follow select { width: 100%; font-size: 18px; font-weight: 700; min-height: 42px; }
 .fan-follow > div { display: flex; gap: 13px; color: var(--desk-muted); font-size: 12px; margin-top: 7px; }
+.fan-battle-suggestion { padding: 10px 0; border-bottom: 1px solid var(--desk-rule); }
+.fan-battle-suggestion h2 { margin: 0 0 6px; font-size: 1rem; }
+.fan-battle-suggestion p { margin: 5px 0 0; color: var(--desk-muted); font-size: 0.8rem; }
+.fan-battle-suggestion strong { color: var(--desk-text); font-variant-numeric: tabular-nums; }
+.fan-battle-suggestion, .fan-battle-suggestion button { scroll-margin-block-end: 140px; }
 .fan-player-moments { max-height: 350px; overflow-y: auto; }
 .fan-player-moments h2 { margin: 0 0 7px; font-size: 18px; font-weight: 720; letter-spacing: -.02em; }
 .fan-player-moments button { min-height: 49px; display: grid; grid-template-columns: 49px minmax(0, 1fr) 16px; align-items: center; width: 100%; gap: 6px; text-align: left; border: 0; border-top: 1px solid var(--desk-rule); color: inherit; background: transparent; padding: 5px 1px; cursor: pointer; font-size: 13px; }
@@ -151,4 +156,18 @@ button.fan-stint { cursor: pointer; }
 .fan-player:not([data-fan-details='true']) .fan-data-panels { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 800px) {
   .fan-race-context .fan-player-moments { max-height: none; }
+}
+
+.fan-saved-moment { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 8px; }
+
+@media (min-width: 801px) {
+  .fan-player .desk-track-view:has(.track-panel) {
+    flex: 0 0 auto;
+    height: clamp(365px, calc(100dvh - 330px), 680px);
+  }
+}
+@media (max-width: 800px) {
+  .fan-player .desk-session { padding: 10px 0; }
+  .fan-player .desk-display:has(.desk-track-view:not([hidden])) { min-height: 0; }
+  .fan-player .desk-track-view .track-wrap { min-height: clamp(192px, 55vw, 312px); }
 }

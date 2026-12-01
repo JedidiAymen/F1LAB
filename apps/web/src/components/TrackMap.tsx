@@ -36,9 +36,10 @@ const CircuitTrace = memo(function CircuitTrace({ projection }: { projection: Ci
   </>
 })
 
-export function TrackMap({ manifest, state, playing, selectedId, onSelect, radioDriverId }: {
+export function TrackMap({ manifest, state, seekRevision, playing, selectedId, onSelect, radioDriverId }: {
   manifest: { circuit_name: string; drivers: MapDriver[]; geometry: CircuitGeometry }
   state: MapState | null
+  seekRevision: number
   playing: boolean
   selectedId: string | null
   radioDriverId?: string | null
@@ -86,18 +87,18 @@ export function TrackMap({ manifest, state, playing, selectedId, onSelect, radio
     [manifest.geometry, quarterTurn, size],
   )
   const sampleSeconds = state?.session_time_seconds ?? null
-  const previousSeconds = useRef<number | null>(null)
+  const previousFrame = useRef({ seconds: sampleSeconds, revision: seekRevision })
   const mapSvgRef = useRef<SVGSVGElement | null>(null)
   useLayoutEffect(() => {
-    const previous = previousSeconds.current
-    const animate = playing && previous !== null && sampleSeconds !== null
+    const { seconds: previous, revision } = previousFrame.current
+    const animate = playing && revision === seekRevision && previous !== null && sampleSeconds !== null
       && sampleSeconds > previous && sampleSeconds - previous <= 4
     mapSvgRef.current?.querySelectorAll<SVGGElement>('.map-car').forEach((car) => {
       if (animate) car.style.removeProperty('transition')
       else car.style.transition = 'none'
     })
-    previousSeconds.current = sampleSeconds
-  }, [playing, sampleSeconds])
+    previousFrame.current = { seconds: sampleSeconds, revision: seekRevision }
+  }, [playing, sampleSeconds, seekRevision])
 
   const visible = manifest.drivers.filter((driver) =>
     state?.drivers[driver.driver_id]?.track_x != null && state.drivers[driver.driver_id]?.track_y != null)
@@ -170,19 +171,21 @@ export function TrackMap({ manifest, state, playing, selectedId, onSelect, radio
             </g>
           })}
         </svg>
+        <div className="desk-map-coverage" title={`${geometry.source}. Approximate driving line. Pit lane unavailable.`}>
+          {visible.length} / {manifest.drivers.length} cars located
+        </div>
+      </div>
+      <div className="track-footer">
+        <div className="track-footer-quality">
+          <div><span className="dot measured" /> OpenF1 point{' '}<span className="dot estimated" /> Interpolated position</div>
+          <div>{selected ? `${selected.acronym} · ${selectedState?.location_quality ?? 'no location'}${trailEnabled ? ' · 12 s trail' : ''}` : 'Select a driver'}</div>
+        </div>
         {projection && <div className="apex-map-tools" role="group" aria-label="Map controls">
           <button type="button" aria-label="Show driver trail" aria-pressed={trailEnabled} onClick={() => setTrailEnabled(!trailEnabled)}><Route size={15} /></button>
           <button type="button" aria-label="Zoom out map" disabled={zoom === 1} onClick={() => changeZoom(-.5)}><Minus size={15} /></button>
           <button type="button" aria-label="Zoom in map" disabled={zoom === 3} onClick={() => changeZoom(.5)}><Plus size={15} /></button>
           <button type="button" aria-label="Reset map view" disabled={zoom === 1} onClick={() => changeZoom(1 - zoom)}><Scan size={15} /></button>
         </div>}
-        <div className="desk-map-coverage" title={`${geometry.source}. Approximate driving line. Pit lane unavailable.`}>
-          {visible.length} / {manifest.drivers.length} cars located
-        </div>
-      </div>
-      <div className="track-footer">
-        <div><span className="dot measured" /> OpenF1 point{' '}<span className="dot estimated" /> Interpolated position</div>
-        <div>{selected ? `${selected.acronym} · ${selectedState?.location_quality ?? 'no location'}${trailEnabled ? ' · 12 s trail' : ''}` : 'Select a driver'}</div>
       </div>
     </section>
   )

@@ -20,10 +20,18 @@ interface StrategyInfo {
   base_lap_time_s: number
   safety_car_laps: number[]
   available_compounds: CompoundInfo[]
+  tyre_rules: { article: string; regulations_url: string; event_notes_url: string } | null
   simulation_limits: string[]
 }
 
+interface TyreAssessment {
+  status: 'compliant' | 'invalid' | 'uncertain'
+  reasons: string[]
+  inventory_source: string | null
+}
+
 interface RankedStrategy {
+  assessment: TyreAssessment
   rank?: number
   label: string
   stops: number
@@ -35,6 +43,7 @@ interface RankedStrategy {
 }
 
 interface MCRankedStrategy {
+  assessment: TyreAssessment
   rank: number
   strategy_label: string
   driver_number: number
@@ -116,6 +125,7 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
   const [bestLoading, setBestLoading] = useState(false)
   const [bestError, setBestError] = useState<string | null>(null)
   const [maxStops, setMaxStops] = useState(1)
+  const [searchMode, setSearchMode] = useState<'regulated' | 'hypothetical'>('regulated')
   const [topN, setTopN] = useState(8)
   const [pitStep, setPitStep] = useState(3)
   const [selectedCompounds, setSelectedCompounds] = useState<string[]>(['MEDIUM', 'HARD'])
@@ -178,6 +188,7 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
     const signal = startRequest('best')
     const params = new URLSearchParams({
       max_stops: String(maxStops),
+      mode: searchMode,
       top_n: String(topN),
       pit_step: String(pitStep),
       compounds: selectedCompounds.join(','),
@@ -259,7 +270,10 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
       <header className="strategy-lab-header">
         <div>
           <h2 className="apex-analysis-title">Strategy Lab</h2>
-          <p className="strategy-table-note">Simulate tyre and pit-stop choices for this race.</p>
+          <p className="strategy-table-note">Dry-race timing model for car #1. Tyre checks use race-start inventory where verified.</p>
+          {info.tyre_rules && <p className="strategy-table-note">
+            <a href={info.tyre_rules.regulations_url}>FIA article {info.tyre_rules.article}</a> · <a href={info.tyre_rules.event_notes_url}>Event tyre notes</a>
+          </p>}
         </div>
         <span className="strategy-lab-meta">
           {info.scheduled_laps} laps · Base pace {info.base_lap_time_s.toFixed(3)} s
@@ -285,9 +299,22 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
         <TabsContent className="strategy-lab-panel" value="best" aria-busy={bestLoading}>
           <div className="strategy-lab-controls">
             <label>
+              Search mode
+              <select value={searchMode} onChange={e => {
+                requests.current.best?.abort()
+                setBestLoading(false)
+                setBestResults(null)
+                setBestError(null)
+                setSearchMode(e.target.value === 'hypothetical' ? 'hypothetical' : 'regulated')
+              }}>
+                <option value="regulated">Verified tyre plans</option>
+                <option value="hypothetical">Unrestricted simulation</option>
+              </select>
+            </label>
+            <label>
               Max stops
               <select value={maxStops} onChange={e => setMaxStops(Number(e.target.value))}>
-                {[0, 1, 2, 3].map(n => <option key={n} value={n}>{n}</option>)}
+                {[0, 1, 2].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
             <label>
@@ -325,7 +352,9 @@ export default function StrategyLab({ sessionSlug, baseUrl }: StrategyLabProps) 
             </button>
           </div>
           {bestError && <p className="strategy-lab-error" role="alert">{bestError}</p>}
-          {bestResults && <StrategyTable rows={bestResults} scheduledLaps={info.scheduled_laps} />}
+          {bestResults && (bestResults.length > 0
+            ? <StrategyTable rows={bestResults} scheduledLaps={info.scheduled_laps} />
+            : <p role="status">No verified tyre plans match. Check the compounds and stop limit, or explore unverified plans in Unrestricted simulation.</p>)}
         </TabsContent>
       )}
 
@@ -475,9 +504,23 @@ function StrategyEditor({ label, value, onChange, compounds, scheduledLaps }: St
 // Results tables
 // ---------------------------------------------------------------------------
 
+function TyreStatus({ assessment }: { assessment: TyreAssessment }) {
+  const label = {
+    compliant: 'Tyre rules satisfied',
+    invalid: 'Invalid tyre plan',
+    uncertain: 'Legality unverified',
+  }[assessment.status]
+  return <div className={`strategy-tyre-status strategy-tyre-status--${assessment.status}`}>
+    <strong>{label}</strong>
+    {assessment.reasons.length > 0 && <small>{assessment.reasons.join(' ')}</small>}
+    {assessment.inventory_source && <a href={assessment.inventory_source}>Inventory source</a>}
+  </div>
+}
+
 function StrategyTable({ rows, scheduledLaps }: { rows: RankedStrategy[]; scheduledLaps: number }) {
   return (
     <div className="strategy-table-wrap">
+      <p className="strategy-scroll-note">Scroll the results for timing and tyre assessments.</p>
       <div className="strategy-table-scroll" role="region" aria-label="Scrollable strategy results" tabIndex={0}>
       <table className="strategy-table" aria-label="Simulated strategy results">
         <thead>
@@ -489,11 +532,12 @@ function StrategyTable({ rows, scheduledLaps }: { rows: RankedStrategy[]; schedu
             <th>Race time</th>
             <th>Delta</th>
             <th>Pit laps</th>
+            <th>Tyre assessment</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.label} className={i === 0 ? 'strategy-table-best' : ''}>
+            <tr key={`${r.label}-${i}`} className={i === 0 && r.assessment.status === 'compliant' ? 'strategy-table-best' : ''}>
               <td>{(r.rank ?? i + 1)}</td>
               <td className="strategy-table-label">{r.label}</td>
               <td>{r.stops}</td>
@@ -511,12 +555,13 @@ function StrategyTable({ rows, scheduledLaps }: { rows: RankedStrategy[]; schedu
               <td className="strategy-table-time">{fmtRaceTime(r.total_race_time_s)}</td>
               <td className="strategy-table-delta">{fmtDelta(r.delta_vs_reference_s)}</td>
               <td>{r.pit_laps.join(', ') || '—'}</td>
+              <td><TyreStatus assessment={r.assessment} /></td>
             </tr>
           ))}
         </tbody>
       </table>
       </div>
-      <p className="strategy-table-note">All results are simulated estimates — not measured race times.</p>
+      <p className="strategy-table-note">Rank reflects modeled race time. Tyre assessment covers the documented checks.</p>
     </div>
   )
 }
@@ -524,6 +569,7 @@ function StrategyTable({ rows, scheduledLaps }: { rows: RankedStrategy[]; schedu
 function MCTable({ rows }: { rows: MCRankedStrategy[] }) {
   return (
     <div className="strategy-table-wrap">
+      <p className="strategy-scroll-note">Scroll the results for timing and tyre assessments.</p>
       <div className="strategy-table-scroll" role="region" aria-label="Scrollable Monte Carlo results" tabIndex={0}>
       <table className="strategy-table strategy-table--mc" aria-label="Simulated Monte Carlo results">
         <thead>
@@ -534,13 +580,14 @@ function MCTable({ rows }: { rows: MCRankedStrategy[] }) {
             <th>±σ</th>
             <th>P5</th>
             <th>P95</th>
-            <th>Win %</th>
+            <th>Fastest draw %</th>
             <th>vs fastest</th>
+            <th>Tyre assessment</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.strategy_label} className={i === 0 ? 'strategy-table-best' : ''}>
+            <tr key={`${r.driver_number}-${r.strategy_label}-${i}`} className={i === 0 && r.assessment.status === 'compliant' ? 'strategy-table-best' : ''}>
               <td>{r.rank}</td>
               <td className="strategy-table-label">{r.strategy_label}</td>
               <td className="strategy-table-time">{fmtRaceTime(r.mean_race_time_s)}</td>
@@ -551,6 +598,7 @@ function MCTable({ rows }: { rows: MCRankedStrategy[] }) {
               <td className="strategy-table-delta">
                 {r.mean_delta_vs_fastest_s === 0 ? 'fastest' : `+${r.mean_delta_vs_fastest_s.toFixed(3)}s`}
               </td>
+              <td><TyreStatus assessment={r.assessment} /></td>
             </tr>
           ))}
         </tbody>

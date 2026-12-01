@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import '../ApexAnalysis.css'
 
+const STACK_CHANNELS = TELEMETRY_CHANNELS.filter(channel => ['throttle', 'brake', 'gear'].includes(channel.id))
 const PLOT = { left: 74, right: 980, top: 40, bottom: 166, deltaTop: 218, deltaBottom: 294 }
 const formatSeconds = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(3)} s`
 const formatValue = (value: number | null) => value === null ? 'Unavailable' : Number.isInteger(value) ? String(value) : value.toFixed(1)
@@ -44,6 +45,7 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
   const segment = segmentIndex == null ? undefined : segments[segmentIndex]
   const zoomed = currentSelection?.zoom ? segment : undefined
   const [expandedChannels, setExpandedChannels] = useState(false)
+  const [showStack, setShowStack] = useState(false)
   const [channelId, setChannelId] = useState<TelemetryChannelId>('speed')
   const channel = TELEMETRY_CHANNELS.find((entry) => entry.id === channelId)!
   const cursor = comparison ? comparisonCursorAtSessionTime(comparison, clockOriginUtc, seconds) : null
@@ -76,6 +78,22 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
     }
   }, [comparison, channel, zoomed])
   const cursorX = cursor && cursor.distance_m >= plot.distanceStart && cursor.distance_m <= plot.distanceEnd ? plot.x(cursor.distance_m) : null
+  const stack = useMemo(() => {
+    if (!showStack) return []
+    return STACK_CHANNELS.map((entry, index) => {
+      const top = index * 78 + 18
+      const bottom = top + 48
+      const max = Math.max(entry.defaultMax, ...plot.samples.flatMap(sample =>
+        [channelValue(sample, entry, 'a') ?? 0, channelValue(sample, entry, 'b') ?? 0]))
+      const coordinate = (distance: number, value: number): [number, number] =>
+        [plot.x(distance), bottom - value / max * (bottom - top)]
+      return {
+        entry, top, bottom, max,
+        pathA: telemetryChannelPath(plot.samples, entry, 'a', coordinate),
+        pathB: telemetryChannelPath(plot.samples, entry, 'b', coordinate),
+      }
+    })
+  }, [showStack, plot])
   // Sample identity drops stale inspections when the selected lap pair or zoom changes.
   const previewIndex = preview ? closestSample(plot.samples, preview.sample.distance_m) : -1
   const inspected = plot.samples[previewIndex] === preview?.sample ? preview?.sample : undefined
@@ -121,11 +139,14 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
                 setExpandedChannels((value) => !value)
               }}>{expandedChannels ? 'Show speed only' : 'More telemetry'}</Button>}
               <span>{channel.discrete ? 'PREVIOUS SOURCE VALUE · STEP TRACE' : 'LINEAR INTERPOLATION'} · {channel.unit}</span>
+              {!simplified && <Button size="xs" variant="outline" aria-pressed={showStack}
+                onClick={() => setShowStack((value) => !value)}>Stack driving inputs</Button>}
             </div>
             <TabsContent value={channelId} className="telemetry-chart-wrap">
               {(!plot.availableA || !plot.availableB) && <p className="telemetry-channel-unavailable" role="status">
                 {channel.label} unavailable for {!plot.availableA ? `#${comparison.lap_a.driver_number}` : ''}{!plot.availableA && !plot.availableB ? ' and ' : ''}{!plot.availableB ? `#${comparison.lap_b.driver_number}` : ''}. Missing readings are gaps.
               </p>}
+              {!simplified && <p className="apex-telemetry-scroll-note">Scroll the charts to inspect the full distance window.</p>}
               <div className="apex-telemetry-plot" role="region" aria-label="Scrollable telemetry traces" tabIndex={0}
                 data-distance-start={plot.distanceStart} data-distance-end={plot.distanceEnd}>
               <svg className="telemetry-chart" viewBox="0 0 1020 354" role="img"
@@ -181,6 +202,25 @@ export function TelemetryPanel({ seconds, clockOriginUtc, comparison, available,
                     }
                   }} />
               </svg>
+              {!simplified && showStack && <svg className="telemetry-chart" viewBox="0 0 1020 250" role="img"
+                aria-label="Throttle, brake and gear traces aligned to the same distance window"
+                data-testid="telemetry-input-stack">
+                <rect width="1020" height="250" className="apex-telemetry-canvas" />
+                {stack.map(({ entry, top, bottom, max, pathA, pathB }) => <g key={entry.id}>
+                  <text x={PLOT.left} y={top - 5} className="telemetry-axis-title">{entry.axis}</text>
+                  <text x={PLOT.left - 12} y={top + 4} textAnchor="end" className="telemetry-axis-label">{max}</text>
+                  <text x={PLOT.left - 12} y={bottom + 4} textAnchor="end" className="telemetry-axis-label">0</text>
+                  {[top, bottom].map(y => <line key={y} x1={PLOT.left} x2={PLOT.right} y1={y} y2={y} className="telemetry-grid-line" />)}
+                  <path d={pathA} className="telemetry-line telemetry-line-a" />
+                  <path d={pathB} className="telemetry-line telemetry-line-b" />
+                  {(!pathA || !pathB) && <text x={PLOT.left + 12} y={top + 18} className="telemetry-axis-label">
+                    {!pathA && !pathB ? 'Both laps unavailable' : `${!pathA ? 'Lap A' : 'Lap B'} unavailable`}
+                  </text>}
+                </g>)}
+                {cursorX !== null && <line x1={cursorX} x2={cursorX} y1="18" y2="222" className="telemetry-cursor" data-testid="telemetry-stack-cursor" />}
+                {inspected && <line x1={plot.x(inspected.distance_m)} x2={plot.x(inspected.distance_m)} y1="18" y2="222"
+                  className="telemetry-cursor apex-inspection-cursor" />}
+              </svg>}
               </div>
               <div className="telemetry-legend">
                 <span><i className="telemetry-key key-a" />A · #{comparison.lap_a.driver_number} L{comparison.lap_a.lap_number}</span>

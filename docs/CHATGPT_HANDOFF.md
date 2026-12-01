@@ -1059,3 +1059,15 @@ After testing, removed disposable build cache (Docker reported 2.956 GB; shared
 runtime layers remain), restoring about 3.2 GiB free; no images/volumes/data deleted.
 
 The paired-agent interface now shows the full frozen PR #1 candidate revision from the saved protocol and warns that later PR changes were not evaluated. The 6/16 result is for `5a95ba26395cf8f7395a8396297409db17ebe02e`, not subsequent correctness revision `3476708dc44f1e1a27bcc6eb3eea75482bbb2e5c`. This is a provenance clarification, not a new LLM run.
+
+## APEX Phase II follow-up checkpoint · 2026-12-01
+
+The Phase II branch starts from APEX `b3166dc514133140b5c98440d215c8e8f110c57e`. The independent baseline is 56/100, with no new independent score assigned. The earlier status above describes its historical checkpoint. Use the [Phase II matrix](FEATURE_COMPLETENESS_MATRIX.md) for the updated state.
+
+**Current demo.** With local cache data, build result JSON via `.venv/bin/python -m f1_racelab.session.classification` and refresh eligible telemetry via `.venv/bin/python -m f1_racelab.telemetry.lap_library --all --offline`. Serve via the README Compose instructions or the production preview documented in [Test evidence](TEST_EVIDENCE.md). Open Archive, filter 2024, and select São Paulo to inspect its classification and roster. In Monza, seek to the Norris pit chapter, save its moment, follow the closest timed pair, then open the 3D Follow camera. In Telemetry use Stack driving inputs and Jump to reference lap. In Strategy Lab verify that zero stops yields no verified dry plan, then use Unrestricted simulation to inspect the same case.
+
+**Real coverage.** Three local OpenF1 replay packs, 60 cached race classifications, 2,232 accepted and 1,397 rejected telemetry laps from 57 eligible driver-session pairs, and 288 metadata-only radio markers. Zero authorized historical recordings. A 495-session discovery audit spans 2023–2026. The three preserved replays remain the only ready core packs. The local Parquet QA artifact and deterministic request plan are documented in [Data platform](DATA_PLATFORM_ARCHITECTURE.md).
+
+**File map and decisions.** See [Phase II](APEX_PHASE_II.md), [FIA and inventory gate](SPORTING_REGULATIONS.md), [canonical time and bookmarks](RACE_THEATER.md), [3D and fidelity](CIRCUIT_3D_ARCHITECTURE.md), [radio grants](TEAM_RADIO_ARCHITECTURE.md), and [implementation atlas](IMPLEMENTATION_ATLAS.md). The backend distinguishes historical results, simulated timing and authorization. The frontend uses committed replay state and marks approximate geometry. Driver and team identity is scoped to each cached weekend.
+
+**Remaining.** Standalone drivers, teams, championship and Pit Wall, broader authorized media and historical sessions, hardware performance, a scheduled backfill platform, Kafka evaluation, and new model validation remain open. No merge or deploy was authorized. The research results and negative findings described above are preserved.

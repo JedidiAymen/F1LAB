@@ -344,3 +344,12 @@ A battle gap is the difference between two drivers’ source gaps to the leader,
 - **Replay bookmark** stores the latest position and focused driver in the current browser.
 - **Radio cluster** represents a set of nearby published timestamps in the timeline. Expanding it exposes individual timestamps, and the zoom control narrows the displayed time window.
 - **Contextual importance** is an estimate based on the time since a preceding observed race event. The score describes the temporal association and cannot establish the content of an unheard recording.
+
+## APEX Phase II
+
+- **Nominated race slick** is a dry specification named by the tyre supplier and FIA for that event. The everyday label Hard, Medium or Soft maps to a different C-number at different races.
+- **Physical set count** is separate from compound diversity. Medium, Hard, Hard can use three physical sets and only two specifications. A one-stop plan uses two stints in this simulator, including the opening stint.
+- **Committed replay frame** is the accepted response for a particular requested time and seek revision. The transport can show a pending request without using it as evidence in the map, radio or race context.
+- **Cache request identity** is the stable hash of a provider endpoint and sorted query. It identifies the request independently of the content SHA-256, which fingerprints a particular retained response.
+- **Media grant** is a scoped, expiring operator assertion attached to a specific retained metadata record. A recording's existence and a permission to play it are separate facts.
+- **Close-pair interval** is a timed gap from one car to its immediate predecessor. The Race Theater suggestion uses adjacent positions and same-lap data as a conservative cue.

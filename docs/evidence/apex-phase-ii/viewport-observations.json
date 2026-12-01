@@ -1,0 +1,170 @@
+[
+  {
+    "width": 360,
+    "height": 800,
+    "workspace": "homepage",
+    "overflow": 0
+  },
+  {
+    "width": 360,
+    "height": 800,
+    "workspace": "archive",
+    "overflow": 0
+  },
+  {
+    "width": 360,
+    "height": 800,
+    "workspace": "theater",
+    "overflow": 0
+  },
+  {
+    "width": 360,
+    "height": 800,
+    "workspace": "strategy",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "workspace": "homepage",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "workspace": "archive",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "workspace": "theater",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "workspace": "strategy",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "workspace": "telemetry",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "workspace": "follow",
+    "overflow": 0
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "workspace": "homepage",
+    "overflow": 0
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "workspace": "archive",
+    "overflow": 0
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "workspace": "theater",
+    "overflow": 0
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "workspace": "strategy",
+    "overflow": 0
+  },
+  {
+    "width": 1280,
+    "height": 800,
+    "workspace": "homepage",
+    "overflow": 0
+  },
+  {
+    "width": 1280,
+    "height": 800,
+    "workspace": "archive",
+    "overflow": 0
+  },
+  {
+    "width": 1280,
+    "height": 800,
+    "workspace": "theater",
+    "overflow": 0
+  },
+  {
+    "width": 1280,
+    "height": 800,
+    "workspace": "strategy",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "workspace": "homepage",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "workspace": "archive",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "workspace": "theater",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "workspace": "strategy",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "workspace": "telemetry",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "workspace": "follow",
+    "overflow": 0
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "workspace": "homepage",
+    "overflow": 0
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "workspace": "archive",
+    "overflow": 0
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "workspace": "theater",
+    "overflow": 0
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "workspace": "strategy",
+    "overflow": 0
+  }
+]

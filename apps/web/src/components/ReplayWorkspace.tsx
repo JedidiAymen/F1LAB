@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -47,7 +48,7 @@ import {
 } from '@/lib/session-context'
 import { motion } from 'motion/react'
 import { apexMotion } from '@/lib/apex-motion'
-import { positionChanges, readBookmark, readFavorite, saveBookmark, saveFavorite } from '@/lib/apex-replay'
+import { closestBattle, positionChanges, readBookmark, readFavorite, readSavedMoment, saveBookmark, saveFavorite, saveMoment } from '@/lib/apex-replay'
 import { useRadio } from '@/components/radio/useRadio'
 import { RadioCenter } from '@/components/radio/RadioCenter'
 import { RadioOverlay } from '@/components/radio/RadioOverlay'
@@ -76,6 +77,7 @@ type DriverState = {
   track_x: number | null
   track_y: number | null
   location_quality: 'measured' | 'estimated' | null
+  in_pit: boolean
   retired: boolean
 }
 type RaceState = {
@@ -142,15 +144,20 @@ const isSmallScreen = () => window.matchMedia(smallScreen).matches
 
 type FanPlayer = { initialMoment: string | null; hideSpoilers: boolean }
 
-export function ReplayWorkspace({ slug, title, active, fan, resume = false, radioOpen = false, spoilerFree = false, onExitRadio }: { slug: string; title: string; active: boolean; fan?: FanPlayer; resume?: boolean; radioOpen?: boolean; spoilerFree?: boolean; onExitRadio?: () => void }) {
+export function ReplayWorkspace({ slug, title, active, fan, resume = false, radioOpen = false, spoilerFree = false, deskView, onDeskViewChange, onExitRadio }: { slug: string; title: string; active: boolean; fan?: FanPlayer; resume?: boolean; radioOpen?: boolean; spoilerFree?: boolean; deskView?: string; onDeskViewChange?: (view: string) => void; onExitRadio?: () => void }) {
   const base = `/api/v1/replay/${slug}`
   const [manifest, setManifest] = useState<Manifest | null>(null)
-  const [state, setState] = useState<RaceState | null>(null)
+  const [frame, setFrame] = useState<{ state: RaceState; revision: number } | null>(null)
+  const state = frame?.state ?? null
+  const committedTime = state?.session_time_seconds ?? 0
   const [error, setError] = useState<string | null>(null)
   const [fork, setFork] = useState<ForkAnchor | null>(null)
   const [pair, setPair] = useState<[string, string]>(['4', '81'])
   const [fanDetails, setFanDetails] = useState(false)
-  const [raceView, setRaceView] = useState('track')
+  const [savedMoment, setSavedMoment] = useState(() => fan ? readSavedMoment(slug) : null)
+  const [fanView, setFanView] = useState('track')
+  const raceView = deskView ?? fanView
+  const setRaceView = onDeskViewChange ?? setFanView
   const [threeDFailure, setThreeDFailure] = useState(false)
   const hideSpoilers = fan?.hideSpoilers ?? spoilerFree
   const fanEnabled = !!fan
@@ -187,7 +194,7 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
   const [eventFilter, setEventFilter] = useState<'all' | 'flags' | 'other'>('all')
   const [seekRevision, setSeekRevision] = useState(0)
   const [markerFilter, setMarkerFilter] = useState<'all' | 'radio' | 'flags' | 'pits' | 'control'>('all')
-  const radio = useRadio({ slug: manifest ? slug : null, seconds: time, playing: playing && active, speed, selectedId, favoriteId, hideSpoilers, seekRevision })
+  const radio = useRadio({ slug: manifest ? slug : null, seconds: committedTime, playing: playing && active, speed, selectedId, favoriteId, hideSpoilers, seekRevision: frame?.revision ?? 0 })
   const closeRadio = radio.closeClip
   useEffect(() => {
     if (!active) closeRadio()
@@ -318,7 +325,6 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
     if (!manifest) return
     const tick = () => {
       const snapshot = clock.current.sample(performance.now())
-      furthestSeen.current = Math.max(furthestSeen.current, snapshot.seconds)
       setTime(snapshot.seconds)
       setPlaying(snapshot.playing)
     }
@@ -371,11 +377,12 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
         return response.json()
       })
       .then((data: RaceState) => {
-        if (id === requestId.current) {
+        if (!controller.signal.aborted && id === requestId.current) {
           const previous = rankFrame.current
           setRankChanges(positionChanges(previous?.state ?? null, data, playing && previous?.revision === seekRevision))
           rankFrame.current = { state: data, revision: seekRevision }
-          setState(data)
+          setFrame({ state: data, revision: seekRevision })
+          furthestSeen.current = Math.max(furthestSeen.current, data.session_time_seconds)
           setError(null)
         }
       })
@@ -387,14 +394,14 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
   }, [manifest, requestTime, base, selectedId, playing, seekRevision])
 
   useEffect(() => {
-    if (!active || !manifest || time <= 0) return
+    if (!active || !manifest || committedTime <= 0) return
     const previousDriver = replaySnapshot.current.driverId
-    replaySnapshot.current = { seconds: time, driverId: selectedId }
-    const bucket = Math.floor(time / 4)
+    replaySnapshot.current = { seconds: committedTime, driverId: selectedId }
+    const bucket = Math.floor(committedTime / 4)
     if (playing && bucket === bookmarkBucket.current && selectedId === previousDriver) return
     bookmarkBucket.current = bucket
-    saveBookmark({ slug, seconds: time, driverId: selectedId })
-  }, [active, manifest, playing, selectedId, slug, time])
+    saveBookmark({ slug, seconds: committedTime, driverId: selectedId })
+  }, [active, manifest, playing, selectedId, slug, committedTime])
 
   useEffect(() => () => {
     saveBookmark({ slug, ...replaySnapshot.current })
@@ -462,9 +469,9 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
   )?.session_time_seconds
 
   const moments = useMemo(() => fanEnabled && manifest ? raceMoments(slug, manifest) : [], [fanEnabled, manifest, slug])
-  const shownMoments = fan?.hideSpoilers ? moments.filter((moment) => moment.seconds <= time) : moments
-  const previousMoment = shownMoments.findLast((moment) => leadIn(moment, raceStart ?? 0) < time - 0.5)
-  const nextMoment = shownMoments.find((moment) => leadIn(moment, raceStart ?? 0) > time + 0.5)
+  const shownMoments = fan?.hideSpoilers ? moments.filter((moment) => moment.seconds <= committedTime) : moments
+  const previousMoment = shownMoments.findLast((moment) => leadIn(moment, raceStart ?? 0) < committedTime - 0.5)
+  const nextMoment = shownMoments.find((moment) => leadIn(moment, raceStart ?? 0) > committedTime + 0.5)
   const playMoment = (moment: (typeof moments)[number]) => {
     if (fork) return
     seek(leadIn(moment, raceStart ?? 0), true)
@@ -490,6 +497,21 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
     })
   }
 
+  const canReturnToMoment = savedMoment && (!hideSpoilers || savedMoment.seconds <= committedTime)
+  const saveCurrentMoment = () => {
+    if (!state) return
+    const moment = { seconds: committedTime, driverId: selectedId }
+    saveMoment({ slug, ...moment })
+    setSavedMoment(moment)
+  }
+  const returnToMoment = () => {
+    if (!canReturnToMoment || !savedMoment) return
+    seek(savedMoment.seconds, true)
+    if (savedMoment.driverId && manifest?.drivers.some(({ driver_id }) => driver_id === savedMoment.driverId)) {
+      selectFanDriver(savedMoment.driverId)
+    }
+  }
+
   const inspectTelemetry = (driverId: string) => {
     selectFanDriver(driverId)
     if (telemetryLibrary && telemetryInitialSelection) {
@@ -497,28 +519,27 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
       if (!telemetrySelectionError(telemetryLibrary, selection)) applyTelemetrySelection(selection)
     }
     setRaceView('telemetry')
-    onExitRadio?.()
+    if (!onDeskViewChange) onExitRadio?.()
   }
   const canInspectTelemetry = (driverId: string) => !hideSpoilers && telemetryAvailable
     && !!telemetryLibrary?.drivers.some((driver) => driver.driver_number === Number(driverId) && driver.available && driver.laps.length)
   const recentSelectedRadio = playing && speed <= 2 && !radio.activeClip ? radio.visibleClips.findLast((clip) =>
-    clip.driver_id === selectedId && clip.seconds >= 0 && clip.seconds <= time && time - clip.seconds <= 3) : undefined
+    clip.driver_id === selectedId && clip.seconds >= 0 && clip.seconds <= committedTime && committedTime - clip.seconds <= 3) : undefined
   const radioDriverId = radio.activeDriverId ?? recentSelectedRadio?.driver_id
 
   const openFork = useCallback(() => {
-    if (!selected) return
-    const now = performance.now()
-    clock.current.pause(now)
-    const snapshot = clock.current.sample(now)
-    setTime(snapshot.seconds)
-    setPlaying(false)
-    setFork({ driverId: selected.driver_id, driverName: selected.name, seconds: snapshot.seconds })
-  }, [selected])
+    if (!selected || !state) return
+    seek(committedTime, true)
+    setFork({ driverId: selected.driver_id, driverName: selected.name, seconds: committedTime })
+  }, [committedTime, seek, selected, state])
   const battlePanel = fan && manifest && <BattleChart slug={slug} drivers={manifest.drivers} pair={pair}
-    setPair={(next) => { setPair(next); setSelectedId(next[0]) }} seconds={time}
+    setPair={(next) => { setPair(next); setSelectedId(next[0]) }} seconds={committedTime}
     raceStart={raceStart ?? 0} moments={shownMoments} onSeek={(target) => seek(target, true)} hideSpoilers={fan.hideSpoilers} />
   const shownStatus = state?.track_status
     ? trackStatusLabels[state.track_status.signal.status] : 'Unconfirmed'
+  const battleStatus = state?.track_status?.signal.status
+  const suggestedBattle = fanEnabled && state ? closestBattle(state.drivers, battleStatus) : null
+  const suggestedDrivers = suggestedBattle?.pair.map((id) => manifest?.drivers.find((entry) => entry.driver_id === id)?.acronym ?? id)
 
   return (
     <main className={fan ? "race-desk fan-player" : "race-desk"} data-radio-open={radioOpen} data-replay-session={slug} data-fan-details={fanDetails}>
@@ -665,8 +686,8 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                   {threeDFailure && <p role="status" className="fan-3d-notice">3D is unavailable on this device. The replay is showing the 2D circuit.</p>}
                   {threeDimensional ? <Circuit3D geometry={manifest.geometry} drivers={manifest.drivers}
                     driverStates={state?.drivers ?? {}} selectedId={selectedId} radioDriverId={radioDriverId} playing={playing}
-                    seconds={state?.session_time_seconds ?? 0} onUnavailable={fallback3D} />
-                    : <TrackMap manifest={manifest} state={state} playing={playing} selectedId={selectedId} onSelect={selectFanDriver} radioDriverId={radioDriverId} />}
+                    seconds={committedTime} seekRevision={frame?.revision ?? 0} onUnavailable={fallback3D} />
+                    : <TrackMap manifest={manifest} state={state} seekRevision={frame?.revision ?? 0} playing={playing} selectedId={selectedId} onSelect={selectFanDriver} radioDriverId={radioDriverId} />}
                   {active && !radioOpen && <RadioOverlay radio={radio} />}
                   {active && recentSelectedRadio && <div className="apex-radio-sighting">
                     <RadioIcon size={15} aria-hidden="true" />
@@ -717,6 +738,20 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                   </select>
                   <div><span>{current?.position ? `P${current.position}` : 'Position pending'}</span><span>{current?.tyre_compound ? `${current.tyre_compound.toLowerCase()} tyres` : 'Tyres unavailable'}</span></div>
                 </div>
+                <section className="fan-battle-suggestion" aria-label="Closest battle" data-session-time={state?.session_time_seconds}>
+                  <h2>Closest battle</h2>
+                  {suggestedBattle && suggestedDrivers ? <>
+                    <Button variant="outline" size="sm"
+                      onClick={() => {
+                        setPair(suggestedBattle.pair)
+                        setSelectedId(suggestedBattle.pair[0])
+                      }}>
+                      Follow {suggestedDrivers.join(' vs ')}
+                    </Button>
+                    <p><strong>{suggestedBattle.interval.toFixed(3)} s</strong> recorded interval{battleStatus === 'running_unknown' && '. Flag status unconfirmed.'}</p>
+                  </> : <p>{battleStatus === 'green' || battleStatus === 'running_unknown'
+                    ? 'No eligible pair within 1.5 seconds.' : 'Available during running race conditions.'}</p>}
+                </section>
                 {battlePanel}
                 <div className="fan-player-moments">
                   <h2>Key moments</h2>
@@ -799,7 +834,7 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                       </b>
                     </div>
                     {manifest.strategy_fork_available && !fan?.hideSpoilers && <div className="desk-fork-action">
-                      <Button ref={forkButton} size="sm" onClick={() => openFork()} disabled={!selected}>
+                      <Button ref={forkButton} size="sm" onClick={openFork} disabled={!selected || !state}>
                         Fork strategy here
                       </Button>
                     </div>}
@@ -865,7 +900,7 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                       seconds={state?.session_time_seconds ?? 0}
                       observation={state?.weather ?? null}
                       available={manifest.capabilities.includes('weather')}
-                      changes={fan?.hideSpoilers ? manifest.weather_changes.filter((event) => event.session_time_seconds <= time) : manifest.weather_changes}
+                      changes={fan?.hideSpoilers ? manifest.weather_changes.filter((event) => event.session_time_seconds <= committedTime) : manifest.weather_changes}
                       onSeek={(seconds) => seek(seconds, true)}
                     />
                   </details>
@@ -971,13 +1006,13 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                 />
                 <div className="desk-markers" aria-label="Replay event markers">
                   {(markerFilter === 'all' || markerFilter === 'flags' || markerFilter === 'control') && manifest.race_control.filter((event) =>
-                    (markerFilter === 'all' || Boolean(event.payload.flag) === (markerFilter === 'flags')) && (!hideSpoilers || event.session_time_seconds <= time)).map((event) => (
+                    (markerFilter === 'all' || Boolean(event.payload.flag) === (markerFilter === 'flags')) && (!hideSpoilers || event.session_time_seconds <= committedTime)).map((event) => (
                     <button type="button" key={event.event_id} className={`desk-marker${event.payload.flag ? '' : ' apex-control-marker'}`}
                       style={{ left: `${100 * event.session_time_seconds / manifest.duration_seconds}%` }}
                       aria-label={`Seek to ${event.payload.flag ? 'flag' : 'race message'} at ${secondsLabel(event.session_time_seconds)}`}
                       title={event.payload.message} onClick={() => seek(event.session_time_seconds, true)} />
                   ))}
-                  {(markerFilter === 'all' || markerFilter === 'pits') && (manifest.pit_markers ?? []).filter((event) => event.driver_id === selectedId && (!hideSpoilers || event.seconds <= time)).map((event) => (
+                  {(markerFilter === 'all' || markerFilter === 'pits') && (manifest.pit_markers ?? []).filter((event) => event.driver_id === selectedId && (!hideSpoilers || event.seconds <= committedTime)).map((event) => (
                     <button type="button" key={event.event_id} className="desk-marker desk-pit-marker"
                       style={{ left: `${100 * event.seconds / manifest.duration_seconds}%` }}
                       aria-label={`Selected driver pit stop on lap ${event.lap}`}
@@ -988,6 +1023,14 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
               </div>
             </section>
             {fan && !radioOpen && <div className="fan-data-panels">
+              <section className="fan-saved-moment" aria-label="Saved race moment">
+                <Button variant="outline" size="sm" disabled={!state || Boolean(fork)} onClick={saveCurrentMoment}>
+                  <Bookmark aria-hidden="true" /> {canReturnToMoment ? 'Update saved moment' : 'Save moment'}
+                </Button>
+                {canReturnToMoment && <Button variant="outline" size="sm" disabled={Boolean(fork)} onClick={returnToMoment}>
+                  Return to {secondsLabel(savedMoment.seconds)}
+                </Button>}
+              </section>
               {fanDetails && battlePanel}
               <BattleTyres drivers={manifest.drivers} pair={pair} stints={state?.drivers ?? {}}
                 laps={manifest.scheduled_laps} moments={shownMoments} onSeek={(target) => seek(target, true)} />

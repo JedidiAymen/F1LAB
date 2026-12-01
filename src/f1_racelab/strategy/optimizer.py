@@ -1,24 +1,7 @@
-"""Strategy optimizer: enumerate and rank candidate strategies for one driver.
-
-Scope:
-- Generate all one- and two-stop strategies using the compounds available at
-  a given session.
-- Evaluate each deterministically using the simulator.
-- Rank by race time; report delta vs the actual historical strategy.
-
-This is NOT a global optimization or RL agent.  It is a combinatorial
-enumeration with a time budget, seeded for reproducibility.  The output is
-clearly labelled as simulated, not a prediction of race outcomes.
-
-Limitations recorded in every output:
-- Traffic interaction is simplified (heuristic proximity penalty).
-- Safety car timing is synthetic unless drawn from real race.
-- Tyre degradation coefficients are approximate per-circuit fits.
-- Fuel model uses a constant burn rate (no fuel saving modes).
-- This optimizer does not account for tyre set availability, stint rules,
-  penalty laps, VSC windows, rival responses or force majeure.
-"""
+"""Enumerate and time simulated strategies with a separate sporting assessment."""
 from __future__ import annotations
+
+from itertools import combinations, pairwise, product
 
 from pydantic import BaseModel, ConfigDict
 
@@ -29,6 +12,12 @@ from f1_racelab.strategy.models import (
     RACE_SPECS,
     Compound,
     DriverModel,
+)
+from f1_racelab.strategy.regulations import (
+    SearchMode,
+    TyreAssessment,
+    Weather,
+    assess_strategy,
 )
 from f1_racelab.strategy.simulator import (
     LapState,
@@ -43,7 +32,7 @@ SIMULATION_LIMITS = (
     'Traffic penalty is heuristic (fixed-second proximity loss).',
     'Tyre coefficients are per-circuit fits from one representative driver.',
     'Safety car timing is drawn from the replay pack or omitted.',
-    'Tyre set availability, penalties and regulations are not modelled.',
+    'Timing estimates exclude sporting penalties and assume a completed race.',
     'Simulated outcomes must not be presented as measured results.',
 )
 
@@ -51,6 +40,7 @@ SIMULATION_LIMITS = (
 class StrategyEvaluation(BaseModel):
     model_config = ConfigDict(frozen=True)
 
+    assessment: TyreAssessment
     driver_number: int
     label: str
     stops: int
@@ -74,6 +64,7 @@ def evaluate_strategy(
     *,
     driver: DriverModel | None = None,
     traffic: bool = False,
+    weather: Weather = "dry",
 ) -> StrategyEvaluation:
     """Evaluate a single strategy for a session."""
     spec = RACE_SPECS[session_slug]
@@ -81,6 +72,8 @@ def evaluate_strategy(
     fuel = CIRCUIT_FUEL[session_slug]
     pit = CIRCUIT_PIT[session_slug]
 
+    validate_simulation_plan(session_slug, strategy)
+    assessment = assess_strategy(session_slug, strategy, race_laps=spec.scheduled_laps, weather=weather)
     results = simulate_race(
         spec=spec,
         strategies=[strategy],
@@ -94,6 +87,7 @@ def evaluate_strategy(
     pit_laps = tuple(s.lap for s in sorted(strategy.pit_stops, key=lambda s: s.lap))
     stints = (strategy.start_compound,) + tuple(s.compound for s in sorted(strategy.pit_stops, key=lambda s: s.lap))
     return StrategyEvaluation(
+        assessment=assessment,
         driver_number=strategy.driver_number,
         label=strategy.label,
         stops=len(strategy.pit_stops),
@@ -104,12 +98,24 @@ def evaluate_strategy(
     )
 
 
+def validate_simulation_plan(session_slug: str, strategy: Strategy) -> None:
+    """Reject inputs that the lap simulator cannot represent."""
+    spec = RACE_SPECS[session_slug]
+    laps = {stop.lap for stop in strategy.pit_stops}
+    if len(laps) != len(strategy.pit_stops) or any(lap >= spec.scheduled_laps for lap in laps):
+        raise ValueError("Each pit stop must have a distinct lap before the finish.")
+    compounds = {strategy.start_compound, *(stop.compound for stop in strategy.pit_stops)}
+    if compounds - CIRCUIT_COMPOUNDS[session_slug].keys():
+        raise ValueError("The race simulator has no pace model for one or more requested compounds.")
+
+
 def compare_strategies(
     session_slug: str,
     strategies: list[Strategy],
     *,
     driver: DriverModel | None = None,
     traffic: bool = False,
+    weather: Weather = "dry",
 ) -> list[StrategyEvaluation]:
     """Evaluate multiple strategies and rank by race time.
 
@@ -117,9 +123,11 @@ def compare_strategies(
     their deficit.
     """
     evaluations = [
-        evaluate_strategy(session_slug, s, driver=driver, traffic=traffic)
+        evaluate_strategy(session_slug, s, driver=driver, traffic=traffic, weather=weather)
         for s in strategies
     ]
+    if not evaluations:
+        return []
     evaluations.sort(key=lambda e: e.total_race_time_s)
     best_time = evaluations[0].total_race_time_s
     return [
@@ -138,55 +146,27 @@ def enumerate_strategies(
     pit_window_end: int | None = None,
     pit_step: int = 1,
 ) -> list[Strategy]:
-    """Generate one-stop and (optionally) two-stop candidate strategies.
-
-    Constraints:
-    - Each stint must be at least pit_window_start laps long.
-    - Consecutive stints use the same or different compound (both generated).
-    - pit_step reduces the search space; increase for faster enumeration.
-    """
+    """Generate hypotheses, including zero stops, on one pit-lap grid."""
+    if not 0 <= max_stops <= 2 or pit_window_start < 1 or pit_step < 1:
+        raise ValueError("Search supports zero to two stops and positive stint lengths and lap steps.")
     spec = RACE_SPECS[session_slug]
-    end = pit_window_end or (spec.scheduled_laps - pit_window_start)
-    strategies = []
-
-    for start_compound in available_compounds:
-        # Zero-stop (rare but possible at short races)
-        strategies.append(Strategy(
+    end = spec.scheduled_laps - pit_window_start
+    if pit_window_end is not None:
+        end = min(end, pit_window_end)
+    pit_laps = range(pit_window_start, end + 1, pit_step)
+    compounds = tuple(dict.fromkeys(available_compounds))
+    return [
+        Strategy(
             driver_number=driver_number,
-            start_compound=start_compound,
-            pit_stops=()))
-
-        # One-stop
-        for pit1 in range(pit_window_start, end + 1, pit_step):
-            for compound2 in available_compounds:
-                strategies.append(Strategy(
-                    driver_number=driver_number,
-                    start_compound=start_compound,
-                    pit_stops=(PitStop(lap=pit1, compound=compound2),)))
-
-        if max_stops >= 2:
-            # Two-stop: generate combinations where each stint is at least
-            # pit_window_start laps
-            for pit1 in range(pit_window_start, end - pit_window_start + 1, pit_step):
-                for pit2 in range(pit1 + pit_window_start,
-                                  spec.scheduled_laps - 3 + 1, pit_step):
-                    for c2 in available_compounds:
-                        for c3 in available_compounds:
-                            strategies.append(Strategy(
-                                driver_number=driver_number,
-                                start_compound=start_compound,
-                                pit_stops=(PitStop(lap=pit1, compound=c2),
-                                           PitStop(lap=pit2, compound=c3))))
-
-    # Remove duplicates (same label = same compound sequence and stop laps)
-    seen: set[str] = set()
-    unique = []
-    for s in strategies:
-        key = s.label
-        if key not in seen:
-            seen.add(key)
-            unique.append(s)
-    return unique
+            start_compound=sequence[0],
+            pit_stops=tuple(PitStop(lap=lap, compound=compound)
+                            for lap, compound in zip(laps, sequence[1:], strict=True)),
+        )
+        for stop_count in range(max_stops + 1)
+        for laps in combinations(pit_laps, stop_count)
+        if all(b - a >= pit_window_start for a, b in pairwise(laps))
+        for sequence in product(compounds, repeat=stop_count + 1)
+    ]
 
 
 def best_strategies(
@@ -199,16 +179,19 @@ def best_strategies(
     pit_step: int = 3,
     traffic: bool = False,
     driver: DriverModel | None = None,
+    mode: SearchMode = "regulated",
+    weather: Weather = "dry",
 ) -> list[StrategyEvaluation]:
-    """Enumerate and rank strategies, returning the top_n fastest.
-
-    pit_step=3 reduces candidates by 9× vs step=1 for two-stop searches;
-    increase for precision, decrease for speed.  The result is labelled as
-    simulated and subject to the enumeration limitations.
-    """
+    """Rank verified tyre plans, or run an explicitly hypothetical search."""
     candidates = enumerate_strategies(
         session_slug, driver_number, available_compounds,
         max_stops=max_stops, pit_step=pit_step)
-    evaluated = compare_strategies(session_slug, candidates,
-                                   driver=driver, traffic=traffic)
+    if mode == "regulated":
+        race_laps = RACE_SPECS[session_slug].scheduled_laps
+        candidates = [
+            candidate for candidate in candidates
+            if assess_strategy(session_slug, candidate, race_laps=race_laps, weather=weather).status
+            == "compliant"
+        ]
+    evaluated = compare_strategies(session_slug, candidates, driver=driver, traffic=traffic, weather=weather)
     return evaluated[:top_n]

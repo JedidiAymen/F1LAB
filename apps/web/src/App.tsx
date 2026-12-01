@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
-import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import { RaceLibrary, RaceStory, type RaceCatalogEntry as CatalogEntry } from '@/components/RaceStory'
+import { BrowserRouter, Link, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { RaceLibrary, RaceStory, SeasonArchive, type RaceCatalogEntry as CatalogEntry } from '@/components/RaceStory'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { ApexBrand } from '@/components/ApexBrand'
@@ -40,14 +40,38 @@ type ResearchView = keyof typeof researchViews
 type Workspace = 'replay' | 'radio' | 'strategy' | 'research'
 
 function AnalysisDesk({ spoilerFree, sessions }: { spoilerFree: boolean; sessions: CatalogEntry[] }) {
-  const location = useLocation()
   const reduceMotion = useReducedMotion()
-  const [initial] = useState(() => new URLSearchParams(location.search))
-  const [slug, setSlug] = useState(() => initial.has('resume') ? readBookmark()?.slug ?? 'monza-2025' : 'monza-2025')
-  const [workspace, setWorkspace] = useState<Workspace>(() => initial.get('analysis') === 'research' ? 'research' : initial.has('radio') ? 'radio' : 'replay')
-  const [research, setResearch] = useState<ResearchView>('research')
-  const [strategy, setStrategy] = useState<'compare' | 'whatif'>('compare')
-  const back = () => setWorkspace('replay')
+  const [params, setParams] = useSearchParams()
+  const [resumeSlug] = useState(() => params.has('resume') ? readBookmark()?.slug : undefined)
+  const slug = params.get('session') || resumeSlug || 'monza-2025'
+  const analysis = params.get('analysis')
+  const workspace: Workspace = analysis === 'strategy' || analysis === 'research' ? analysis : params.has('radio') ? 'radio' : 'replay'
+  const requestedResearch = params.get('research')
+  const research = requestedResearch && Object.hasOwn(researchViews, requestedResearch) ? requestedResearch as ResearchView : 'research'
+  const strategy = params.get('strategy') === 'whatif' ? 'whatif' : 'compare'
+  const requestedView = params.get('view')
+  const raceView = requestedView === 'trace' || requestedView === 'telemetry' ? requestedView : 'track'
+  const selectWorkspace = (next: Workspace) => setParams((previous) => {
+    const updated = new URLSearchParams(previous)
+    updated.delete('analysis')
+    updated.delete('radio')
+    if (next === 'strategy' || next === 'research') updated.set('analysis', next)
+    if (next === 'radio') updated.set('radio', '')
+    return updated
+  })
+  const updateParam = (name: string, value: string) => setParams((previous) => {
+    const updated = new URLSearchParams(previous)
+    updated.set(name, value)
+    return updated
+  })
+  const selectRaceView = (view: string) => setParams((previous) => {
+    const updated = new URLSearchParams(previous)
+    updated.delete('radio')
+    if (view === 'track') updated.delete('view')
+    else updated.set('view', view)
+    return updated
+  })
+  const back = () => selectWorkspace('replay')
   const session = sessions.find((entry) => entry.slug === slug)
 
 
@@ -55,7 +79,7 @@ function AnalysisDesk({ spoilerFree, sessions }: { spoilerFree: boolean; session
     <header className="desk-header">
       <ApexBrand className="desk-brand" />
       <Select items={sessions.map((session) => ({ value: session.slug, label: session.title }))}
-        value={slug} onValueChange={(value) => { if (value) setSlug(value) }}>
+        value={slug} onValueChange={(value) => { if (value) updateParam('session', value) }}>
         <SelectTrigger aria-label="Historical session" className="desk-session-select"><SelectValue /></SelectTrigger>
         <SelectContent><SelectGroup>
           {sessions.map((session) => (
@@ -67,16 +91,16 @@ function AnalysisDesk({ spoilerFree, sessions }: { spoilerFree: boolean; session
       </Select>
       <nav className="desk-navigation" aria-label="Workspaces">
         <button type="button" aria-current={workspace === 'replay' ? 'page' : undefined} onClick={back}>Race Control</button>
-        <button type="button" aria-current={workspace === 'radio' ? 'page' : undefined} onClick={() => setWorkspace('radio')}>Radio Center</button>
-        <button type="button" aria-current={workspace === 'strategy'  ? 'page' : undefined} onClick={() => setWorkspace('strategy')}>Strategy</button>
-        <button type="button" aria-current={workspace === 'research' ? 'page' : undefined} onClick={() => setWorkspace('research')}>Research</button>
+        <button type="button" aria-current={workspace === 'radio' ? 'page' : undefined} onClick={() => selectWorkspace('radio')}>Radio Center</button>
+        <button type="button" aria-current={workspace === 'strategy'  ? 'page' : undefined} onClick={() => selectWorkspace('strategy')}>Strategy</button>
+        <button type="button" aria-current={workspace === 'research' ? 'page' : undefined} onClick={() => selectWorkspace('research')}>Research</button>
       </nav>
     </header>
     <div hidden={workspace !== 'replay' && workspace !== 'radio'}>
       <Suspense fallback={<p className="apex-loading" role="status">Opening replay…</p>}>
       <ReplayWorkspace key={slug} slug={slug}
         title={session ? `${session.display_name} ${session.season}` : 'Race Control'}
-        resume={initial.has('resume')}
+        resume={params.has('resume')} deskView={raceView} onDeskViewChange={selectRaceView}
         spoilerFree={spoilerFree} radioOpen={workspace === 'radio'} onExitRadio={back} active={workspace === 'replay' || workspace === 'radio'} />
       </Suspense>
     </div>
@@ -84,8 +108,8 @@ function AnalysisDesk({ spoilerFree, sessions }: { spoilerFree: boolean; session
     {workspace === 'strategy' && <motion.section className="desk-secondary apex-analysis-route" aria-label="Strategy workspace"
       initial={reduceMotion ? false : { opacity: .65, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={apexMotion.workspace}>
       <nav className="desk-subnav" aria-label="Strategy views">
-        <button type="button" aria-current={strategy === 'compare' ? 'page' : undefined} onClick={() => setStrategy('compare')}>Strategy Lab</button>
-        <button type="button" aria-current={strategy === 'whatif' ? 'page' : undefined} onClick={() => setStrategy('whatif')}>What-If Lab</button>
+        <button type="button" aria-current={strategy === 'compare' ? 'page' : undefined} onClick={() => updateParam('strategy', 'compare')}>Strategy Lab</button>
+        <button type="button" aria-current={strategy === 'whatif' ? 'page' : undefined} onClick={() => updateParam('strategy', 'whatif')}>What-If Lab</button>
       </nav>
       {strategy === 'compare'
         ? <StrategyLab key={slug} sessionSlug={slug} baseUrl={window.location.origin} />
@@ -96,7 +120,7 @@ function AnalysisDesk({ spoilerFree, sessions }: { spoilerFree: boolean; session
       <nav className="desk-subnav" aria-label="Research views">
         {(Object.keys(researchViews) as ResearchView[]).map((key) => (
           <button type="button" key={key} aria-current={research === key ? 'page' : undefined}
-            onClick={() => setResearch(key)}>{researchViews[key]}</button>
+            onClick={() => updateParam('research', key)}>{researchViews[key]}</button>
         ))}
       </nav>
       {research === 'research' && <Suspense fallback={<p role="status">Loading research workspace…</p>}>
@@ -137,6 +161,7 @@ function FanRoutes() {
   }
   return <Routes>
     <Route path="/" element={<RaceLibrary sessions={sessions} failed={failed} />} />
+    <Route path="/archive" element={<SeasonArchive sessions={sessions} failed={failed} />} />
     <Route path="/race/:slug" element={<FanRaceRoute sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
     <Route path="/race/:slug/watch" element={<FanRaceRoute watch sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
     <Route path="/race-control" element={<AnalysisDesk spoilerFree={hideSpoilers} sessions={sessions} />} />

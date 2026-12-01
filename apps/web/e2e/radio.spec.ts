@@ -129,3 +129,28 @@ test('spoiler mode hides future radio and its contextual categories until the re
   await expect(center.getByText('Pit context associated with this exchange')).toBeVisible()
   await expect(timeline.getByRole('button', { name: /2 radio exchanges/ })).toBeVisible()
 })
+
+test('spoiler radio waits for the matching canonical frame when a seek is pending', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('f1lab-hide-spoilers', 'true'))
+  await mockRadio(page, [clip('known', 0), clip('future', 5)])
+  let release: () => void = () => {}
+  const blocked = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/replay/monza-2025/state?**', async (route) => {
+    if (Number(new URL(route.request().url()).searchParams.get('seconds')) === 10) await blocked
+    await route.continue()
+  })
+  await page.goto('/race-control?radio')
+  const center = page.getByTestId('radio-center')
+  await expect(center).toContainText('1 revealed')
+  try {
+    const seek = page.waitForRequest((request) => request.url().includes('/state?seconds=10.000'))
+    await page.getByRole('button', { name: 'Forward 10 seconds' }).click()
+    await seek
+    await expect(page.getByRole('region', { name: 'Session summary' })).toHaveAttribute('data-synced', 'false')
+    await expect(center.locator('[data-radio-id="future"]')).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(page.getByTestId('state-clock')).toHaveAttribute('data-seconds', '10')
+  await expect(center).toContainText('2 revealed')
+})

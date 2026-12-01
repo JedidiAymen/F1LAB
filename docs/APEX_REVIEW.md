@@ -61,3 +61,7 @@ Selected palette pairs meet the 4.5:1 AA target for normal-sized text. Off-white
 ## Verification summary
 
 Frontend lint and production TypeScript build pass. The final production-preview run passed 30 frontend unit tests and all 35 Chromium tests. [Browser test list](evidence/apex/chromium-checks.txt) The Python suite passed 279 tests with 11 optional-dependency skips. Browser tests cover six target viewport widths, keyboard seeking, reduced motion and missing WebGL, three real race packs, preserved replay and driver state, and generated-fixture radio playback, seeking and spoiler suppression. The known Vite bundle warning and exact commands are in [test evidence](TEST_EVIDENCE.md).
+
+## Phase II follow-up
+
+The independent assessment assigned 56/100 to the APEX checkpoint. The follow-up reproduces the strategy defect, corrects the gate in the optimizer and API, and records the implemented vertical slices and their limits. The screenshots and benchmarks above remain evidence for the original implementation. See [Phase II](APEX_PHASE_II.md), [sporting regulations](SPORTING_REGULATIONS.md), and [feature completeness](FEATURE_COMPLETENESS_MATRIX.md).

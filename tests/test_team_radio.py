@@ -183,3 +183,43 @@ def test_rate_limit_retry_and_cached_offline_radio(tmp_path, monkeypatch):
     assert sleeps[0] == 2
     assert len(calls) == 2
     assert all(url.endswith("/v1/team_radio") for url, _ in calls)
+
+
+def test_radio_http_requires_an_active_grant_for_exact_metadata(tmp_path):
+    import json
+    from datetime import UTC, datetime
+
+    digest = "a" * 64
+    marker_feed = build_manifest(SPEC, pack(), [row(recording_url=(
+        "https://livetiming.formula1.com/static/x/TeamRadio/test.mp3"
+    ))], digest)
+    index = tmp_path / f"{SPEC.slug}.json"
+    index.write_text(marker_feed.model_dump_json())
+    catalog = tmp_path / "licensed.json"
+    client = TestClient(create_app(radio_root=tmp_path, radio_media_catalog=catalog))
+    route = f"/api/v1/replay/{SPEC.slug}/radio"
+    grant = {
+        "slug": SPEC.slug, "session_key": SPEC.session_key, "metadata_sha256": digest,
+        "event_id": marker_feed.events[0].id, "rights_reference": "test fixture",
+        "scope": "f1lab_browser_playback",
+        "expires_at": (datetime.now(UTC) + timedelta(days=1)).isoformat(),
+        "recording_url": "https://example.invalid/fixture.wav", "duration_seconds": 3,
+    }
+
+    for grants in ([], [{**grant, "metadata_sha256": "b" * 64}], [grant, grant],
+                   [{**grant, "expires_at": "2020-01-01T00:00:00Z"}],
+                   [{**grant, "recording_url": "http://example.invalid/fixture.wav"}]):
+        catalog.write_text(json.dumps({"version": 1, "grants": grants}))
+        response = client.get(route)
+        assert response.status_code == 200
+        assert response.json()["events"][0]["availability"] == "metadata_only"
+        assert response.json()["events"][0]["recording_url"] is None
+
+    catalog.write_text(json.dumps({"version": 1, "grants": [grant]}))
+    response = client.get(route)
+    assert response.headers["cache-control"] == "no-store"
+    (clip,) = response.json()["events"]
+    assert clip["availability"] == "playable"
+    assert clip["recording_url"] == grant["recording_url"]
+    assert "rights_reference" not in response.json()
+    assert read_manifest(SPEC, tmp_path).events[0].recording_url is None

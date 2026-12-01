@@ -396,3 +396,11 @@ The race story is the default entry. Analysis stays at /race-control. Chapter an
 ## APEX presentation and radio
 
 Use racing red for actions and persistent selection, with green reserved for semantic state. Fit the provider trace to the rendered viewport and apply the same display transform to positions and trails. Radio metadata uses signed canonical session seconds and a single authorized audio element. Keep source indexes local and treat event proximity as a contextual estimate. [UX sources](APEX_EXPERIENCE.md) · [Radio architecture](TEAM_RADIO_ARCHITECTURE.md)
+
+## APEX Phase II
+
+- Gate `/strategy/{slug}/best` on assessed tyre-plan compliance by default. Missing inventory is uncertain, even when the compound sequence satisfies the FIA rules. Preserve unrestricted tests and comparisons with row-level assessments. [Regulations and sources](SPORTING_REGULATIONS.md)
+- Treat a requested clock update as interface feedback until a matching canonical frame arrives. Use committed time for radio visibility, action context, spatial positions, fork payloads and saved moments. [Race Theater](RACE_THEATER.md)
+- Keep race results in a separate, validated cached artifact so a classification can differ from last on-track positions and data outages do not block replay. Archive entry availability still reflects pack presence. [Data platform](DATA_PLATFORM_ARCHITECTURE.md)
+- For media, validate a separately managed grant before attaching a playback URL. Require distribution rights covering the present unauthenticated local API. [Radio architecture](TEAM_RADIO_ARCHITECTURE.md)
+- Preserve driver source XY in the 3D scene and estimate only heading from nearby segments. Use a schematic, original vehicle and road treatment with a visible fidelity label. [Circuit architecture](CIRCUIT_3D_ARCHITECTURE.md)

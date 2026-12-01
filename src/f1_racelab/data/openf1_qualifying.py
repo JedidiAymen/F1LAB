@@ -30,6 +30,13 @@ BACKOFF_CAP_SECONDS = 30.0
 PRACTICE_NAMES = ("Practice 1", "Practice 2", "Practice 3")
 
 
+def cache_address(endpoint: str, params: dict[str, int | str]) -> tuple[str, str]:
+    """Return the canonical resource string and filename for an exact query."""
+    query = "&".join(f"{key}={value}" for key, value in sorted(params.items()))
+    resource = f"{endpoint}?{query}"
+    return resource, f"{hashlib.sha256(resource.encode()).hexdigest()[:20]}.json"
+
+
 class OpenF1Client:
     """Cache exact JSON responses and pace uncached public requests."""
 
@@ -94,10 +101,8 @@ class OpenF1Client:
         raise last_error
 
     def get(self, endpoint: str, **params: int | str) -> list[dict]:
-        query = "&".join(f"{key}={value}" for key, value in sorted(params.items()))
-        resource = f"{endpoint}?{query}"
-        key = hashlib.sha256(resource.encode()).hexdigest()[:20]
-        destination = self.cache_root / endpoint / f"{key}.json"
+        resource, filename = cache_address(endpoint, params)
+        destination = self.cache_root / endpoint / filename
         payload = self._read_cached(destination)
         if payload is None:
             if self.offline:

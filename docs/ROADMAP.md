@@ -220,3 +220,14 @@ The fan library, Monza story, event-based replay, battle chart, tyre strategy an
 ## APEX experience
 
 The focused branch adds an archive, shared-clock fan and engineer replay, Radio Center and responsive analytical workspaces. The next radio dependency is verified permission and availability for audio retrieval and playback. Transcript research also requires a permitted dataset and a human-reviewed evaluation. [Implementation](APEX_EXPERIENCE.md) · [Review](APEX_REVIEW.md)
+
+## APEX Phase II checkpoint
+
+- [x] Separate tyre-verified ranking from unrestricted timing in Strategy Lab.
+- [x] Link the homepage through a season-filtered archive to actual weekends and workspaces.
+- [x] Carry accepted replay time through close battles, bookmarks, circuit positioning and radio.
+- [x] Expand eligible lap coverage and align stacked driving-input traces with the telemetry cursor.
+- [x] Audit the local historical cache, generate a bounded request plan, and validate replay, radio metadata and telemetry artifacts.
+- [ ] Broaden replays to additional weekends and session types with a resumable acquisition and transform job.
+- [ ] Secure permission and an evaluation corpus for historical radio, then measure ranking quality and playback coverage.
+- [ ] Complete the remaining product, data and research slices in [feature completeness](FEATURE_COMPLETENESS_MATRIX.md).

@@ -526,3 +526,10 @@ The Monza 2025 fan walkthrough uses five OpenF1-backed moments. The Norris lap-4
 ## APEX radio contextual importance
 
 Metadata-only scores on real published selections for Monza 2025, Monaco 2023 and São Paulo 2024. The hand-built rule links to preceding canonical evidence and ranks 12 of 288 rows at the default threshold. Classification accuracy remains unmeasured because no annotated permission-cleared corpus was available. [Method and future evaluation](RADIO_INTELLIGENCE.md)
+
+## APEX Phase II evidence
+
+- **Historical telemetry expansion.** Input is local OpenF1 `car_data`, roster and race laps for Monza 2025, Monaco 2023 and São Paulo 2024. `.venv/bin/python -m f1_racelab.telemetry.lap_library --all --offline` completed with 2,232 accepted and 1,397 rejected laps across 60 roster entries. Fifty-seven driver-session pairs have eligible data. This is coverage using existing filters. It establishes no predictive performance.
+- **Historical data inventory.** Real provider caches yielded 495 discovered sessions and three validated replay packs. The generated Parquet has nine rows, one each for replay, radio and telemetry per race. There are 288 metadata-only historical radio markers. Tests with generated audio or rights grants use test fixtures.
+- **Race classification ingest.** `.venv/bin/python -m f1_racelab.session.classification` published 60 cached result rows for three races, including null position and separate DNS, DNF and DSQ flags. This validates the reported event results path and supplies no season championship table.
+- **Models.** Phase II neither retrained nor re-scored the saved qualifying, race pace, Driver DNA, and overtake experiments. Their held-out metrics and negative results remain as recorded in the original studies.

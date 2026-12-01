@@ -1461,3 +1461,11 @@ Source `b3db112`. Added `session/team_radio.py` and the read-only replay API rou
 ## APEX interface and replay integration
 
 Starting workstation revision `8aec1a2`, with fan replay checkpoint `b3db112` and radio ingest `85d3dea`. Split the shell from the lazy replay module, wired one audio controller to that module’s clock, preserved selected drivers across workspaces, and changed the way map and charts fill responsive windows. Reviewer findings resulted in capture waits, better filter and tab fit, and trace framing. See [APEX review](APEX_REVIEW.md) for evidence and [agent execution](APEX_AGENT_EXECUTION.md) for ownership.
+
+## 2026-12-01 · APEX Phase II checkpoint
+
+Start `b3166dc514133140b5c98440d215c8e8f110c57e` on `feat/apex-experience`. Created `feat/apex-phase-ii` and retained that checkpoint. The initial worktree had two unrelated untracked scripts in `ml/features/`, which were excluded from Phase II commits.
+
+The initial search accepted single-compound dry strategies and declared three search stops while generating only two. The corrected optimizer uses a consistently spaced pit grid with legal and inventory filtering before timing. The Monte Carlo comparison keys simulated loads by strategy identity so two cars with the same display label cannot overwrite each other. The existing simulation equations and labeled historical versus simulated states continue to drive What-If. FIA and Pirelli sources and tyre-plan assumptions are recorded in [Sporting regulations](SPORTING_REGULATIONS.md).
+
+Main paths are indexed in [implementation atlas](IMPLEMENTATION_ATLAS.md), artist decisions in [Phase II layouts](APEX_PHASE_II.md), and all changed paths are available from `git show --stat HEAD` when at this checkpoint. Evidence commands, dependencies, output paths and remaining failures are in [test evidence](TEST_EVIDENCE.md). The complete and pending capabilities are in the [feature matrix](FEATURE_COMPLETENESS_MATRIX.md).
