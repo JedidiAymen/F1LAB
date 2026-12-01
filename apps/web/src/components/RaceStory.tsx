@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Flag, Play } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
 import { ApexBrand } from '@/components/ApexBrand'
 import { RaceClassification } from '@/components/RaceClassification'
-import { apexMotion } from '@/lib/apex-motion'
-import { readBookmark } from '@/lib/apex-replay'
 import { Link, useSearchParams } from 'react-router-dom'
 import { projectCircuit, type CircuitGeometry } from '@/lib/circuit-geometry'
 import { raceMoments, type RaceMoment } from '@/lib/race-story'
@@ -37,6 +34,7 @@ function WeekendField({ drivers, slug, provider }: { drivers: WeekendDriver[]; s
   return <section className="paper-section apex-weekend-field" aria-labelledby="weekend-field">
     <div className="apex-library-section-head">
       <h2 id="weekend-field">Drivers and teams</h2>
+      <Link to={`/grid/${slug}`}>Explore the grid <ArrowUpRight size={16} aria-hidden="true" /></Link>
       <Link to={`/race-control?session=${slug}`}>Open Race Control <ArrowUpRight size={16} aria-hidden="true" /></Link>
     </div>
     <p className="apex-ledger-unavailable">{drivers.length} drivers · {teams.size} teams · {provider}</p>
@@ -152,47 +150,6 @@ export function SeasonArchive({ sessions, failed }: { sessions: RaceCatalogEntry
         <p role="status">{races.filter(race => race.available).length} of {races.length} race replays available</p>
         <RaceLedger sessions={races} />
       </>}
-    </section>
-  </main>
-}
-
-export function RaceLibrary({ sessions, failed }: { sessions: RaceCatalogEntry[]; failed: boolean }) {
-  const featured = sessions.find((race) => race.slug === 'monza-2025' && race.available) ?? sessions.find((race) => race.available)
-  const story = useStoryManifest(featured?.slug)
-  const bookmark = readBookmark()
-  const resume = sessions.find((race) => race.slug === bookmark?.slug && race.available)
-  const reduceMotion = useReducedMotion()
-  return <main className="fan-paper race-library apex-discovery">
-    <LibraryHeader />
-    {featured && <div className="paper-hero">
-      <img className="apex-cover-photo" src="/apex-cover.webp" alt="" fetchPriority="high" />
-      <motion.div className="paper-hero-copy" initial={reduceMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={apexMotion.entrance}>
-        <p className="edition-line"><span /> {featured.title}</p>
-        <h1>{featured.display_name}<br />{featured.season}</h1>
-        <p className="paper-intro">Follow the grid from lights out through the pit stops and battles that shape the race.</p>
-        <div className="apex-library-actions">
-          <Link className="paper-primary" to={`/race/${featured.slug}`}>Explore {featured.display_name} {featured.season} <ArrowUpRight size={19} aria-hidden="true" /></Link>
-          {resume && <Link className="apex-resume" to={`/race/${resume.slug}/watch?resume=1`}><Play size={13} aria-hidden="true" /> Resume {resume.display_name}</Link>}
-        </div>
-      </motion.div>
-      {story?.manifest && <CircuitCover geometry={story.manifest.geometry} name={featured.circuit} round={featured.round} laps={story.manifest.scheduled_laps} />}
-    </div>}
-    <section className="paper-section apex-library-index" aria-labelledby="available-races">
-      <div className="apex-library-section-head">
-        <h2 id="available-races">Grand Prix archive</h2>
-        <Link to="/archive">Browse by season <ArrowUpRight size={16} aria-hidden="true" /></Link>
-      </div>
-      {failed && <p role="alert">The race catalogue is unavailable. Reload to try again.</p>}
-      {!failed && !sessions.length && <p role="status">Finding races…</p>}
-      <RaceLedger sessions={[...sessions].sort((a, b) => b.season - a.season || a.round - b.round).slice(0, 3)} />
-    </section>
-    <section className="paper-section apex-library-index" aria-label="Engineering workspaces">
-      <div className="apex-library-section-head"><h2>Inside the race</h2></div>
-      <div className="apex-race-cards">
-        <Link className="apex-race-card" to="/race-control?radio=1"><strong>Radio Center</strong><span>Find driver transmissions and jump to their race context.</span></Link>
-        <Link className="apex-race-card" to="/race-control?view=telemetry"><strong>Telemetry Studio</strong><span>Compare recorded laps by distance across available channels.</span></Link>
-        <Link className="apex-race-card" to="/race-control?analysis=strategy"><strong>Strategy Lab</strong><span>Compare simulated pit plans and check documented tyre rules.</span></Link>
-      </div>
     </section>
   </main>
 }

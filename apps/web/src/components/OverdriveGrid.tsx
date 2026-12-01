@@ -1,0 +1,271 @@
+import { useEffect, useState, type CSSProperties } from 'react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Play, Star } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { z } from 'zod'
+import type { RaceCatalogEntry } from '@/components/RaceStory'
+import { readFavorite, saveFavorite } from '@/lib/apex-replay'
+import './OverdriveGrid.css'
+
+const helmet = '/overdrive/driver-helmet.webp'
+const driverSchema = z.object({
+  driver_id: z.string(),
+  number: z.number().int(),
+  name: z.string().min(1),
+  acronym: z.string(),
+  team: z.string(),
+  team_color: z.string().nullable(),
+})
+const resultSchema = z.object({
+  driver_number: z.number().int(),
+  position: z.number().int().nullable(),
+  number_of_laps: z.number().int().nullable(),
+  points: z.number().nullable(),
+  dnf: z.boolean(),
+  dns: z.boolean(),
+  dsq: z.boolean(),
+})
+const rosterSchema = z.object({ drivers: z.array(driverSchema) })
+const classificationSchema = z.object({ slug: z.string(), source: z.string(), results: z.array(resultSchema) })
+
+type Driver = z.infer<typeof driverSchema>
+type Result = z.infer<typeof resultSchema>
+type Classification = z.infer<typeof classificationSchema>
+
+function useWeekend(slug: string | undefined, hideSpoilers: boolean) {
+  const [roster, setRoster] = useState<{ slug: string; drivers: Driver[] | null }>()
+  const [results, setResults] = useState<{ slug: string; data: Classification | null }>()
+  useEffect(() => {
+    if (!slug) return
+    const controller = new AbortController()
+    const base = `/api/v1/replay/${encodeURIComponent(slug)}`
+    async function request(path: string): Promise<unknown> {
+      const response = await fetch(`${base}/${path}`, { signal: controller.signal })
+      if (!response.ok) throw new Error(`Race ${path} is unavailable`)
+      return response.json()
+    }
+    request('manifest').then(value => setRoster({ slug, drivers: rosterSchema.parse(value).drivers })).catch(() => {
+      if (!controller.signal.aborted) setRoster({ slug, drivers: null })
+    })
+    if (!hideSpoilers) {
+      request('classification').then(value => {
+        const data = classificationSchema.parse(value)
+        setResults({ slug, data: data.slug === slug ? data : null })
+      }).catch(() => {
+        if (!controller.signal.aborted) setResults({ slug, data: null })
+      })
+    }
+    return () => controller.abort()
+  }, [hideSpoilers, slug])
+  return {
+    drivers: roster?.slug === slug ? roster?.drivers : undefined,
+    classification: !hideSpoilers && results?.slug === slug ? results?.data : undefined,
+  }
+}
+
+function teamTone(driver: Driver) {
+  const color = driver.team_color && /^[0-9a-f]{6}$/i.test(driver.team_color) ? driver.team_color : '73848C'
+  return { '--driver-color': `#${color}` } as CSSProperties
+}
+
+function finish(result: Result | undefined) {
+  if (!result) return '—'
+  if (result.dsq) return 'DSQ'
+  if (result.dns) return 'DNS'
+  if (result.dnf) return 'DNF'
+  return result.position === null ? '—' : `P${result.position}`
+}
+
+function nameParts(name: string) {
+  const names = name.split(' ')
+  const index = names.findIndex(word => word.length > 1 && word === word.toUpperCase())
+  return index < 1 ? ['', name] : [names.slice(0, index).join(' '), names.slice(index).join(' ')]
+}
+
+function DriverArtwork({ driver, profile = false }: { driver: Driver; profile?: boolean }) {
+  return <div className="overdrive-driver-art" aria-hidden="true">
+    <span className="overdrive-driver-number" style={{ viewTransitionName: `driver-number-${driver.number}` }}>{driver.number}</span>
+    <img src={helmet} width="511" height="553" alt="" loading={profile ? 'eager' : 'lazy'} decoding="async" />
+    <span className="overdrive-driver-acronym">{driver.acronym}</span>
+  </div>
+}
+
+function FavoriteButton({ driver, active, onClick }: { driver: Driver; active: boolean; onClick: () => void }) {
+  return <button className="overdrive-driver-star" type="button" aria-label={`Favorite ${driver.name}`} aria-pressed={active} onClick={onClick}>
+    <Star size={18} fill={active ? 'currentColor' : 'none'} aria-hidden="true" />
+  </button>
+}
+
+function DriverCard({ driver, slug, result, favorite, onFavorite }: {
+  driver: Driver
+  slug: string
+  result?: Result
+  favorite: boolean
+  onFavorite: () => void
+}) {
+  const [first, surname] = nameParts(driver.name)
+  return <li className="overdrive-driver-card" style={teamTone(driver)}>
+    <Link className="overdrive-driver-link" to={`/grid/${slug}/${encodeURIComponent(driver.driver_id)}`} viewTransition aria-label={`View ${driver.name}, number ${driver.number}`}>
+      <DriverArtwork driver={driver} />
+      <div className="overdrive-driver-caption">
+        <span>{first || driver.team}</span>
+        <h3>{surname}</h3>
+        {first && <span>{driver.team || 'Team unavailable'}</span>}
+        {result && <small>{finish(result)} <b>·</b> {result.points ?? '—'} pts</small>}
+        <ArrowUpRight className="overdrive-driver-arrow" size={20} aria-hidden="true" />
+      </div>
+    </Link>
+    <FavoriteButton driver={driver} active={favorite} onClick={onFavorite} />
+  </li>
+}
+
+function DriverProfile({ driver, drivers, race, classification, hideSpoilers, favorite, onFavorite }: {
+  driver: Driver
+  drivers: Driver[]
+  race: RaceCatalogEntry
+  classification: Classification | null | undefined
+  hideSpoilers: boolean
+  favorite: boolean
+  onFavorite: () => void
+}) {
+  const [first, surname] = nameParts(driver.name)
+  const result = classification?.results.find(row => row.driver_number === driver.number)
+  const teammates = drivers.filter(row => !!driver.team && row.team === driver.team && row.driver_id !== driver.driver_id)
+  const index = drivers.indexOf(driver)
+  const adjacent = [drivers.at(index - 1), drivers[(index + 1) % drivers.length]]
+  const watch = `/race/${race.slug}/watch?driver=${encodeURIComponent(driver.driver_id)}&mode=focus`
+  return <>
+    <section key={driver.driver_id} className="overdrive-driver-profile" style={teamTone(driver)} aria-labelledby="driver-profile-name">
+      <DriverArtwork driver={driver} profile />
+      <div className="overdrive-driver-profile-inner">
+        <Link className="overdrive-profile-back" to={`/grid/${race.slug}`}><ArrowLeft size={17} aria-hidden="true" /> Back to grid</Link>
+        <div className="overdrive-driver-hero-copy">
+          <p>{driver.team || 'Team unavailable'} <span className="overdrive-profile-number">#{driver.number}</span></p>
+          <h1 id="driver-profile-name">{first && <span>{first}</span>}{surname}</h1>
+          <p className="overdrive-profile-race">{race.title}</p>
+        </div>
+        <div className="overdrive-driver-actions">
+          <Link className="overdrive-grid-action" to={watch} viewTransition><Play size={18} fill="currentColor" aria-hidden="true" /> Follow in Race Theater</Link>
+          <FavoriteButton driver={driver} active={favorite} onClick={onFavorite} />
+        </div>
+      </div>
+    </section>
+    <div className="overdrive-profile-content">
+      <nav className="overdrive-neighbours" aria-label="Other drivers">
+        {adjacent.map((entry, offset) => entry && entry !== driver && <Link key={offset} viewTransition to={`/grid/${race.slug}/${encodeURIComponent(entry.driver_id)}`}>
+          {!offset && <ArrowLeft size={17} aria-hidden="true" />}<span><small>{offset ? 'Next driver' : 'Previous driver'}</small>{entry.name}</span>{!!offset && <ArrowRight size={17} aria-hidden="true" />}
+        </Link>)}
+      </nav>
+      <div className="overdrive-profile-sections">
+        <section aria-labelledby="recorded-result">
+          <h2 id="recorded-result">Race record</h2>
+          {hideSpoilers ? <p>Results are hidden by your spoiler preference.</p>
+            : classification === undefined ? <p role="status">Loading classification…</p>
+              : !result ? <p>Recorded result unavailable.</p>
+                : <dl className="overdrive-driver-stats">
+                  <div><dt>Finish</dt><dd>{finish(result)}</dd></div>
+                  <div><dt>Laps</dt><dd>{result.number_of_laps ?? '—'}</dd></div>
+                  <div><dt>Points</dt><dd>{result.points ?? '—'}</dd></div>
+                </dl>}
+          <div className="overdrive-profile-links">
+            <Link to={`/race-control?session=${race.slug}&view=telemetry`}>Compare race telemetry <ArrowUpRight size={15} aria-hidden="true" /></Link>
+            <Link to={`/race/${race.slug}`}>Explore Grand Prix <ArrowUpRight size={15} aria-hidden="true" /></Link>
+          </div>
+        </section>
+        <section aria-labelledby="team-comparison">
+          <h2 id="team-comparison">Teammate comparison</h2>
+          {teammates.length === 0 ? <p>No teammate is listed for this entry.</p> : <ul className="overdrive-teammates">
+            {teammates.map(teammate => {
+              const other = classification?.results.find(row => row.driver_number === teammate.number)
+              return <li key={teammate.driver_id}>
+                <Link to={`/grid/${race.slug}/${encodeURIComponent(teammate.driver_id)}`} viewTransition>
+                  <span><b>#{teammate.number}</b> {teammate.name}</span><ArrowUpRight size={18} aria-hidden="true" />
+                </Link>
+                {result && other && <p>{driver.acronym} {finish(result)} · {finish(other)} {teammate.acronym}</p>}
+              </li>
+            })}
+          </ul>}
+        </section>
+      </div>
+      {classification && <p className="overdrive-grid-source">Race results from {classification.source}. Helmet artwork is illustrative.</p>}
+    </div>
+  </>
+}
+
+export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false }: {
+  sessions: RaceCatalogEntry[]
+  failed?: boolean
+  hideSpoilers?: boolean
+}) {
+  const { slug, driver: requestedDriver } = useParams()
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const defaultRace = sessions.find(row => row.available) ?? sessions[0]
+  const race = slug ? sessions.find(row => row.slug === slug) : defaultRace
+  const { drivers, classification } = useWeekend(race?.available ? race.slug : undefined, hideSpoilers)
+  const [favoriteChoice, setFavoriteChoice] = useState<{ slug: string; id: string | null }>()
+  const favorite = race && favoriteChoice?.slug === race.slug ? favoriteChoice.id : race ? readFavorite(race.slug) : null
+  const toggleFavorite = (driverId: string) => {
+    if (!race) return
+    const id = favorite === driverId ? null : driverId
+    saveFavorite(race.slug, id)
+    setFavoriteChoice({ slug: race.slug, id })
+  }
+  const selected = drivers?.find(driver => driver.driver_id === requestedDriver)
+  const teams = new Map<string, Driver[]>()
+  for (const driver of drivers ?? []) {
+    const team = driver.team || 'Team unavailable'
+    const members = teams.get(team)
+    if (members) members.push(driver)
+    else teams.set(team, [driver])
+  }
+  const teamView = params.get('view') === 'teams'
+  const cards = (rows: Driver[]) => rows.map(driver => <DriverCard key={driver.driver_id} driver={driver} slug={race!.slug}
+    result={classification?.results.find(row => row.driver_number === driver.number)}
+    favorite={favorite === driver.driver_id} onFavorite={() => toggleFavorite(driver.driver_id)} />)
+  const problem = failed ? 'Race catalogue unavailable.' : sessions.length && !race ? 'This Grand Prix is not in the catalogue.'
+    : race && !race.available ? 'Drivers are unavailable because this replay pack is missing.'
+      : drivers === null ? 'The race roster could not be loaded.' : null
+  return <main className="overdrive-grid">
+    <header className="overdrive-grid-nav">
+      <Link className="overdrive-grid-brand" to="/" aria-label="F1LAB home">F1LAB<span>.</span></Link>
+      <nav aria-label="Overdrive navigation">
+        <Link to="/archive">Grands Prix</Link>
+        <Link to={`/grid${race ? `/${race.slug}` : ''}`} aria-current="page">Drivers & teams</Link>
+        <Link to="/race-control">Engineer mode <ArrowUpRight size={14} aria-hidden="true" /></Link>
+      </nav>
+    </header>
+    {race && selected && drivers ? <DriverProfile driver={selected} drivers={drivers} race={race} classification={classification}
+      hideSpoilers={hideSpoilers} favorite={favorite === selected.driver_id} onFavorite={() => toggleFavorite(selected.driver_id)} />
+      : <div className="overdrive-grid-content">
+        <section className="overdrive-grid-heading">
+          <div>
+            <p>Formula 1 · {race?.season ?? 'Historical roster'}</p>
+            <h1>The <em>Grid.</em></h1>
+          </div>
+          <div className="overdrive-grid-options">
+            {race && <p>{race.title}</p>}
+            {!!sessions.length && <label>Grand Prix <ArrowDown size={15} aria-hidden="true" />
+              <select aria-label="Grand Prix" value={race?.slug ?? ''} onChange={event => navigate(`/grid/${event.target.value}${teamView ? '?view=teams' : ''}`)}>
+                {!race && <option value="" disabled>Choose a race</option>}
+                {sessions.map(row => <option key={row.slug} value={row.slug}>{row.title}{row.available ? '' : ' (unavailable)'}</option>)}
+              </select>
+            </label>}
+            <div className="overdrive-grid-modes" role="group" aria-label="Grid grouping">
+              <button type="button" aria-pressed={!teamView} onClick={() => setParams({})}>Drivers</button>
+              <button type="button" aria-pressed={teamView} onClick={() => setParams({ view: 'teams' })}>Teams</button>
+            </div>
+          </div>
+        </section>
+        {problem ? <p role="alert">{problem}</p> : !drivers ? <p role="status">Loading the race roster…</p> : drivers.length === 0 ?
+          <p>No entries are available for this race.</p> : <>
+            {requestedDriver && <p role="status">This driver was not found. Choose an entry from this race.</p>}
+            {teamView ? <div className="overdrive-team-grid">
+              {[...teams].map(([team, members]) => <section className="overdrive-team-row" key={team} style={teamTone(members[0])}>
+                <h2>{team}</h2><ul className="overdrive-driver-cards">{cards(members)}</ul>
+              </section>)}
+            </div> : <ul className="overdrive-driver-cards">{cards(drivers)}</ul>}
+            <p className="overdrive-grid-source">Historical roster · {drivers.length} drivers · {teams.size} teams. Helmet artwork is illustrative.</p>
+          </>}
+      </div>}
+  </main>
+}

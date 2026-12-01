@@ -21,11 +21,10 @@ async function run() {
     const modes = ['2D', 'Orbit', 'Follow']
     for (let repeat = 0; repeat < modes.length; repeat++) {
       for (const mode of [...modes.slice(repeat), ...modes.slice(0, repeat)]) {
-        await page.goto(base + race)
+        await page.goto(base + race + (mode === '2D' ? '&view=2d' : ''))
         const clock = page.getByTestId('state-clock')
         await page.waitForFunction(() => document.querySelector('[data-testid="state-clock"]')?.dataset.seconds === '4055.629')
         if (mode !== '2D') {
-          await page.getByRole('button', { name: 'Open 3D view' }).click()
           await page.getByRole('button', { name: mode, exact: true }).click()
           await page.locator('.circuit3d-car-label').waitFor()
         }

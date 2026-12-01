@@ -1,80 +1,99 @@
 .circuit3d {
   position: relative;
   isolation: isolate;
-  min-height: 300px;
+  min-height: 320px;
   overflow: hidden;
-  background: #10151d;
+  background: #516050;
+  color: #f3efde;
 }
 
 .circuit3d .circuit3d-toolbar {
   position: absolute;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
-  top: 10px;
-  left: 10px;
-  padding: 2px;
-  border: 1px solid #40515f;
-  border-radius: 5px;
-  background: #141c26;
+  top: 12px;
+  left: 12px;
+  max-inline-size: calc(100% - 24px);
+  padding: 3px;
+  border: 1px solid #f3efde50;
+  border-radius: 0;
+  background: #111920ed;
 }
 
 .circuit3d-btn {
-  min-height: 28px;
+  min-height: 34px;
   border: 0;
-  border-radius: 3px;
-  padding: 4px 9px;
+  border-radius: 0;
+  padding: 4px 10px;
   background: transparent;
-  color: #c8d4df;
+  color: #f3efde;
   cursor: pointer;
   font: inherit;
   font-size: 12px;
+  transition: background-color .18s ease, color .18s ease;
 }
 
-.circuit3d-btn[aria-pressed='true'] {
-  background: #344653;
-  color: #fff;
-  box-shadow: inset 0 -2px #b2ccd8;
+.circuit3d-btn:hover:not(:disabled) { background: #29353b; }
+.circuit3d-btn[aria-pressed='true'],
+.circuit3d-btn[aria-pressed='true']:hover:not(:disabled) {
+  background: #dfff45;
+  color: #111920;
+  font-weight: 800;
 }
 
-.circuit3d-btn:focus-visible { outline: 2px solid #b2ccd8; outline-offset: 1px; }
-.circuit3d-btn:disabled { color: #84919d; cursor: default; }
+.circuit3d-btn:focus-visible { outline: 2px solid #dfff45; outline-offset: 1px; }
+.circuit3d-btn:disabled { color: #aab6b1; cursor: default; }
 
 .circuit3d-canvas { position: absolute !important; inset: 0; }
-.circuit3d-loading { padding: 20px; color: #c4d1d5; font-size: 12px; }
+.circuit3d-loading { padding: 20px; color: #f3efde; font-size: 13px; }
 
 .circuit3d-hud {
   position: absolute;
   z-index: 2;
-  top: 51px;
-  left: 10px;
-  display: grid;
-  gap: 2px;
-  padding: 5px 8px;
-  border-left: 2px solid #40515f;
-  background: #141c26;
-  color: #c8d4df;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 9px;
+  padding: 6px 9px;
+  border-left: 2px solid #dfff45;
+  background: #111920ed;
+  color: #f3efde;
   pointer-events: none;
   font-size: 11px;
 }
 
-.circuit3d-caption, .circuit3d-focus { margin: 0; }
-.circuit3d-focus { display: flex; align-items: center; gap: 7px; }
-.circuit3d-driver-label { color: #f1f6fb; font-weight: 750; }
+.circuit3d-caption, .circuit3d-focus, .circuit3d-disclosure { margin: 0; }
+.circuit3d-disclosure { order: -1; color: #dfff45; font-weight: 750; }
+.circuit3d-focus { display: flex; align-items: center; gap: 6px; }
+.circuit3d-driver-label { color: #dfff45; font-weight: 800; }
 .circuit3d-car-label {
   position: absolute;
   z-index: 1;
   top: 0;
   left: 0;
   visibility: hidden;
-  border: 1px solid #b2ccd8;
+  border: 1px solid #f3efde8a;
   border-left-width: 3px;
-  border-radius: 3px;
-  padding: 2px 4px;
-  background: #141c26;
-  color: #f1f6fb;
-  font-size: 10px;
-  font-weight: 750;
-  line-height: 1.2;
+  padding: 5px 7px;
+  background: #111920ed;
+  color: #f3efde;
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: .075em;
+  line-height: 1;
   pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .circuit3d .circuit3d-toolbar { top: 8px; left: 8px; max-inline-size: calc(100% - 16px); }
+  .circuit3d-btn { min-height: 40px; padding-inline: 7px; }
+  .circuit3d-hud { left: 8px; bottom: 8px; max-inline-size: calc(100% - 16px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .circuit3d-btn { transition: none; }
 }

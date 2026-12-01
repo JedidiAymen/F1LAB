@@ -469,3 +469,10 @@ RaceStory and race-story.ts resolve authored copy against manifest events. App.t
 - `data/openf1_cache_inventory.py` unions valid cached session identities and checks exact request keys. It creates a bounded, deterministic candidate request plan and never fetches. `data/replay_inventory.py` builds nine typed coverage rows, validating identity, capability and telemetry digests. See `tests/test_openf1_cache_inventory.py` and `tests/test_replay_inventory.py`.
 - `RaceStory.tsx` owns the homepage ledger, season filter, curated races and race driver/team grouping. `RaceClassification.tsx` requests a cached classification only when mounted in a spoiler-permitted view. `App.tsx` keeps workspaces in query parameters and replay mounted when switching desk panels.
 - `ReplayWorkspace.tsx` associates state and position data with the committed seek revision. `lib/apex-replay.ts` computes the closest eligible same-lap pair and reads per-race persisted bookmarks. `TrackMap.tsx` and `Circuit3D.tsx` consume the same revision. `TelemetryPanel.tsx` uses a shared distance transform for all stacked traces and both cursor types. Distances use m estimates, lap elapsed time uses s, and brake stays in provider units.
+
+## Overdrive presentation
+
+- `apps/web/src/components/OverdriveHome.tsx` consumes the existing race index, circuit geometry, driver manifest and historical results. It restores the existing bookmark in Race Theater.
+- `OverdriveGrid.tsx` groups event-provided entrants by constructor, matches positions and points by driver number and opens source-linked profiles.
+- `ReplayWorkspace.tsx` owns the spectator modes and follows the committed replay frame. Camera controls only change composition.
+- `Circuit3D.tsx` and `overdrive/` project provider XY into normalized scene coordinates. Car position comes from that transform and interpolates between valid updates for presentation. Custom materials, illustrative terrain and curvature-limited road widths have no surveyed units or timing meaning.

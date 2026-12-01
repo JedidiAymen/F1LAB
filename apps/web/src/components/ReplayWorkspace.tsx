@@ -1,15 +1,19 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Clapperboard,
+  Crosshair,
   FlagTriangleRight,
+  ListOrdered,
   Pause,
   Radio as RadioIcon,
   Play,
   RotateCcw,
   Star,
+  Swords,
   X,
 } from 'lucide-react'
 import { BattleChart, BattleTyres } from '@/components/BattleChart'
@@ -53,6 +57,7 @@ import { useRadio } from '@/components/radio/useRadio'
 import { RadioCenter } from '@/components/radio/RadioCenter'
 import { RadioOverlay } from '@/components/radio/RadioOverlay'
 import { RadioTimelineMarkers } from '@/components/radio/RadioTimelineMarkers'
+import './OverdriveTheater.css'
 
 type Driver = {
   driver_id: string
@@ -142,7 +147,28 @@ function subscribeToSmallScreen(callback: () => void) {
 }
 const isSmallScreen = () => window.matchMedia(smallScreen).matches
 
-type FanPlayer = { initialMoment: string | null; hideSpoilers: boolean }
+type FanPlayer = {
+  initialMoment: string | null
+  hideSpoilers: boolean
+  initialDriver?: string | null
+  initialMode?: string | null
+  initialView?: string | null
+}
+
+const theaterModes = [
+  { key: 'broadcast', name: 'Broadcast', icon: Clapperboard, camera: 'overview' },
+  { key: 'focus', name: 'Driver focus', icon: Crosshair, camera: 'follow' },
+  { key: 'battle', name: 'Battle', icon: Swords, camera: 'battle' },
+] as const
+type TheaterMode = (typeof theaterModes)[number]['key']
+
+function recordedBattleGap(a?: DriverState, b?: DriverState) {
+  if (!a || !b || a.lap == null || a.lap !== b.lap || a.retired || b.retired || a.in_pit || b.in_pit) return null
+  if (a.gap_to_leader_text || b.gap_to_leader_text) return null
+  const aGap = a.position === 1 ? 0 : a.gap_to_leader_seconds
+  const bGap = b.position === 1 ? 0 : b.gap_to_leader_seconds
+  return aGap != null && bGap != null ? bGap - aGap : null
+}
 
 export function ReplayWorkspace({ slug, title, active, fan, resume = false, radioOpen = false, spoilerFree = false, deskView, onDeskViewChange, onExitRadio }: { slug: string; title: string; active: boolean; fan?: FanPlayer; resume?: boolean; radioOpen?: boolean; spoilerFree?: boolean; deskView?: string; onDeskViewChange?: (view: string) => void; onExitRadio?: () => void }) {
   const base = `/api/v1/replay/${slug}`
@@ -154,6 +180,10 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
   const [fork, setFork] = useState<ForkAnchor | null>(null)
   const [pair, setPair] = useState<[string, string]>(['4', '81'])
   const [fanDetails, setFanDetails] = useState(false)
+  const spectator = Boolean(fan && !fanDetails)
+  const [theaterMode, setTheaterMode] = useState<TheaterMode>(() => theaterModes.find(({ key }) => key === fan?.initialMode)?.key ?? 'broadcast')
+  const [timingOpen, setTimingOpen] = useState(false)
+  const [analysisOpen, setAnalysisOpen] = useState(() => fan?.initialMode === 'battle')
   const [savedMoment, setSavedMoment] = useState(() => fan ? readSavedMoment(slug) : null)
   const [fanView, setFanView] = useState('track')
   const raceView = deskView ?? fanView
@@ -161,15 +191,15 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
   const [threeDFailure, setThreeDFailure] = useState(false)
   const hideSpoilers = fan?.hideSpoilers ?? spoilerFree
   const fanEnabled = !!fan
-  const fanStart = useRef({ moment: fan?.initialMoment, hideSpoilers: fan?.hideSpoilers })
-  const [threeDimensional, setThreeDimensional] = useState(false)
+  const fanStart = useRef({ moment: fan?.initialMoment, hideSpoilers: fan?.hideSpoilers, driver: fan?.initialDriver })
+  const [threeDimensional, setThreeDimensional] = useState(() => Boolean(fan && fan.initialView !== '2d'))
   const fallback3D = useCallback(() => {
     setThreeDimensional(false)
     setThreeDFailure(true)
   }, [])
   const [mobileDetail, setMobileDetail] = useState<'timing' | 'control'>('timing')
-  const fanContext = useRef<HTMLElement>(null)
-  const seekFade = useRef<Animation | null>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const seekCut = useRef<Animation | null>(null)
   const forkButton = useRef<HTMLButtonElement>(null)
   const forkHeading = useRef<HTMLHeadingElement>(null)
   const mobile = useSyncExternalStore(subscribeToSmallScreen, isSmallScreen)
@@ -222,6 +252,9 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
           : [data.drivers[0]?.driver_id ?? '', data.drivers[1]?.driver_id ?? '']
         const bookmark = resumeOnLoad.current ? readBookmark() : null
         const saved = bookmark?.slug === slug ? bookmark : null
+        const initialPair = requested?.drivers ?? defaultPair
+        const initialDriver = data.drivers.find((driver) => driver.driver_id === fanStart.current.driver)
+          ?? data.drivers.find((driver) => driver.driver_id === saved?.driverId)
         if (fanEnabled || saved) {
           const now = performance.now()
           clock.current.seek(saved?.seconds ?? (requested ? leadIn(requested, start) : start), now)
@@ -230,14 +263,12 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
           furthestSeen.current = snapshot.seconds
           setTime(snapshot.seconds)
           setPlaying(snapshot.playing)
-          setPair(requested?.drivers ?? defaultPair)
+          setPair(initialDriver && initialPair[0] !== initialDriver.driver_id
+            ? [initialDriver.driver_id, initialPair.find((id) => id !== initialDriver.driver_id) ?? '']
+            : initialPair)
         }
         setManifest(data)
-        const savedDriver = data.drivers.find((driver) => driver.driver_id === saved?.driverId)
-        if (savedDriver && savedDriver.driver_id !== defaultPair[0]) {
-          setPair([savedDriver.driver_id, defaultPair.find((id) => id !== savedDriver.driver_id) ?? ''])
-        }
-        setSelectedId((savedDriver?.driver_id ?? (fanEnabled ? requested?.drivers?.[0] ?? defaultPair[0] : data.drivers[0]?.driver_id)) || null)
+        setSelectedId((initialDriver?.driver_id ?? (fanEnabled ? initialPair[0] : data.drivers[0]?.driver_id)) || null)
       })
       .catch((e) => {
         if (e.name !== 'AbortError') setError(String(e))
@@ -476,9 +507,12 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
     if (fork) return
     seek(leadIn(moment, raceStart ?? 0), true)
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      seekFade.current?.cancel()
-      seekFade.current = fanContext.current?.animate([{ opacity: .65 }, { opacity: 1 }],
-        { duration: 180, easing: 'ease-out' }) ?? null
+      seekCut.current?.cancel()
+      seekCut.current = stageRef.current?.animate([
+        { transform: 'translateX(0) scaleX(0)', opacity: 0 },
+        { transform: 'translateX(0) scaleX(1)', opacity: 1, offset: .42 },
+        { transform: 'translateX(100%) scaleX(0)', opacity: 0 },
+      ], { duration: 440, easing: 'cubic-bezier(.22,.77,.24,1)' }) ?? null
     }
     if (moment.drivers) {
       setSelectedId(moment.drivers[0])
@@ -523,7 +557,7 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
   }
   const canInspectTelemetry = (driverId: string) => !hideSpoilers && telemetryAvailable
     && !!telemetryLibrary?.drivers.some((driver) => driver.driver_number === Number(driverId) && driver.available && driver.laps.length)
-  const recentSelectedRadio = playing && speed <= 2 && !radio.activeClip ? radio.visibleClips.findLast((clip) =>
+  const recentSelectedRadio = (playing ? speed <= 2 : spectator) && !radio.activeClip ? radio.visibleClips.findLast((clip) =>
     clip.driver_id === selectedId && clip.seconds >= 0 && clip.seconds <= committedTime && committedTime - clip.seconds <= 3) : undefined
   const radioDriverId = radio.activeDriverId ?? recentSelectedRadio?.driver_id
 
@@ -540,13 +574,37 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
   const battleStatus = state?.track_status?.signal.status
   const suggestedBattle = fanEnabled && state ? closestBattle(state.drivers, battleStatus) : null
   const suggestedDrivers = suggestedBattle?.pair.map((id) => manifest?.drivers.find((entry) => entry.driver_id === id)?.acronym ?? id)
+  const pairDrivers = pair.map((id) => manifest?.drivers.find((entry) => entry.driver_id === id))
+  const battleGap = state ? recordedBattleGap(state.drivers[pair[0]], state.drivers[pair[1]]) : null
+  const camera = theaterModes.find(({ key }) => key === theaterMode)?.camera
+  const raceNotice = spectator && state ? manifest?.race_control.findLast((event) =>
+    event.session_time_seconds <= committedTime && committedTime - event.session_time_seconds <= 7
+    && (event.payload.flag || event.payload.category === 'SessionStatus' || event.payload.category === 'SafetyCar')) : null
+
+  function changeTheaterMode(mode: TheaterMode) {
+    setTheaterMode(mode)
+    if (mode === 'battle') setAnalysisOpen(true)
+    setRaceView('track')
+  }
+
+  const sessionSummary = (className: string) => <div className={className} role="region" aria-label="Session summary"
+    data-session-time={state?.session_time_seconds}
+    data-synced={state != null && state.session_time_seconds.toFixed(3) === requestTime.toFixed(3)}>
+    <span>Lap <strong>{currentLap || '—'} / {manifest?.scheduled_laps ?? '—'}</strong></span>
+    <span className="desk-flag" data-testid="track-status"
+      data-status={state?.track_status?.signal.status ?? 'unconfirmed'} title={state?.track_status?.signal.message}>
+      {shownStatus}
+    </span>
+    <span className="desk-replay-mode">{playing ? 'Playing' : 'Paused'}</span>
+  </div>
 
   return (
-    <main className={fan ? "race-desk fan-player" : "race-desk"} data-radio-open={radioOpen} data-replay-session={slug} data-fan-details={fanDetails}>
+    <main className={fan ? "race-desk fan-player overdrive-theater" : "race-desk"} data-radio-open={radioOpen}
+      data-replay-session={slug} data-fan-details={fanDetails} data-spectator={spectator} data-theater-mode={fan ? theaterMode : undefined}>
       <div className="desk-session">
         <div className="desk-session-title">
           <h1>{title}</h1>
-          <span>Race replay</span>
+          <span>{fan ? 'Race Theater' : 'Race replay'}</span>
           {fan && <Button variant="link" size="xs" onClick={() => {
             if (fork) return
             const now = performance.now()
@@ -560,16 +618,7 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
             <Button variant="link" size="xs" onClick={() => seek(raceStart, true)}>Jump to race start</Button>
           )}
         </div>
-        <div className="desk-session-status" role="region" aria-label="Session summary"
-          data-session-time={state?.session_time_seconds}
-          data-synced={state != null && state.session_time_seconds.toFixed(3) === requestTime.toFixed(3)}>
-          <span>Lap <strong>{currentLap || '—'} / {manifest?.scheduled_laps ?? '—'}</strong></span>
-          <span className="desk-flag" data-testid="track-status"
-            data-status={state?.track_status?.signal.status ?? 'unconfirmed'} title={state?.track_status?.signal.message}>
-            {shownStatus}
-          </span>
-          <span className="desk-replay-mode">{playing ? 'Playing' : 'Paused'}</span>
-        </div>
+        {(!spectator || raceView !== 'track' || radioOpen) && sessionSummary('desk-session-status')}
       </div>
         {error && (
           <div className="error-banner" role="alert">
@@ -593,14 +642,23 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
         ) : (
           <>
             {fan && !radioOpen && <div className="fan-player-nav">
-              <div className="fan-moment-step">
-                <Button variant="ghost" size="sm" disabled={!previousMoment} onClick={() => previousMoment && playMoment(previousMoment)}><ChevronLeft /> Previous moment</Button>
-                <Button variant="ghost" size="sm" disabled={!nextMoment} onClick={() => nextMoment && playMoment(nextMoment)}>Next moment <ChevronRight /></Button>
+              {spectator && <div className="overdrive-modes" role="group" aria-label="Theater viewing mode">
+                {theaterModes.map(({ key, name, icon: Icon }) => <button type="button" key={key}
+                  aria-pressed={theaterMode === key && raceView === 'track'} onClick={() => changeTheaterMode(key)}>
+                  <Icon size={15} aria-hidden="true" /> {name}
+                </button>)}
+              </div>}
+              <div className="overdrive-theater-actions">
+                {spectator && <Button variant="outline" size="sm" aria-controls="overdrive-timing" aria-expanded={timingOpen}
+                  onClick={() => setTimingOpen((value) => !value)}><ListOrdered aria-hidden="true" /> Timing</Button>}
+                <Button variant="outline" size="sm" disabled={Boolean(fork)} aria-pressed={fanDetails}
+                  onClick={() => { setFanDetails((value) => !value); setRaceView('track') }}>
+                  {fanDetails ? 'Back to Theater' : 'Engineer mode'}
+                </Button>
               </div>
-              <Button variant="outline" size="sm" aria-pressed={fanDetails} aria-label={fanDetails ? 'Hide timing details' : 'Show timing details'} onClick={() => setFanDetails((value) => !value)}>{fanDetails ? 'Engineer mode' : 'Fan mode'}</Button>
             </div>}
             {radioOpen && <div className="apex-radio-workspace"><RadioCenter radio={radio} duration={manifest.duration_seconds} onSeek={(seconds) => seek(seconds, true)} /></div>}
-            <div className="desk-grid" data-mobile-detail={mobileDetail} hidden={radioOpen}>
+            <div className="desk-grid" data-mobile-detail={mobileDetail} data-timing-open={timingOpen} hidden={radioOpen}>
               <div className="desk-mobile-detail" role="group" aria-label="Race details">
                 <button type="button" aria-pressed={mobileDetail === 'timing'} onClick={() => setMobileDetail('timing')}>Timing</button>
                 <button type="button" aria-pressed={mobileDetail === 'control'} onClick={() => setMobileDetail('control')}>Race control</button>
@@ -608,6 +666,7 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
               <section
                 className="timing-panel panel"
                 aria-label="Timing tower"
+                id={fan ? 'overdrive-timing' : undefined}
                 data-session-time={state?.session_time_seconds}
               >
                 <div className="panel-heading">
@@ -678,7 +737,8 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                   {(!fan || (fanDetails && !fan.hideSpoilers)) && <TabsTrigger value="trace">Race trace</TabsTrigger>}
                   {(!fan || !fan.hideSpoilers) && <TabsTrigger value="telemetry">Compare laps</TabsTrigger>}
                 </TabsList>
-                <TabsContent value="track" className="desk-display-body desk-track-view">
+                <TabsContent value="track" className="desk-display-body desk-track-view" data-theater-stage={spectator}
+                  data-stage-view={threeDimensional ? '3d' : '2d'}>
                   <Button variant="outline" size="sm" className="desk-map-toggle"
                     aria-pressed={threeDimensional} onClick={() => { setThreeDFailure(false); setThreeDimensional((value) => !value) }}>
                     {threeDimensional ? 'Show 2D map' : 'Open 3D view'}
@@ -686,8 +746,40 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                   {threeDFailure && <p role="status" className="fan-3d-notice">3D is unavailable on this device. The replay is showing the 2D circuit.</p>}
                   {threeDimensional ? <Circuit3D geometry={manifest.geometry} drivers={manifest.drivers}
                     driverStates={state?.drivers ?? {}} selectedId={selectedId} radioDriverId={radioDriverId} playing={playing}
-                    seconds={committedTime} seekRevision={frame?.revision ?? 0} onUnavailable={fallback3D} />
+                    seconds={committedTime} seekRevision={frame?.revision ?? 0} onUnavailable={fallback3D}
+                    requestedCamera={spectator ? camera : undefined} battlePair={spectator ? pair : undefined} />
                     : <TrackMap manifest={manifest} state={state} seekRevision={frame?.revision ?? 0} playing={playing} selectedId={selectedId} onSelect={selectFanDriver} radioDriverId={radioDriverId} />}
+                  {spectator && <>
+                    <div className="overdrive-stage-cut" ref={stageRef} aria-hidden="true" />
+                    {sessionSummary('desk-session-status overdrive-scorebug')}
+                    <div className="overdrive-race-notice" aria-live="polite">
+                      {raceNotice && <div key={raceNotice.event_id} className="overdrive-race-message">
+                        <FlagTriangleRight size={15} aria-hidden="true" />
+                        <p><small>Race control</small><strong>{raceNotice.payload.message}</strong></p>
+                      </div>}
+                    </div>
+                    <div className="overdrive-driver-overlay" style={{ '--driver-accent': safeColor(selected?.team_color ?? '') } as CSSProperties}>
+                      {theaterMode === 'battle' ? <div className="overdrive-duel" data-session-time={state?.session_time_seconds}>
+                        <span>{pairDrivers[0]?.acronym ?? '—'} <small>vs</small> {pairDrivers[1]?.acronym ?? '—'}</span>
+                        {battleGap === null ? <p>Waiting for comparable timing</p>
+                          : Math.abs(battleGap) < .05 ? <p>Level on timing</p>
+                          : <p><strong>{Math.abs(battleGap).toFixed(3)} s</strong> · {pairDrivers[battleGap > 0 ? 0 : 1]?.acronym} ahead</p>}
+                      </div> : <div className="overdrive-driver-lower-third" key={selectedId}>
+                        <span className="overdrive-race-number">{selected?.number ?? '—'}</span>
+                        <div><span>{selected?.team ?? 'Driver unavailable'}</span><strong>{selected?.name ?? 'Select a driver'}</strong></div>
+                        {current?.position && <strong className="overdrive-position">P{current.position}</strong>}
+                      </div>}
+                      <div className="overdrive-driver-actions">
+                        <select aria-label="Follow driver" value={selectedId ?? ''} onChange={(event) => selectFanDriver(event.target.value)}>
+                          {!selectedId && <option value="" disabled>Select a driver</option>}
+                          {manifest.drivers.map((driver) => <option value={driver.driver_id} key={driver.driver_id}>{driver.name}</option>)}
+                        </select>
+                        {theaterMode === 'focus' && selectedId && canInspectTelemetry(selectedId) && <Button variant="outline" size="xs"
+                          onClick={() => inspectTelemetry(selectedId)}>Driver telemetry</Button>}
+                        {theaterMode === 'focus' && <span>{[current?.tyre_compound?.toLowerCase(), current?.last_lap_seconds && lapLabel(current.last_lap_seconds)].filter(Boolean).join(' · ')}</span>}
+                      </div>
+                    </div>
+                  </>}
                   {active && !radioOpen && <RadioOverlay radio={radio} />}
                   {active && recentSelectedRadio && <div className="apex-radio-sighting">
                     <RadioIcon size={15} aria-hidden="true" />
@@ -730,37 +822,6 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                   />
                 </TabsContent>}
               </Tabs>
-              {fan && !fanDetails && <aside ref={fanContext} className="fan-race-context" aria-label="Race context">
-                <div className="fan-follow">
-                  <p>Following</p>
-                  <select aria-label="Follow driver" value={selectedId ?? ''} onChange={(event) => selectFanDriver(event.target.value)}>
-                    {manifest.drivers.map((driver) => <option value={driver.driver_id} key={driver.driver_id}>{driver.name}</option>)}
-                  </select>
-                  <div><span>{current?.position ? `P${current.position}` : 'Position pending'}</span><span>{current?.tyre_compound ? `${current.tyre_compound.toLowerCase()} tyres` : 'Tyres unavailable'}</span></div>
-                </div>
-                <section className="fan-battle-suggestion" aria-label="Closest battle" data-session-time={state?.session_time_seconds}>
-                  <h2>Closest battle</h2>
-                  {suggestedBattle && suggestedDrivers ? <>
-                    <Button variant="outline" size="sm"
-                      onClick={() => {
-                        setPair(suggestedBattle.pair)
-                        setSelectedId(suggestedBattle.pair[0])
-                      }}>
-                      Follow {suggestedDrivers.join(' vs ')}
-                    </Button>
-                    <p><strong>{suggestedBattle.interval.toFixed(3)} s</strong> recorded interval{battleStatus === 'running_unknown' && '. Flag status unconfirmed.'}</p>
-                  </> : <p>{battleStatus === 'green' || battleStatus === 'running_unknown'
-                    ? 'No eligible pair within 1.5 seconds.' : 'Available during running race conditions.'}</p>}
-                </section>
-                {battlePanel}
-                <div className="fan-player-moments">
-                  <h2>Key moments</h2>
-                  {shownMoments.map((moment) => <button type="button" key={moment.id} onClick={() => playMoment(moment)}>
-                    <span>{moment.lap ? `Lap ${moment.lap}` : 'Finish'}</span><strong>{moment.title}</strong><Play size={14} />
-                  </button>)}
-                  {!shownMoments.length && <p>Moments appear as the race unfolds.</p>}
-                </div>
-              </aside>}
               <aside className="right-column">
                 {fork && !mobile ? <section className="desk-fork panel" aria-label="Pit strategy fork">
                   <div className="panel-heading"><h2 ref={forkHeading} tabIndex={-1}>Pit strategy fork</h2>
@@ -1022,18 +1083,51 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                 {(markerFilter === 'all' || markerFilter === 'radio') && <RadioTimelineMarkers radio={radio} duration={manifest.duration_seconds} onSeek={(seconds) => seek(seconds, true)} />}
               </div>
             </section>
-            {fan && !radioOpen && <div className="fan-data-panels">
-              <section className="fan-saved-moment" aria-label="Saved race moment">
-                <Button variant="outline" size="sm" disabled={!state || Boolean(fork)} onClick={saveCurrentMoment}>
-                  <Bookmark aria-hidden="true" /> {canReturnToMoment ? 'Update saved moment' : 'Save moment'}
-                </Button>
-                {canReturnToMoment && <Button variant="outline" size="sm" disabled={Boolean(fork)} onClick={returnToMoment}>
-                  Return to {secondsLabel(savedMoment.seconds)}
-                </Button>}
+            {fan && !radioOpen && <div className="overdrive-theater-shelf">
+              <div className="overdrive-shelf-toolbar">
+                <div className="fan-moment-step" role="group" aria-label="Change race moment">
+                  <Button variant="outline" size="sm" disabled={!previousMoment} onClick={() => previousMoment && playMoment(previousMoment)}><ChevronLeft /> Previous moment</Button>
+                  <Button variant="outline" size="sm" disabled={!nextMoment} onClick={() => nextMoment && playMoment(nextMoment)}>Next moment <ChevronRight /></Button>
+                </div>
+                <section className="fan-saved-moment" aria-label="Saved race moment">
+                  <Button variant="outline" size="sm" disabled={!state || Boolean(fork)} onClick={saveCurrentMoment}>
+                    <Bookmark aria-hidden="true" /> {canReturnToMoment ? 'Update saved moment' : 'Save moment'}
+                  </Button>
+                  {canReturnToMoment && <Button variant="outline" size="sm" disabled={Boolean(fork)} onClick={returnToMoment}>
+                    Return to {secondsLabel(savedMoment.seconds)}
+                  </Button>}
+                </section>
+              </div>
+              <details className="overdrive-moments">
+                <summary>Key moments</summary>
+                <div className="fan-player-moments">
+                  {shownMoments.map((moment) => <button type="button" key={moment.id} onClick={() => playMoment(moment)}>
+                    <span>{moment.lap ? `Lap ${moment.lap}` : 'Finish'}</span><strong>{moment.title}</strong><Play size={14} aria-hidden="true" />
+                  </button>)}
+                  {!shownMoments.length && <p>Moments appear as the race unfolds.</p>}
+                </div>
+              </details>
+              <section className="overdrive-analysis" aria-label="Race analysis">
+                <Button variant="outline" size="sm" aria-controls="overdrive-race-analysis" aria-expanded={analysisOpen}
+                  onClick={() => setAnalysisOpen((value) => !value)}>Battle and tyre details</Button>
+                {analysisOpen && <div className="overdrive-analysis-body" id="overdrive-race-analysis">
+                  <section className="fan-battle-suggestion" aria-label="Closest battle" data-session-time={state?.session_time_seconds}>
+                    <h2>Closest battle</h2>
+                    {suggestedBattle && suggestedDrivers ? <>
+                      <Button variant="outline" size="sm" onClick={() => {
+                        setPair(suggestedBattle.pair)
+                        setSelectedId(suggestedBattle.pair[0])
+                        changeTheaterMode('battle')
+                      }}>Follow {suggestedDrivers.join(' vs ')}</Button>
+                      <p><strong>{suggestedBattle.interval.toFixed(3)} s</strong> recorded interval{battleStatus === 'running_unknown' && '. Flag status unconfirmed.'}</p>
+                    </> : <p>{battleStatus === 'green' || battleStatus === 'running_unknown'
+                      ? 'No eligible pair within 1.5 seconds.' : 'Available during running race conditions.'}</p>}
+                  </section>
+                  {battlePanel}
+                  <BattleTyres drivers={manifest.drivers} pair={pair} stints={state?.drivers ?? {}}
+                    laps={manifest.scheduled_laps} moments={shownMoments} onSeek={(target) => seek(target, true)} />
+                </div>}
               </section>
-              {fanDetails && battlePanel}
-              <BattleTyres drivers={manifest.drivers} pair={pair} stints={state?.drivers ?? {}}
-                laps={manifest.scheduled_laps} moments={shownMoments} onSeek={(target) => seek(target, true)} />
             </div>}
           </>
         )}

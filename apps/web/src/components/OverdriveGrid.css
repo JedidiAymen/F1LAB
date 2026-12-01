@@ -1,0 +1,349 @@
+.overdrive-grid {
+  --grid-paper: #f3efde;
+  --grid-ink: #111920;
+  --grid-acid: #dfff45;
+  --grid-line: #252e30;
+  --grid-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --grid-ease: cubic-bezier(.22,.73,.24,1);
+  min-height: 100svh;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  color: var(--grid-ink);
+  background: var(--grid-paper);
+  font-family: "Geist Variable", sans-serif;
+  color-scheme: light;
+}
+
+.overdrive-grid :focus-visible {
+  z-index: 4;
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.overdrive-grid-nav {
+  min-height: 63px;
+  padding: .7rem clamp(1.1rem, 4vw, 4.5rem);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .9rem;
+  border-bottom: 1px solid #19202335;
+}
+
+.overdrive-grid-brand {
+  flex: 0 0 auto;
+  font: italic 700 clamp(1.65rem, 3.1vw, 2.3rem)/.85 var(--grid-display);
+  letter-spacing: -.05em;
+}
+
+.overdrive-grid-brand span { color: #596603; }
+.overdrive-grid-nav nav { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem clamp(1rem, 3vw, 2.7rem); }
+.overdrive-grid-nav nav a { display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; font-weight: 650; }
+.overdrive-grid-nav nav a[aria-current] { text-decoration: underline; text-underline-offset: .32rem; }
+
+.overdrive-grid-content {
+  width: min(100%, 1510px);
+  margin: 0 auto;
+  padding: 0 clamp(1.1rem, 4vw, 4.5rem) clamp(2.5rem, 7vw, 6rem);
+}
+
+.overdrive-grid-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1.5rem;
+  padding: clamp(2.3rem, 5vw, 4.6rem) 0 clamp(1.3rem, 2.8vw, 2.75rem);
+  margin-bottom: 1.05rem;
+  border-bottom: 1px solid #11192085;
+}
+
+.overdrive-grid-heading h1 {
+  margin: 0 0 .05em -.04em;
+  text-transform: uppercase;
+  font: 700 clamp(5rem, 13vw, 12.5rem)/.70 var(--grid-display);
+  letter-spacing: -.055em;
+}
+
+.overdrive-grid-heading h1 em { font-style: normal; color: #556309; }
+.overdrive-grid-heading > div > p:first-child { font-size: .79rem; font-weight: 750; margin: 0 0 .7rem; }
+.overdrive-grid-options { min-width: min(15rem, 100%); }
+.overdrive-grid-options label {
+  position: relative;
+  display: flex;
+  gap: .7rem;
+  align-items: center;
+  padding: .7rem .1rem;
+  margin-bottom: .55rem;
+  border-block: 1px solid #11192040;
+  font-size: .71rem;
+  color: #3b4542;
+}
+
+.overdrive-grid-options label svg {
+  position: absolute;
+  inset-inline-end: .2rem;
+  pointer-events: none;
+}
+
+.overdrive-grid-options select {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: var(--grid-ink);
+  flex: 1;
+  min-width: 0;
+  padding: .42rem 1.2rem .42rem .25rem;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.overdrive-grid-modes { display: flex; width: 100%; color: var(--grid-ink); border: 1px solid currentColor; }
+.overdrive-grid-modes button { flex: 1; background: transparent; border: 0; min-height: 42px; padding: .5rem .85rem; font-size: .75rem; font-weight: 740; cursor: pointer; }
+.overdrive-grid-modes button[aria-pressed="true"] { color: var(--grid-paper); background: var(--grid-ink); }
+
+.overdrive-driver-cards {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(.48rem, 1.1vw, 1rem);
+  padding: 0;
+  margin: 0;
+}
+
+.overdrive-driver-card { position: relative; isolation: isolate; min-width: 0; }
+.overdrive-driver-link {
+  min-height: clamp(15rem, 24vw, 23rem);
+  display: flex;
+  position: relative;
+  align-items: end;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff9e9;
+  background: color-mix(in srgb, var(--driver-color), #182229 20%);
+}
+.overdrive-driver-art { position: absolute; inset: 0; z-index: -1; overflow: hidden; isolation: isolate; }
+.overdrive-driver-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(150deg, #fff3 0 12%, transparent 12% 78%, #0e181b69 78%),
+    repeating-linear-gradient(115deg, transparent 0 11px, #fff1 12px 13px),
+    radial-gradient(ellipse at 77% 30%, #fff6, transparent 58%);
+}
+.overdrive-driver-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(176deg, transparent 42%, #101c22a6 69%, #10171d 100%);
+}
+.overdrive-driver-number {
+  position: absolute;
+  top: -.2em;
+  left: .015em;
+  font: italic 700 clamp(7rem, 16vw, 16.2rem)/.95 var(--grid-display);
+  letter-spacing: -.09em;
+  color: #fdf9e4;
+  transform: translateX(0);
+  transition: transform .48s var(--grid-ease);
+}
+.overdrive-driver-art img {
+  position: absolute;
+  right: -5%;
+  width: 76%;
+  height: auto;
+  top: 18%;
+  transform: rotate(-10deg);
+  filter: drop-shadow(-.7rem .9rem .5rem #171c2077);
+  transition: transform .48s var(--grid-ease);
+}
+
+.overdrive-driver-card:nth-child(3n + 2) .overdrive-driver-art img { transform: scaleX(-1) rotate(-5deg); right: -7%; top: 20%; }
+.overdrive-driver-card:nth-child(3n + 1) .overdrive-driver-art img { top: 22%; right: -2%; }
+.overdrive-driver-acronym { position: absolute; right: .78rem; top: 50%; writing-mode: vertical-rl; font: 650 .68rem "Geist Mono Variable", monospace; letter-spacing: .19em; color: #fff9e9; }
+
+.overdrive-driver-caption { position: relative; width: 100%; padding: .9rem .85rem .86rem; }
+.overdrive-driver-caption span { display: block; font-size: .69rem; font-weight: 650; }
+.overdrive-driver-caption h3 {
+  margin: .05em 0 .14em;
+  font: 700 clamp(1.25rem, 2.63vw, 2.7rem)/.83 var(--grid-display);
+  letter-spacing: -.01em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.overdrive-driver-caption small { display: block; font-size: .66rem; margin-top: .46rem; font-weight: 600; }
+.overdrive-driver-caption small b { margin-inline: .15rem; }
+.overdrive-driver-arrow { position: absolute; right: .65rem; bottom: .72rem; transition: transform .25s var(--grid-ease); }
+.overdrive-driver-star {
+  position: absolute;
+  top: .6rem;
+  right: .6rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #111920;
+  border: 1px solid #f3efde70;
+  color: #fff9e9;
+  cursor: pointer;
+  transition: transform .2s var(--grid-ease), background-color .2s;
+}
+.overdrive-driver-star[aria-pressed="true"] { color: var(--grid-ink); background: var(--grid-acid); }
+.overdrive-driver-star:active { transform: scale(.93); }
+.overdrive-driver-link:hover .overdrive-driver-number, .overdrive-driver-link:focus-visible .overdrive-driver-number { transform: translateX(-.055em) scale(1.045); }
+.overdrive-driver-link:hover .overdrive-driver-art img, .overdrive-driver-link:focus-visible .overdrive-driver-art img { transform: translate(-6%, -5%) rotate(-5deg) scale(1.09); }
+.overdrive-driver-card:nth-child(3n + 2) .overdrive-driver-link:hover img,
+.overdrive-driver-card:nth-child(3n + 2) .overdrive-driver-link:focus-visible img { transform: translate(-6%, -5%) scaleX(-1.09) rotate(1deg); }
+.overdrive-driver-link:hover .overdrive-driver-arrow, .overdrive-driver-link:focus-visible .overdrive-driver-arrow { transform: translate(.15rem,-.15rem); }
+.overdrive-team-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.overdrive-team-row { border-top: .45rem solid var(--driver-color); }
+.overdrive-team-row h2 { margin: .58rem 0; font: 700 clamp(1.6rem, 3.2vw, 3.55rem)/.9 var(--grid-display); }
+.overdrive-team-row .overdrive-driver-cards { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.overdrive-grid-source { margin: 1.4rem 0 0; font-size: .74rem; color: #3d4849; }
+
+.overdrive-driver-profile {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: clamp(32rem, 49vw, 48rem);
+  color: #fff9e9;
+  background: color-mix(in srgb, var(--driver-color), #182229 22%);
+}
+
+.overdrive-driver-profile .overdrive-driver-art::after {
+  background: linear-gradient(90deg, #101719cf, #10171978 35%, transparent 66%), linear-gradient(0deg, #101719ad, transparent 44%);
+}
+
+.overdrive-driver-profile .overdrive-driver-number {
+  color: #fdf9e5;
+  top: -16%;
+  left: auto;
+  right: 31%;
+  font-size: clamp(19rem, 52vw, 51rem);
+  opacity: .94;
+  animation: overdrive-driver-number-in 560ms var(--grid-ease) both;
+}
+
+.overdrive-driver-profile .overdrive-driver-acronym {
+  top: auto;
+  bottom: 5%;
+  right: 5%;
+  font-size: 1rem;
+}
+
+.overdrive-driver-profile .overdrive-driver-art img {
+  right: 3.2%;
+  top: auto;
+  bottom: -13%;
+  width: clamp(21rem, 37vw, 40rem);
+  transform: rotate(-11deg);
+  animation: overdrive-driver-art-in 620ms var(--grid-ease) both;
+}
+
+@keyframes overdrive-driver-number-in {
+  from { transform: translateX(.18em) skewX(-12deg); }
+  to { transform: none; }
+}
+@keyframes overdrive-driver-art-in {
+  from { transform: translateX(18%) rotate(-17deg) scale(1.04); }
+  to { transform: rotate(-11deg); }
+}
+
+.overdrive-driver-profile-inner {
+  width: min(100%, 1510px);
+  min-height: inherit;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: start;
+  padding: clamp(1.1rem, 3.3vw, 3rem) clamp(1.1rem, 4vw, 4.5rem) clamp(1.45rem, 3.7vw, 3.5rem);
+}
+
+.overdrive-profile-back { display: inline-flex; align-items: center; gap: .62rem; font-size: .85rem; font-weight: 700; }
+.overdrive-driver-hero-copy { max-width: 65%; }
+.overdrive-driver-hero-copy h1 {
+  margin: 0 0 .11em -.035em;
+  font: 700 clamp(3.3rem, 9vw, 9.8rem)/.78 var(--grid-display);
+  letter-spacing: -.045em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.overdrive-driver-hero-copy h1 span { display: block; font-size: .52em; margin-bottom: .08em; letter-spacing: -.02em; }
+.overdrive-driver-hero-copy p { font-size: clamp(.75rem, 1.35vw, 1.12rem); font-weight: 680; }
+.overdrive-profile-number { margin-left: .5rem; color: #fff9e9; font-family: "Geist Mono Variable", monospace; opacity: .88; }
+.overdrive-driver-hero-copy .overdrive-profile-race { margin-top: .78rem; }
+.overdrive-driver-actions { display: flex; align-items: center; gap: .55rem; }
+.overdrive-grid-action { display: inline-flex; align-items: center; gap: .55rem; min-height: 45px; padding: .7rem 1rem; background: var(--grid-acid); color: #10171b; font-size: .82rem; font-weight: 750; }
+.overdrive-driver-actions .overdrive-driver-star { position: relative; inset: auto; }
+.overdrive-grid-action:hover, .overdrive-grid-action:focus-visible { background: #f7ffbe; }
+
+.overdrive-profile-content {
+  width: min(100%, 1510px);
+  margin: auto;
+  padding: 0 clamp(1.1rem, 4vw, 4.5rem) clamp(2.5rem, 6vw, 5rem);
+}
+
+.overdrive-neighbours { display: flex; justify-content: space-between; gap: 1.5rem; border-bottom: 1px solid #11192065; padding: 1rem 0; }
+.overdrive-neighbours a { display: flex; align-items: center; gap: .5rem; max-width: 49%; font-size: .85rem; font-weight: 740; }
+.overdrive-neighbours a:last-child { text-align: right; }
+.overdrive-neighbours small { display: block; font-size: .67rem; font-weight: 480; }
+.overdrive-profile-sections { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(1.5rem,6vw,6.5rem); padding-top: clamp(1.9rem,5.5vw,4rem); }
+.overdrive-profile-sections h2 { margin: 0 0 .95rem; font: 700 clamp(1.8rem, 5vw, 4.6rem)/.86 var(--grid-display); letter-spacing: -.02em; }
+.overdrive-driver-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0; border-block: 1px solid #11192050; }
+.overdrive-driver-stats > div { padding: .72rem .42rem; border-right: 1px solid #11192050; }
+.overdrive-driver-stats > div:first-child { padding-left: 0; }
+.overdrive-driver-stats > div:last-child { border-right: none; }
+.overdrive-driver-stats dt { font-size: .76rem; }
+.overdrive-driver-stats dd { margin: 0; font: 700 clamp(2.2rem,5vw,5rem)/.9 var(--grid-display); }
+.overdrive-profile-links { display: flex; flex-wrap: wrap; gap: .72rem 1.3rem; margin-top: 1.1rem; }
+.overdrive-profile-links a { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; font-weight: 720; }
+.overdrive-teammates { margin: 0; list-style: none; padding: 0; }
+.overdrive-teammates li { padding: .8rem 0; border-block-start: 1px solid #11192050; }
+.overdrive-teammates a { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .89rem; font-weight: 730; }
+.overdrive-teammates a b { display: inline-block; min-width: 2.5rem; }
+.overdrive-teammates p { margin: .45rem 0 0; font-size: .8rem; }
+
+@media (max-width: 1050px) { .overdrive-driver-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 800px) {
+  .overdrive-driver-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .overdrive-driver-link { min-height: clamp(14rem, 34vw, 20rem); }
+  .overdrive-driver-number { font-size: clamp(7.5rem, 20vw, 12rem); }
+  .overdrive-driver-caption h3 { font-size: clamp(1.35rem, 3.3vw, 2.5rem); }
+  .overdrive-driver-profile .overdrive-driver-number { top: -5%; }
+}
+
+@media (max-width: 550px) {
+  .overdrive-grid-nav { align-items: start; flex-direction: column; }
+  .overdrive-grid-nav nav { gap: .55rem 1rem; }
+  .overdrive-grid-nav nav a { font-size: .74rem; }
+  .overdrive-grid-heading { display: block; }
+  .overdrive-grid-heading h1 { font-size: clamp(4.4rem, 19vw, 7rem); }
+  .overdrive-grid-options { margin-top: 1.25rem; }
+  .overdrive-grid-options select { font-size: .83rem; }
+  .overdrive-driver-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overdrive-driver-link { min-height: clamp(12.5rem, 53vw, 16.5rem); }
+  .overdrive-driver-number { font-size: 26vw; }
+  .overdrive-driver-art img { width: 81%; top: 19%; }
+  .overdrive-driver-caption { padding: .65rem .58rem; }
+  .overdrive-driver-caption span { font-size: .62rem; }
+  .overdrive-driver-caption h3 { font-size: clamp(1.18rem, 5vw, 2rem); }
+  .overdrive-driver-arrow { width: .88rem; height: .88rem; right: .43rem; bottom: .6rem; }
+  .overdrive-driver-star { top: .37rem; right: .37rem; }
+  .overdrive-team-grid, .overdrive-profile-sections { grid-template-columns: 1fr; }
+  .overdrive-driver-profile { min-height: 32rem; }
+  .overdrive-driver-profile .overdrive-driver-art img { right: -24%; bottom: 5%; width: 21rem; }
+  .overdrive-driver-profile .overdrive-driver-number { top: 2%; right: auto; left: 11%; font-size: 18.5rem; }
+  .overdrive-driver-profile .overdrive-driver-art::after { background: linear-gradient(0deg, #101719df, transparent 92%), linear-gradient(90deg, #1017199f, transparent 72%); }
+  .overdrive-driver-hero-copy { max-width: 100%; align-self: stretch; margin-top: auto; margin-bottom: 1rem; }
+  .overdrive-driver-hero-copy h1 { font-size: clamp(3rem,13vw,5rem); }
+  .overdrive-neighbours { gap: .8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overdrive-grid *, .overdrive-grid *::before, .overdrive-grid *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+  ::view-transition-group(*) { animation-duration: .001ms !important; }
+}

@@ -231,3 +231,7 @@ The focused branch adds an archive, shared-clock fan and engineer replay, Radio 
 - [ ] Broaden replays to additional weekends and session types with a resumable acquisition and transform job.
 - [ ] Secure permission and an evaluation corpus for historical radio, then measure ranking quality and playback coverage.
 - [ ] Complete the remaining product, data and research slices in [feature completeness](FEATURE_COMPLETENESS_MATRIX.md).
+
+## Project Overdrive creative checkpoint
+
+A separate milestone from Phase II work, based on `cf29edd`. It covers homepage, drivers and teams, Race Theater and the circuit scene. The [visual review](OVERDRIVE_VISUAL_REVIEW.md) records the delivered coverage and remaining verification gaps.

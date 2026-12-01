@@ -64,7 +64,7 @@ test('Telemetry Studio stacks real driving inputs on the same reference lap curs
 test('theater transport leaves the 2D circuit and its controls in view', async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
-    await page.goto('/race/monza-2025/watch?moment=openf1%3A9912%3Apit_stop%3A15')
+    await page.goto('/race/monza-2025/watch?view=2d&moment=openf1%3A9912%3Apit_stop%3A15')
     const circuit = page.getByRole('region', { name: 'Circuit position map' })
     await expect(page.getByTestId('state-clock')).toHaveAttribute('data-seconds', '4055.629')
     const map = await circuit.locator('.track-wrap').boundingBox()

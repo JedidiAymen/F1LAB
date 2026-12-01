@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { BrowserRouter, Link, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { RaceLibrary, RaceStory, SeasonArchive, type RaceCatalogEntry as CatalogEntry } from '@/components/RaceStory'
+import { RaceStory, SeasonArchive, type RaceCatalogEntry as CatalogEntry } from '@/components/RaceStory'
+import { OverdriveHome } from '@/components/OverdriveHome'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { ApexBrand } from '@/components/ApexBrand'
@@ -12,6 +13,8 @@ import '@fontsource-variable/geist-mono'
 import './App.css'
 import './FanRace.css'
 import './Apex.css'
+
+const OverdriveGrid = lazy(() => import('@/components/OverdriveGrid').then(module => ({ default: module.OverdriveGrid })))
 
 const ReplayWorkspace = lazy(() => import('@/components/ReplayWorkspace').then((module) => ({ default: module.ReplayWorkspace })))
 
@@ -160,7 +163,10 @@ function FanRoutes() {
     try { localStorage.setItem('f1lab-hide-spoilers', String(next)) } catch { /* in-memory preference still applies */ }
   }
   return <Routes>
-    <Route path="/" element={<RaceLibrary sessions={sessions} failed={failed} />} />
+    <Route path="/" element={<OverdriveHome sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} />} />
+    <Route path="/grid/:slug?/:driver?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the grid…</p>}>
+      <OverdriveGrid sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} />
+    </Suspense>} />
     <Route path="/archive" element={<SeasonArchive sessions={sessions} failed={failed} />} />
     <Route path="/race/:slug" element={<FanRaceRoute sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
     <Route path="/race/:slug/watch" element={<FanRaceRoute watch sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
@@ -179,17 +185,21 @@ function FanRaceRoute({ sessions, failed, hideSpoilers, toggleSpoilers, watch }:
   if (!race) return <main className="fan-paper paper-section">
     <h1>{sessions.length || failed ? 'Race unavailable' : 'Finding race…'}</h1><Link to="/">All races</Link>
   </main>
+  const params = new URLSearchParams(location.search)
   if (!watch || !race.available) return <RaceStory race={race} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />
   return <div className="workstation desk-shell fan-player-shell">
     <header className="fan-watch-header">
       <Link to={`/race/${race.slug}`} aria-label="Back to race story"><ChevronLeft size={17} /> Race story</Link>
-      <ApexBrand className="fan-watch-brand" />
-      <div className="apex-watch-actions"><button type="button" aria-pressed={radioOpen} onClick={() => setRadioOpen(!radioOpen)}>{radioOpen ? 'Show circuit' : 'Radio Center'}</button>
+      <Link to="/" className="overdrive-wordmark fan-watch-brand" aria-label="F1LAB home">F1<span>LAB</span></Link>
+      <div className="apex-watch-actions"><Link to={`/grid/${race.slug}`}>The grid</Link><button type="button" aria-pressed={radioOpen} onClick={() => setRadioOpen(!radioOpen)}>{radioOpen ? 'Show circuit' : 'Radio Center'}</button>
         <button type="button" aria-pressed={hideSpoilers} onClick={toggleSpoilers}>Hide spoilers</button></div>
     </header>
     <Suspense fallback={<p className="apex-loading" role="status">Opening replay…</p>}>
     <ReplayWorkspace key={`${race.slug}${location.search}`} slug={race.slug} title={`${race.display_name} ${race.season}`} active radioOpen={radioOpen} onExitRadio={() => setRadioOpen(false)}
-      resume={new URLSearchParams(location.search).has('resume')} fan={{ initialMoment: new URLSearchParams(location.search).get('moment'), hideSpoilers }} />
+      resume={params.has('resume')} fan={{
+        initialMoment: params.get('moment'), initialDriver: params.get('driver'), initialMode: params.get('mode'),
+        initialView: params.get('view'), hideSpoilers,
+      }} />
     </Suspense>
   </div>
 }

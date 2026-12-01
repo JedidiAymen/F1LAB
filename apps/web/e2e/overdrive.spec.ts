@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test'
+
+test('Overdrive discovers a recorded weekend and links the driver to the same replay', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/out in\s*front/i)
+  const races = page.locator('.od-race-list')
+  await races.getByRole('button', { name: /Monaco/i }).hover()
+  await expect(page.getByRole('article', { name: '2023 Monaco Grand Prix' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Monaco circuit outline' })).toBeVisible()
+  await page.getByRole('heading', { level: 1 }).hover()
+  await expect(page.getByRole('article', { name: '2025 Italian Grand Prix' })).toBeVisible()
+  await races.getByRole('button', { name: /Monaco/i }).click()
+  await page.getByRole('heading', { level: 1 }).hover()
+  await expect(races.getByRole('button', { name: /Monaco/i })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('link', { name: 'The grid', exact: true }).click()
+  await page.getByRole('link', { name: /View Lando Norris/i }).click()
+  await expect(page).toHaveURL(/grid\/monza-2025\/4$/)
+  const favorite = page.getByRole('button', { name: /favorite lando norris/i })
+  await favorite.click()
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('link', { name: 'Follow in Race Theater' }).click()
+  await expect(page).toHaveURL(/race\/monza-2025\/watch\?driver=4/)
+  await expect(page.getByTestId('state-clock')).toBeVisible()
+})
+
+test('Overdrive layouts fit six viewport widths with reduced motion', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [360, 390, 768, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Explore Monza 2025' })).toBeVisible()
+    const openingMotion = await page.locator('.od-opening-image img').evaluate(image => image.getAnimations().length)
+    expect(openingMotion).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.goto('/grid/monza-2025/4')
+    await expect(page.getByRole('link', { name: 'Follow in Race Theater' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.goto('/race/monza-2025/watch?view=2d')
+    await expect(page.getByTestId('state-clock')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+})

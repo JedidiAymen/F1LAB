@@ -1071,3 +1071,9 @@ The Phase II branch starts from APEX `b3166dc514133140b5c98440d215c8e8f110c57e`.
 **File map and decisions.** See [Phase II](APEX_PHASE_II.md), [FIA and inventory gate](SPORTING_REGULATIONS.md), [canonical time and bookmarks](RACE_THEATER.md), [3D and fidelity](CIRCUIT_3D_ARCHITECTURE.md), [radio grants](TEAM_RADIO_ARCHITECTURE.md), and [implementation atlas](IMPLEMENTATION_ATLAS.md). The backend distinguishes historical results, simulated timing and authorization. The frontend uses committed replay state and marks approximate geometry. Driver and team identity is scoped to each cached weekend.
 
 **Remaining.** Standalone drivers, teams, championship and Pit Wall, broader authorized media and historical sessions, hardware performance, a scheduled backfill platform, Kafka evaluation, and new model validation remain open. No merge or deploy was authorized. The research results and negative findings described above are preserved.
+
+## Project Overdrive creative milestone
+
+`feat/overdrive-creative` begins at `cf29edd`. Tracklight is implemented across a visual home, drivers and teams, a full-stage spectator theater and an original circuit diorama. Replay, Engineer mode, telemetry and metadata use the existing data contracts. Race discovery and profiles cover Monza 2025, São Paulo 2024 and Monaco 2023. Real results and teammate comparisons are specific to each event. The 3D models illustrate replay positions, and all six camera modes act on presentation.
+
+The original reference collage was unavailable. Generated editorial illustrations and a generic helmet have explicit provenance. There is no physical circuit survey or verified video and the delivered browser benchmark uses software WebGL. See the [direction and baseline captures](OVERDRIVE_CREATIVE_DIRECTION.md) and the [review, actual recordings, commands and performance evidence](OVERDRIVE_VISUAL_REVIEW.md) before judging visual quality or extending the work.

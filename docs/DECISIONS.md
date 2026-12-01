@@ -404,3 +404,7 @@ Use racing red for actions and persistent selection, with green reserved for sem
 - Keep race results in a separate, validated cached artifact so a classification can differ from last on-track positions and data outages do not block replay. Archive entry availability still reflects pack presence. [Data platform](DATA_PLATFORM_ARCHITECTURE.md)
 - For media, validate a separately managed grant before attaching a playback URL. Require distribution rights covering the present unauthenticated local API. [Radio architecture](TEAM_RADIO_ARCHITECTURE.md)
 - Preserve driver source XY in the 3D scene and estimate only heading from nearby segments. Use a schematic, original vehicle and road treatment with a visible fidelity label. [Circuit architecture](CIRCUIT_3D_ARCHITECTURE.md)
+
+## Project Overdrive
+
+Choose Tracklight and preserve the separate Engineer mode. Use original editorial illustrations and a generic helmet treatment for driver identity. The scene uses the provider's trace and labeled illustrative materials, kerbs and scenery. Use standard materials, shared simplified car geometry and instanced scenery with an on-demand paused render loop. [Original studies and asset provenance](OVERDRIVE_CREATIVE_DIRECTION.md)

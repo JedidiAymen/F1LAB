@@ -353,3 +353,9 @@ A battle gap is the difference between two drivers’ source gaps to the leader,
 - **Cache request identity** is the stable hash of a provider endpoint and sorted query. It identifies the request independently of the content SHA-256, which fingerprints a particular retained response.
 - **Media grant** is a scoped, expiring operator assertion attached to a specific retained metadata record. A recording's existence and a permission to play it are separate facts.
 - **Close-pair interval** is a timed gap from one car to its immediate predecessor. The Race Theater suggestion uses adjacent positions and same-lap data as a conservative cue.
+
+## Overdrive
+
+- **Committed frame** is the historical replay state accepted by the existing controller. Camera movement reads that state independently of the replay transport.
+- **Schematic width** is the illustrative distance between the road edges in the normalized scene.
+- **Level of detail** is the choice between detailed and simplified meshes. Selected drivers receive detailed geometry, while the remaining moving field shares the simplified geometry.

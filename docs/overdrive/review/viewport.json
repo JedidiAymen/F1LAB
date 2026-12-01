@@ -1,0 +1,86 @@
+[
+  {
+    "width": 1440,
+    "height": 1000,
+    "screen": "homepage",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 1000,
+    "screen": "drivers",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 1000,
+    "screen": "teams",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 1000,
+    "screen": "profile",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 1000,
+    "screen": "theater",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 1000,
+    "screen": "camera-top",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 1000,
+    "screen": "camera-follow",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 1000,
+    "screen": "camera-chase",
+    "overflow": 0
+  },
+  {
+    "width": 1440,
+    "height": 1000,
+    "screen": "camera-battle",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "homepage",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "drivers",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "profile",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "theater",
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "camera-follow",
+    "overflow": 0
+  }
+]

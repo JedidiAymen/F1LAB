@@ -156,3 +156,9 @@ npm run test:e2e
 
 See [the three-session evidence](docs/REPLAY_GOLDEN_SESSIONS.md) for exact
 source/clock semantics, checks, screenshots and remaining limitations.
+
+## Project Overdrive
+
+The creative preview adds an illustrated race discovery homepage, a Grand Prix driver and team showcase, and a scene-first Race Theater. Monza 2025, São Paulo 2024 and Monaco 2023 use the existing historical replay packs. Driver profiles link to the selected weekend's replay and analysis. The 3D circuit uses provider geometry and positions with an explicitly labeled illustrative environment. Engineer mode remains available from the homepage and Race Theater.
+
+[Creative direction and assets](docs/OVERDRIVE_CREATIVE_DIRECTION.md) · [Screenshots, recordings and verification](docs/OVERDRIVE_VISUAL_REVIEW.md)

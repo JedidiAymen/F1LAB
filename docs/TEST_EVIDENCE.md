@@ -691,3 +691,7 @@ See [replay performance JSON](evidence/apex-phase-ii/replay-performance.json) an
 ### Visual review and captures
 
 The normal-motion capture completed 28 checks across six widths with zero horizontal document overflow and no caught browser exceptions. It recorded the full flow at 390 and 1440 px. The capture first failed on a mobile native select queried by label and subsequently on the zero-width SVG cursor queried by visibility. The final script uses the combobox role and waits for the cursor to attach. Visual review also caught an in-progress homepage fade, a scrolled theater capture, and stacked telemetry axis label collisions. The capture now waits for the homepage to settle, returns the theater to its top, and labels stack lanes above their axes. Mobile tables and telemetry disclose their local horizontal scrolling. After the map tools moved into the footer, a dedicated Monza test verified at 390 and 1440 px that the map and its controls end above the fixed transport. The final full Chromium run passed all 46 tests. [Capture evidence](APEX_PHASE_II.md#running-product-evidence)
+
+## Project Overdrive
+
+The [visual review](OVERDRIVE_VISUAL_REVIEW.md) records the commands, actual historical sessions, viewport and motion checks, Chrome rendering data, test counts, and remaining hardware and accessibility gaps.

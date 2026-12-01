@@ -533,3 +533,7 @@ Metadata-only scores on real published selections for Monza 2025, Monaco 2023 an
 - **Historical data inventory.** Real provider caches yielded 495 discovered sessions and three validated replay packs. The generated Parquet has nine rows, one each for replay, radio and telemetry per race. There are 288 metadata-only historical radio markers. Tests with generated audio or rights grants use test fixtures.
 - **Race classification ingest.** `.venv/bin/python -m f1_racelab.session.classification` published 60 cached result rows for three races, including null position and separate DNS, DNF and DSQ flags. This validates the reported event results path and supplies no season championship table.
 - **Models.** Phase II neither retrained nor re-scored the saved qualifying, race pace, Driver DNA, and overtake experiments. Their held-out metrics and negative results remain as recorded in the original studies.
+
+## Overdrive visual and rendering evaluation
+
+Three rendered concepts were compared on image composition, personalized driver identity and continuity with a spectator replay. Tracklight was selected. Browser animation-frame callback intervals are sampled at the same Monza lap 46 bookmark across 2D, 3D Orbit and 3D Follow. The measurement environment and interpretation are in the [visual review](OVERDRIVE_VISUAL_REVIEW.md).

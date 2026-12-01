@@ -6,7 +6,6 @@ test('the 3D follow camera uses the selected car and the committed replay clock'
   const clock = page.getByTestId('state-clock')
   await expect(clock).toHaveAttribute('data-seconds', '4055.629')
 
-  await page.getByRole('button', { name: 'Open 3D view' }).click()
   const circuit = page.locator('.circuit3d')
   const follow = circuit.getByRole('button', { name: 'Follow', exact: true })
   await follow.click()
