@@ -1477,3 +1477,7 @@ Source `cf29edd`, branch `feat/overdrive-creative`. The lead rendered and compar
 ### Overdrive owner feedback revision
 
 Source `72379e5`. Portraits sourced, optimized and verified 26 Creative Commons driver photos. Race Pages built and checked the archive and all three event guides. Radio built the listening deck, tested authorized fixtures, and checked actual metadata coverage. The lead refined the homepage, grid and constructors, integrated deep links, corrected overlapping timeline and map selection targets, added external podcast references and ran regression and production visual checks. [Review evidence](OVERDRIVE_VISUAL_REVIEW.md#owner-feedback-revision)
+
+### Event photography and motion revision
+
+Source `1c0ce0c`. Verified four source pages and reuse terms, replaced the generated event covers, and added per-placement photo credits. Implemented the GSAP homepage sequence, Motion selection and a distinct driver spotlight plus constructor detail layout. Captured desktop and mobile with normal motion. [Sources and design](OVERDRIVE_CREATIVE_DIRECTION.md#event-photography-and-motion-revision) · [Running evidence](OVERDRIVE_VISUAL_REVIEW.md#event-photography-and-motion-revision)

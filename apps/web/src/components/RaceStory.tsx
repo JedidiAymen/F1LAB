@@ -4,6 +4,8 @@ import { RaceClassification } from '@/components/RaceClassification'
 import { Link, useSearchParams } from 'react-router-dom'
 import { projectCircuit, type CircuitGeometry } from '@/lib/circuit-geometry'
 import { raceMoments, type RaceMoment } from '@/lib/race-story'
+import { racePhotos } from '@/lib/overdrive-race-photos'
+import { RacePhotoCredit } from './RacePhotoCredit'
 import './OverdriveRace.css'
 
 export type RaceCatalogEntry = {
@@ -23,10 +25,10 @@ type StoryManifest = Omit<Parameters<typeof raceMoments>[1], 'drivers'> & {
   drivers: WeekendDriver[]
 }
 
-const raceArt: Record<string, { image: string; theme: string; country: string }> = {
-  'monza-2025': { image: '/overdrive/monza.webp', theme: 'monza', country: 'Italy' },
-  'monaco-2023': { image: '/overdrive/monaco.webp', theme: 'monaco', country: 'Monaco' },
-  'brazil-2024': { image: '/overdrive/brazil.webp', theme: 'brazil', country: 'Brazil' },
+const raceArt: Record<string, { theme: string; country: string }> = {
+  'monza-2025': { theme: 'monza', country: 'Italy' },
+  'monaco-2023': { theme: 'monaco', country: 'Monaco' },
+  'brazil-2024': { theme: 'brazil', country: 'Brazil' },
 }
 
 function WeekendField({ drivers, slug, provider }: { drivers: WeekendDriver[]; slug: string; provider: string }) {
@@ -123,10 +125,11 @@ function RaceLedger({ sessions }: { sessions: RaceCatalogEntry[] }) {
   return <ul className="od-archive-races">
     {sessions.map((race) => {
       const art = raceArt[race.slug]
+      const photo = racePhotos[race.slug]
       const title = race.title.replace(`${race.season} `, '')
       return <li key={race.slug} data-theme={art?.theme} className="od-archive-race">
         <div className="od-archive-race-media">
-          {art && <img src={art.image} alt="" loading="lazy" />}
+          {photo && <img src={photo.image} alt="" loading="lazy" style={{ objectPosition: photo.position }} />}
           <span>Round {race.round} <b>{race.season}</b></span>
         </div>
         <div className="od-archive-race-copy">
@@ -135,6 +138,7 @@ function RaceLedger({ sessions }: { sessions: RaceCatalogEntry[] }) {
           {race.available
             ? <Link className="od-race-quiet-link" to={`/race/${race.slug}/watch`} aria-label={`Watch ${race.title}`}><Play size={14} fill="currentColor" aria-hidden="true" /> Watch replay</Link>
             : <span>Replay unavailable</span>}
+          {photo && <RacePhotoCredit className="od-archive-photo-credit" photo={photo} />}
         </div>
       </li>
     })}
@@ -183,6 +187,7 @@ export function RaceStory({ race, hideSpoilers, toggleSpoilers }: {
   const data = useStoryManifest(race.available ? race.slug : undefined)
   const moments = data?.manifest ? raceMoments(race.slug, data.manifest) : []
   const art = raceArt[race.slug]
+  const photo = racePhotos[race.slug]
   const showMonzaStory = !hideSpoilers && race.slug === 'monza-2025'
   const watchPath = `/race/${race.slug}/watch`
   return <main className="od-race-page od-race-story" data-theme={art?.theme}>
@@ -193,7 +198,7 @@ export function RaceStory({ race, hideSpoilers, toggleSpoilers }: {
     </header>
     <div className="od-race-opening">
       <div className="od-race-cover">
-        {art && <img className="od-race-hero-art" src={art.image} alt="" fetchPriority="high" />}
+        {photo && <img className="od-race-hero-art" src={photo.image} alt={photo.caption} style={{ objectPosition: photo.position }} fetchPriority="high" />}
         <div className="od-race-cover-copy">
           <p>{race.title}</p>
           <h1>{showMonzaStory ? <>One stop. <br />Three contenders.</> : <>{race.display_name} <br />{race.season}</>}</h1>
@@ -201,7 +206,7 @@ export function RaceStory({ race, hideSpoilers, toggleSpoilers }: {
           {race.available && <Link className="od-race-watch" to={watchPath}><Play size={17} fill="currentColor" aria-hidden="true" /> Play from start</Link>}
           {!race.available && <p>Replay unavailable</p>}
         </div>
-        {art && <small className="od-race-image-credit">Original racing illustration</small>}
+        {photo && <RacePhotoCredit className="od-race-image-credit" photo={photo} />}
       </div>
       <CircuitCover geometry={data?.manifest?.geometry} name={race.display_name} circuit={race.circuit} round={race.round} laps={data?.manifest?.scheduled_laps} />
     </div>

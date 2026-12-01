@@ -101,3 +101,19 @@ Radio Center has a chronological listening queue, previous and next authorized c
 Verification used the local production preview. Build and lint passed. All 57 Chromium browser tests and 33 web unit tests passed. Python recorded 290 passes and 11 skips for absent optional dependencies, with the same package environment and the same skip set as the previous checkpoint. The latest browser suite covers the 390px grouped timeline menu seeking to 215 seconds, a stationary 3D view selecting car 5 at 4055.629 seconds, radio navigation and spoiler gating, constructor filtering and attribution, and the three race guide links. Desktop and mobile captures had no horizontal overflow. The earlier accelerated GPU verification gap is still open.
 
 For a local check, open `/race/monza-2025/watch?view=2d` on the production preview, activate the first grouped marker, and choose “GREEN LIGHT - PIT EXIT OPEN.” Open Radio Center from the same view and compare the committed clock before and after. The portrait coverage check resolves each replay manifest's driver acronyms against the local attribution manifest.
+
+## Event photography and motion revision
+
+Chromium captures show the new event photos, driver spotlight and expanded constructor pair. The video shows the normal-motion GSAP opening and scroll, Motion weekend photo changes, spotlight selection and navigation into the driver and constructor views.
+
+| Surface | Desktop | Mobile |
+| --- | --- | --- |
+| Homepage and race selection | [Homepage](overdrive/photography/homepage-1440.jpg) · [Race picker](overdrive/photography/race-picker-1440.jpg) | [Homepage](overdrive/photography/homepage-390.jpg) · [Race picker](overdrive/photography/race-picker-390.jpg) |
+| Drivers | [Spotlight](overdrive/photography/drivers-1440.jpg) · [Profile](overdrive/photography/profile-1440.jpg) | [Spotlight](overdrive/photography/drivers-390.jpg) · [Profile](overdrive/photography/profile-390.jpg) |
+| Constructor lineup | [Desktop](overdrive/photography/constructors-1440.jpg) | [Mobile](overdrive/photography/constructors-390.jpg) |
+| Race guides | [Monza](overdrive/photography/monza-2025-1440.jpg) · [Monaco](overdrive/photography/monaco-2023-1440.jpg) · [São Paulo](overdrive/photography/brazil-2024-1440.jpg) | [Monza](overdrive/photography/monza-2025-390.jpg) · [Monaco](overdrive/photography/monaco-2023-390.jpg) · [São Paulo](overdrive/photography/brazil-2024-390.jpg) |
+| Normal-motion recording | [Desktop](overdrive/photography/journey-1440.mp4) | [Mobile](overdrive/photography/journey-390.mp4) |
+
+Reproduce from the local production preview with `F1LAB_REVIEW_URL=http://127.0.0.1:5208 node apps/web/scripts/capture-overdrive-photography.cjs /tmp/f1lab-photo-motion`. Photography is served locally, and the GSAP module is loaded with the homepage route. All animation is suppressed under the reduced-motion preference. [Photo and license details](OVERDRIVE_CREATIVE_DIRECTION.md#event-photography-and-motion-revision)
+
+The production build, lint, 33 web unit tests, and 58 Chromium browser tests passed. The normal-motion test observed an actual scroll-driven transform and activated the spotlight from the keyboard. The driver index and constructor detail fit 360, 390, 768, 1280, 1440 and 1920 pixels in a separate layout check. The production homepage chunk is approximately 48 KB compressed, with the entry chunk at approximately 168 KB compressed. Vite reports the existing entry and 3D minified size warning.

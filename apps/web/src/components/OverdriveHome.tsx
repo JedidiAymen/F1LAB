@@ -1,18 +1,21 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowDown, ArrowRight, ArrowUpRight, Play, Radio } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { projectCircuit, type CircuitGeometry } from '@/lib/circuit-geometry'
 import { readBookmark } from '@/lib/apex-replay'
 import { driverPortraits } from '@/lib/overdrive-portraits'
 import type { RaceCatalogEntry } from './RaceStory'
-import './OverdriveHome.css'
+import { openingPhoto, racePhotos } from '@/lib/overdrive-race-photos'
+import { RacePhotoCredit } from './RacePhotoCredit'
+import { useOverdriveOpening } from './useOverdriveOpening'
 
-const art: Record<string, { image: string; country: string; line: string; color: string }> = {
-  'monza-2025': { image: '/overdrive/monza.webp', country: 'Italy', line: 'The long way down.', color: '#dfff45' },
-  'monaco-2023': { image: '/overdrive/monaco.webp', country: 'Monaco', line: 'Inches from the wall.', color: '#b4c7ff' },
-  'brazil-2024': { image: '/overdrive/brazil.webp', country: 'Brazil', line: 'On the edge of grip.', color: '#ffc389' },
+const art: Record<string, { country: string; line: string; color: string }> = {
+  'monza-2025': { country: 'Italy', line: 'The long way down.', color: '#dfff45' },
+  'monaco-2023': { country: 'Monaco', line: 'Inches from the wall.', color: '#b4c7ff' },
+  'brazil-2024': { country: 'Brazil', line: 'On the edge of grip.', color: '#ffc389' },
 }
-const fallbackArt = { image: '/apex-cover.webp', country: '', line: 'Race weekend', color: '#dfff45' }
+const fallbackArt = { country: '', line: 'Race weekend', color: '#dfff45' }
 
 type Driver = { driver_id: string; number: number; acronym: string; name: string; team: string; team_color: string }
 type Manifest = { geometry: CircuitGeometry; drivers: Driver[]; scheduled_laps: number }
@@ -65,6 +68,9 @@ function BookmarkTime({ seconds }: { seconds: number }) {
 }
 
 export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: RaceCatalogEntry[]; failed: boolean; hideSpoilers: boolean }) {
+  const scope = useRef<HTMLDivElement>(null)
+  useOverdriveOpening(scope)
+  const reduced = useReducedMotion()
   const [selection, setSelection] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const races = [...sessions].sort((a, b) => b.season - a.season || a.round - b.round)
@@ -72,6 +78,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
   const selected = races.find(race => race.slug === selection) ?? feature ?? races[0]
   const preview = races.find(race => race.slug === hovered) ?? selected
   const design = preview ? art[preview.slug] ?? fallbackArt : fallbackArt
+  const previewPhoto = preview ? racePhotos[preview.slug] : undefined
   const manifest = usePreview(preview?.available ? preview.slug : undefined)
   const projection = manifest ? projectCircuit(manifest.geometry, 240, 135) : null
   const roster = manifest?.drivers.slice(0, 6)
@@ -80,7 +87,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
   const bookmark = readBookmark()
   const resume = races.find(race => race.slug === bookmark?.slug && race.available)
 
-  return <div className="overdrive-home">
+  return <div ref={scope} className="overdrive-home">
     <header className="overdrive-nav">
       <Link className="overdrive-wordmark" to="/" aria-label="F1LAB home">F1<span>LAB</span></Link>
       <nav aria-label="Overdrive navigation">
@@ -92,7 +99,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
     </header>
     <main>
       <section className="od-opening" aria-labelledby="od-title">
-        <div className="od-opening-image"><img src="/overdrive/hero.webp" alt="" fetchPriority="high" /></div>
+        <div className="od-opening-image"><img src={openingPhoto.image} alt={openingPhoto.caption} fetchPriority="high" /></div>
         <div className="od-hero-stripe" aria-hidden="true" />
         <div className="od-opening-copy">
           <p className="od-kicker">F1LAB / Race replay</p>
@@ -102,7 +109,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
             <Link className="od-hero-radio" to={`/race/${feature.slug}/watch?radio=1`}><Radio size={18} aria-hidden /> Team radio</Link>
           </div>}
         </div>
-        <div className="od-image-credit">Original racing illustration</div>
+        <RacePhotoCredit className="od-image-credit" photo={openingPhoto} />
         <a className="od-down" href="#grand-prix" aria-label="Discover race weekends"><ArrowDown size={20} aria-hidden /></a>
       </section>
       {resume && bookmark && <aside className="od-resume" aria-label="Continue watching">
@@ -118,17 +125,28 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
         {!failed && !preview && <p role="status">Loading race weekends…</p>}
         {preview && <div className="od-race-picker" style={{ '--race-accent': design.color } as CSSProperties}>
           <div className="od-race-list" aria-label="Race weekends">
-            {races.map(race => <button type="button" key={race.slug} aria-pressed={selected?.slug === race.slug}
+            <LayoutGroup id="weekend-selector">{races.map(race => <button type="button" key={race.slug} aria-pressed={selected?.slug === race.slug}
               onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(race.slug) }}
               onPointerLeave={() => setHovered(null)}
               onClick={() => { setHovered(null); setSelection(race.slug) }}>
+              {preview.slug === race.slug && <motion.i layoutId="weekend-selection" className="od-race-selection" aria-hidden
+                transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 31 }} />}
               <span>{race.season}</span><strong>{race.display_name}</strong><small>{art[race.slug]?.country ?? race.circuit}</small><ArrowRight size={17} aria-hidden />
-            </button>)}
+            </button>)}</LayoutGroup>
           </div>
-          <article className="od-race-preview" key={preview.slug} aria-label={preview.title}>
-            <img src={design.image} alt="" loading="lazy" />
-            {projection && <svg viewBox="0 0 240 135" role="img" aria-label={`${preview.display_name} circuit outline`}><path pathLength="1" d={projection.path} /></svg>}
-            <div className="od-race-copy">
+          <article className="od-race-preview" aria-label={preview.title}>
+            <AnimatePresence initial={false}>
+              {previewPhoto && <motion.img key={previewPhoto.image} src={previewPhoto.image} alt="" loading="lazy"
+                style={{ objectPosition: previewPhoto.position }}
+                initial={reduced ? false : { x: '10%', scale: 1.11, opacity: .36 }}
+                animate={{ x: 0, scale: 1, opacity: 1 }}
+                exit={reduced ? { opacity: 0 } : { x: '-6%', scale: 1.04, opacity: 0 }}
+                transition={{ duration: reduced ? 0 : .5, ease: [.22, 1, .36, 1] }} />}
+            </AnimatePresence>
+            {projection && <svg key={preview.slug} viewBox="0 0 240 135" role="img" aria-label={`${preview.display_name} circuit outline`}><path pathLength="1" d={projection.path} /></svg>}
+            <motion.div key={preview.slug} className="od-race-copy"
+              initial={reduced ? false : { y: 20, opacity: .45 }} animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: reduced ? 0 : .43, ease: [.22, 1, .36, 1] }}>
               <p>{preview.title} · Round {preview.round}{manifest ? ` · ${manifest.scheduled_laps} scheduled laps` : ''}</p>
               <h3>{design.line}</h3>
               <span>{preview.available ? 'Replay available' : 'Replay pack unavailable'}</span>
@@ -136,16 +154,20 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
                 <Link className="od-action" to={`/race/${preview.slug}/watch`} aria-label={`Watch ${preview.title}`}>Watch replay <Play size={15} fill="currentColor" aria-hidden /></Link>
                 <Link to={`/race/${preview.slug}`}>Race story <ArrowUpRight size={14} aria-hidden /></Link>
               </div>}
-            </div>
+            </motion.div>
+            {previewPhoto && <RacePhotoCredit className="od-picker-credit" photo={previewPhoto} />}
           </article>
         </div>}
       </section>
       {preview?.available && <section className="od-grid-teaser" aria-labelledby="od-grid-title">
         <div className="od-section-head"><div><p>{preview.title}</p><h2 id="od-grid-title">MEET THE GRID</h2></div><Link to={`/grid/${preview.slug}`} viewTransition>All drivers <ArrowUpRight size={17} aria-hidden /></Link></div>
-        {roster && <ul>{roster.map(driver => {
+        {roster && <ul>{roster.map((driver, index) => {
           const result = results.find(entry => entry.driver_number === driver.number)
           const photo = driverPortraits[driver.acronym]
-          return <li key={driver.driver_id} style={{ '--driver-tint': /^[0-9a-f]{6}$/i.test(driver.team_color) ? `#${driver.team_color}` : '#bec4bc' } as CSSProperties}>
+          return <motion.li key={driver.driver_id} initial={reduced ? false : { y: 32, opacity: .45 }}
+            whileInView={{ y: 0, opacity: 1 }} viewport={{ once: true, amount: .22 }}
+            transition={{ duration: reduced ? 0 : .48, delay: reduced ? 0 : index * .065, ease: [.22, 1, .36, 1] }}
+            style={{ '--driver-tint': /^[0-9a-f]{6}$/i.test(driver.team_color) ? `#${driver.team_color}` : '#bec4bc' } as CSSProperties}>
             <Link to={`/grid/${preview.slug}/${driver.driver_id}`} viewTransition>
               <b aria-hidden>{driver.number}</b>
               {photo && <img src={photo.src} alt="" loading="lazy" decoding="async" />}
@@ -153,7 +175,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
                 {result?.position != null && <small className="od-roster-stat">P{result.position}{result.points != null ? ` · ${result.points} pts` : ''}</small>}
               </span>
             </Link>
-          </li>
+          </motion.li>
         })}</ul>}
         {roster && <Link className="od-credit-link" to={`/grid/${preview.slug}#portrait-credits`}>Driver photo credits</Link>}
       </section>}

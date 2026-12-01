@@ -44,3 +44,22 @@ test('Overdrive layouts fit six viewport widths with reduced motion', async ({ p
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
 })
+
+test('normal motion includes scroll-driven depth and an interactive driver spotlight', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const scene = page.locator('.od-opening-image')
+  await expect(scene).toBeVisible()
+  await expect(page.getByRole('link', { name: /Max Verstappen at Monza, 2025 practice/ })).toBeVisible()
+  const initial = await scene.evaluate(element => getComputedStyle(element).transform)
+  await page.evaluate(() => window.scrollTo(0, 350))
+  await expect.poll(() => scene.evaluate(element => getComputedStyle(element).transform)).not.toBe(initial)
+
+  await page.goto('/grid/monza-2025')
+  const spotlight = page.getByRole('region', { name: 'Featured drivers' })
+  const norris = spotlight.getByRole('button', { name: /Feature Lando Norris/i })
+  await norris.press('Enter')
+  await expect(norris).toHaveAttribute('aria-pressed', 'true')
+  await expect(spotlight.getByRole('heading', { name: /Lando Norris/i })).toBeVisible()
+  await expect(spotlight.getByRole('link', { name: 'Driver profile' })).toHaveAttribute('href', '/grid/monza-2025/4')
+})

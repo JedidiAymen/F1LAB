@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { BrowserRouter, Link, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { RaceStory, SeasonArchive, type RaceCatalogEntry as CatalogEntry } from '@/components/RaceStory'
-import { OverdriveHome } from '@/components/OverdriveHome'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { ApexBrand } from '@/components/ApexBrand'
@@ -13,7 +12,9 @@ import '@fontsource-variable/geist-mono'
 import './App.css'
 import './FanRace.css'
 import './Apex.css'
+import './components/OverdriveHome.css'
 
+const OverdriveHome = lazy(() => import('@/components/OverdriveHome').then(module => ({ default: module.OverdriveHome })))
 const OverdriveGrid = lazy(() => import('@/components/OverdriveGrid').then(module => ({ default: module.OverdriveGrid })))
 
 const ReplayWorkspace = lazy(() => import('@/components/ReplayWorkspace').then((module) => ({ default: module.ReplayWorkspace })))
@@ -163,7 +164,9 @@ function FanRoutes() {
     try { localStorage.setItem('f1lab-hide-spoilers', String(next)) } catch { /* in-memory preference still applies */ }
   }
   return <Routes>
-    <Route path="/" element={<OverdriveHome sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} />} />
+    <Route path="/" element={<Suspense fallback={<p className="apex-loading" role="status">Opening race library…</p>}>
+      <OverdriveHome sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} />
+    </Suspense>} />
     <Route path="/grid/:slug?/:driver?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the grid…</p>}>
       <OverdriveGrid sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} />
     </Suspense>} />

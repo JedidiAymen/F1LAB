@@ -699,3 +699,7 @@ The [visual review](OVERDRIVE_VISUAL_REVIEW.md) records the commands, actual his
 ### Overdrive owner feedback revision
 
 See the [updated verification, radio coverage and running captures](OVERDRIVE_VISUAL_REVIEW.md#owner-feedback-revision). The browser tests distinguish actual recorded timing and metadata from synthetic WAV playback fixtures.
+
+### Event photography and motion revision
+
+58 Chromium browser tests and 33 web unit tests passed. Build and lint passed. The [photography and motion evidence](OVERDRIVE_VISUAL_REVIEW.md#event-photography-and-motion-revision) includes normal-motion recordings, site captures, and source attributions.

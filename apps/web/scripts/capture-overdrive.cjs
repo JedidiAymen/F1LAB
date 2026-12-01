@@ -34,13 +34,14 @@ async function capture() {
         await page.getByRole('link', { name: 'Explore Monza 2025' }).waitFor()
         await page.locator('.od-opening-image img').evaluate(image => image.decode())
         await page.locator('.od-roster-stat').first().waitFor()
-        await page.locator('.od-opening-image img').evaluate(image => Promise.all(image.getAnimations().map(animation => animation.finished)))
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.od-opening-image')).clipPath === 'none')
         await shot('homepage', true)
         if (width === 1440) {
           for (const [name, screen] of [['Monaco', 'monaco'], ['São Paulo', 'brazil']]) {
             const picker = page.locator('.od-race-picker')
             await picker.getByRole('button', { name: new RegExp(name, 'i') }).click()
             await picker.locator('article svg[role="img"]').waitFor()
+            await picker.locator('article img').nth(1).waitFor({ state: 'detached' })
             await picker.locator('article img').evaluate(image => image.decode())
             await picker.locator('article').evaluate(article =>
               Promise.all(article.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {}))))

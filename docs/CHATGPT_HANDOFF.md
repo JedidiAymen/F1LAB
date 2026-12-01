@@ -1081,3 +1081,7 @@ The original reference collage was unavailable. Generated editorial illustration
 ### Overdrive owner feedback revision
 
 Starts at `72379e5` on `feat/overdrive-creative`. Archive and all three Grand Prix guides have race-specific artwork, circuit context and chapter links. The homepage and gallery add staged motion and credited portraits for every historical roster identity. The constructor view groups real teammates and totals the selected race's recorded driver points where available. Replay markers provide exact-time event disambiguation, while map selection preserves the replay clock. Radio Center adds a listening queue and official publisher links to the three race debriefs. The historical team-radio feeds provide metadata and currently have zero authorized recordings. [Evidence and reproduction](OVERDRIVE_VISUAL_REVIEW.md#owner-feedback-revision)
+
+### Event photography and motion revision
+
+Source `1c0ce0c` on `feat/overdrive-creative`. Real licensed weekend photos now supply the homepage, archive, picker, and race guides. GSAP handles the homepage reveal and scroll depth with Motion handling interactive selection. The driver index has a keyboard-selectable spotlight using the already cleared portraits. The constructor detail shows the expanded team pair and race points. [Current evidence](OVERDRIVE_VISUAL_REVIEW.md#event-photography-and-motion-revision)

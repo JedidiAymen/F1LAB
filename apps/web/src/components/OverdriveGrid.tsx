@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Play, Star } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { z } from 'zod'
 import type { RaceCatalogEntry } from '@/components/RaceStory'
 import { readFavorite, saveFavorite } from '@/lib/apex-replay'
@@ -112,7 +113,7 @@ function DriverCard({ driver, slug, result, favorite, onFavorite }: {
 }) {
   const [first, surname] = nameParts(driver.name)
   return <li className="overdrive-driver-card" style={teamTone(driver)}>
-    <Link className="overdrive-driver-link" to={`/grid/${slug}/${encodeURIComponent(driver.driver_id)}`} viewTransition aria-label={`View ${driver.name}, number ${driver.number}`}>
+    <Link className="overdrive-driver-link" to={`/grid/${slug}/${encodeURIComponent(driver.driver_id)}`} aria-label={`View ${driver.name}, number ${driver.number}`}>
       <DriverArtwork driver={driver} />
       <div className="overdrive-driver-caption">
         <span>{first || driver.team}</span>
@@ -126,6 +127,50 @@ function DriverCard({ driver, slug, result, favorite, onFavorite }: {
   </li>
 }
 
+function DriverSpotlight({ drivers, race, classification, favorite }: {
+  drivers: Driver[]
+  race: RaceCatalogEntry
+  classification: Classification | null | undefined
+  favorite: string | null
+}) {
+  const [choice, setChoice] = useState<string>()
+  const reduced = useReducedMotion()
+  const shortlist = drivers.slice(0, 4)
+  const followed = drivers.find(driver => driver.driver_id === favorite)
+  if (followed && !shortlist.includes(followed)) shortlist.push(followed)
+  const featured = shortlist.find(driver => driver.driver_id === choice) ?? followed ?? shortlist[0]
+  const photo = driverPortraits[featured.acronym]
+  const result = classification?.results.find(row => row.driver_number === featured.number)
+  return <section className="overdrive-spotlight" aria-label="Featured drivers" style={teamTone(featured)}>
+    <div className="overdrive-spotlight-stage">
+      <AnimatePresence initial={false}>
+        {photo && <motion.img key={photo.src} src={photo.src} alt="" decoding="async"
+          initial={reduced ? false : { x: '7%', scale: 1.07, opacity: 0 }} animate={{ x: 0, scale: 1, opacity: 1 }}
+          exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .48, ease: [.22, 1, .36, 1] }} />}
+      </AnimatePresence>
+      <motion.div key={featured.driver_id} className="overdrive-spotlight-copy"
+        initial={reduced ? false : { y: 20, opacity: .25 }} animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: reduced ? 0 : .4, ease: [.22, 1, .36, 1] }}>
+        <p>{featured.team}{result && ` · ${finish(result)}`}</p>
+        <h2>{featured.name}</h2>
+        <Link to={`/grid/${race.slug}/${featured.driver_id}`}>Driver profile <ArrowUpRight size={16} aria-hidden /></Link>
+      </motion.div>
+      <span className="overdrive-spotlight-number" aria-hidden>{featured.number}</span>
+    </div>
+    <div className="overdrive-spotlight-switch" role="group" aria-label="Choose featured driver">
+      <LayoutGroup id="featured-driver">
+        {shortlist.map(driver => <button type="button" key={driver.driver_id}
+          aria-label={`Feature ${driver.name}`} aria-pressed={featured.driver_id === driver.driver_id}
+          onClick={() => setChoice(driver.driver_id)}>
+          {featured.driver_id === driver.driver_id && <motion.i layoutId="driver-selection" aria-hidden
+            transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 410, damping: 29 }} />}
+          <span>{driver.number}</span><strong>{driver.acronym}</strong>
+        </button>)}
+      </LayoutGroup>
+    </div>
+  </section>
+}
+
 function DriverProfile({ driver, drivers, race, classification, hideSpoilers, favorite, onFavorite }: {
   driver: Driver
   drivers: Driver[]
@@ -136,6 +181,7 @@ function DriverProfile({ driver, drivers, race, classification, hideSpoilers, fa
   onFavorite: () => void
 }) {
   const [first, surname] = nameParts(driver.name)
+  const reduced = useReducedMotion()
   const portrait = driverPortraits[driver.acronym]
   const result = classification?.results.find(row => row.driver_number === driver.number)
   const teammates = drivers.filter(row => !!driver.team && row.team === driver.team && row.driver_id !== driver.driver_id)
@@ -147,11 +193,13 @@ function DriverProfile({ driver, drivers, race, classification, hideSpoilers, fa
       <DriverArtwork driver={driver} profile />
       <div className="overdrive-driver-profile-inner">
         <Link className="overdrive-profile-back" to={`/grid/${race.slug}`}><ArrowLeft size={17} aria-hidden="true" /> Back to grid</Link>
-        <div className="overdrive-driver-hero-copy">
+        <motion.div className="overdrive-driver-hero-copy"
+          initial={reduced ? false : { x: -32, opacity: .35 }} animate={{ x: 0, opacity: 1 }}
+          transition={{ duration: reduced ? 0 : .56, ease: [.22, 1, .36, 1] }}>
           <p>{driver.team || 'Team unavailable'} <span className="overdrive-profile-number">#{driver.number}</span></p>
           <h1 id="driver-profile-name">{first && <span>{first}</span>}{surname}</h1>
           <p className="overdrive-profile-race">{race.title}</p>
-        </div>
+        </motion.div>
         <div className="overdrive-driver-actions">
           <Link className="overdrive-grid-action" to={watch} viewTransition><Play size={18} fill="currentColor" aria-hidden="true" /> Follow in Race Theater</Link>
           <FavoriteButton driver={driver} active={favorite} onClick={onFavorite} />
@@ -160,7 +208,7 @@ function DriverProfile({ driver, drivers, race, classification, hideSpoilers, fa
     </section>
     <div className="overdrive-profile-content">
       <nav className="overdrive-neighbours" aria-label="Other drivers">
-        {adjacent.map((entry, offset) => entry && entry !== driver && <Link key={offset} viewTransition to={`/grid/${race.slug}/${encodeURIComponent(entry.driver_id)}`}>
+        {adjacent.map((entry, offset) => entry && entry !== driver && <Link key={offset} to={`/grid/${race.slug}/${encodeURIComponent(entry.driver_id)}`}>
           {!offset && <ArrowLeft size={17} aria-hidden="true" />}<span><small>{offset ? 'Next driver' : 'Previous driver'}</small>{entry.name}</span>{!!offset && <ArrowRight size={17} aria-hidden="true" />}
         </Link>)}
       </nav>
@@ -286,7 +334,8 @@ export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false, 
             {constructors && filteredTeam && <Link className="overdrive-all-constructors" to={`/constructors/${race!.slug}`} viewTransition>
               <ArrowLeft size={17} aria-hidden="true" /> All constructors
             </Link>}
-            {constructors ? <div className="overdrive-constructor-grid">
+            {!constructors && !teamView && race && <DriverSpotlight key={race.slug} drivers={drivers} race={race} classification={classification} favorite={favorite} />}
+            {constructors ? <div className="overdrive-constructor-grid" data-filtered={Boolean(filteredTeam)}>
               {[...teams].filter(([team]) => !filteredTeam || team === filteredTeam).map(([team, members]) => {
                 const scores = members.map(member => classification?.results.find(result => result.driver_number === member.number)?.points)
                 const points = scores.every(score => score != null) ? scores.reduce<number>((total, score) => total + (score ?? 0), 0) : null
@@ -299,9 +348,9 @@ export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false, 
                     const portrait = driverPortraits[member.acronym]
                     const result = classification?.results.find(row => row.driver_number === member.number)
                     return <li key={member.driver_id}>
-                      <Link to={`/grid/${race!.slug}/${member.driver_id}`} viewTransition>
+                      <Link to={`/grid/${race!.slug}/${member.driver_id}`}>
                         <img src={portrait?.src ?? helmet} alt="" loading="lazy" decoding="async" />
-                        <span><b>#{member.number}</b> {member.name}{result && <small>{finish(result)}</small>}</span>
+                        <span><b>#{member.number}</b> {member.name}{result && <small>{finish(result)}{result.points != null ? ` · ${result.points} pts` : ''}</small>}</span>
                         <ArrowUpRight size={17} aria-hidden="true" />
                       </Link>
                     </li>

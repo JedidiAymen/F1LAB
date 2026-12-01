@@ -217,3 +217,5 @@
 @media (prefers-reduced-motion: reduce) {
   .od-race-page *, .od-race-page *::before, .od-race-page *::after { animation: none !important; transition: none !important; }
 }
+.od-race-image-credit a,.od-archive-photo-credit a { text-decoration: underline; text-underline-offset: 2px; }
+.od-archive-photo-credit { display: block; margin-top: 9px; font-size: .67rem; }

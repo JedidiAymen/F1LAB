@@ -23,7 +23,9 @@ Porsche's anniversary campaign uses color and photography to give individual des
 - Driver cards use recognizable team color and repeated numbers. The helmet is an original generic illustration and the car number and race information come from the selected event.
 - Theater transitions concern camera and overlay presentation. The existing replay clock and committed frames remain the source of historical time. The car graphics and surroundings illustrate those frames.
 
-## Image provenance
+## Original concept image provenance
+
+This section describes the first creative checkpoint. The current fan pages use the licensed event photographs listed below.
 
 | Asset | Origin | Use |
 | --- | --- | --- |
@@ -42,3 +44,16 @@ The second pass uses a full-bleed car image, two masked title lines, a timed dia
 Archive and the three event routes use the same editorial type and original event-specific car artwork. The new Constructors page pairs the recorded driver lineups with race results and links each driver back to their profile. The original generic helmet remains the fallback for any future entry without a cleared photo.
 
 All 26 distinct driver identities in the three current replay rosters have real photographs, distributed as 26 local WebP files totaling about 1.06 MB. Each source page, author, Creative Commons license, original image caption, and modifications are recorded in the [photo manifest](../apps/web/public/overdrive/portraits/ATTRIBUTION.json) and exposed in the gallery and profiles. Photos were taken at various events and can show uniforms from another season.
+
+## Event photography and motion revision
+
+The production homepage, race picker, archive and Grand Prix guides use photographs from the represented weekends. The shots were resized, compressed to WebP, and framed for their containers. The in-product credit links to its source and reuse terms. The Monaco derivative remains under CC BY-SA 4.0. Its harbour view documents the event atmosphere. The two Monza shots show practice and qualifying, and the São Paulo shot shows the race. These photo uses preserve the dates and subjects documented by their photographers.
+
+| Placement | Photographer | License and source |
+| --- | --- | --- |
+| Homepage opening | Eustace Bagge | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) · [Max Verstappen in Monza practice, 6 September 2025](https://commons.wikimedia.org/wiki/File:Max_Verstappen_2025_Italian_Grand_Prix_FP3.jpg) |
+| Monza cover | Eustace Bagge | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) · [Lando Norris in Monza qualifying, 6 September 2025](https://commons.wikimedia.org/wiki/File:Lando_Norris_2025_Italian_Grand_Prix_qualifying.jpg) |
+| Monaco cover | Gabriel Hutchinson Photography | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) · [Monaco harbour on Grand Prix day, 28 May 2023](https://commons.wikimedia.org/wiki/File:Monaco_F1_2023.jpg) |
+| São Paulo cover | Jonathan Borba | [Pexels License](https://www.pexels.com/license/) · [Ferrari at Interlagos, 3 November 2024](https://www.pexels.com/photo/rainy-formula-1-race-at-interlagos-circuit-29276547/) |
+
+M-Sport's Dakar feature uses a vehicle-led introduction and scroll chapters, while Aston Martin's site brings editorial photography and related destinations together. M-Sport informed how the opening hands off to scrolling, and Aston Martin informed the transition from the driver's portrait to their story. F1LAB uses a diagonal image reveal, typography stagger and scroll depth from GSAP, with ordinary scrolling and immediate links. Motion animates the moving selection rule, cross-transition between race photos, gallery arrival and interactive driver spotlight. Constructor details pair the two recorded entrants in one enlarged panel and show the points recorded for each when available. [M-Sport Raptor](https://www.msport-raptor.com/) · [Ryze case note](https://www.ryzeagency.co.uk/news/ryze-wins-site-of-the-day-at-awwwards-for-m-sport-raptor-website/) · [Aston Martin F1](https://www.astonmartinf1.com/en-GB) · [Motion LayoutGroup](https://motion.dev/docs/react-layout-group) · [GSAP matchMedia](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()/)
