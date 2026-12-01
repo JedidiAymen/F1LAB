@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Play, Star } from 'lucide-react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import type { RaceCatalogEntry } from '@/components/RaceStory'
 import { readFavorite, saveFavorite } from '@/lib/apex-replay'
+import { driverPortraits, type DriverPortrait } from '@/lib/overdrive-portraits'
 import './OverdriveGrid.css'
 
 const helmet = '/overdrive/driver-helmet.webp'
@@ -82,11 +83,18 @@ function nameParts(name: string) {
 }
 
 function DriverArtwork({ driver, profile = false }: { driver: Driver; profile?: boolean }) {
-  return <div className="overdrive-driver-art" aria-hidden="true">
+  const portrait = driverPortraits[driver.acronym]
+  return <div className="overdrive-driver-art" data-photograph={Boolean(portrait)} aria-hidden="true">
     <span className="overdrive-driver-number" style={{ viewTransitionName: `driver-number-${driver.number}` }}>{driver.number}</span>
-    <img src={helmet} width="511" height="553" alt="" loading={profile ? 'eager' : 'lazy'} decoding="async" />
+    <img src={portrait?.src ?? helmet} alt="" loading={profile ? 'eager' : 'lazy'} decoding="async" />
     <span className="overdrive-driver-acronym">{driver.acronym}</span>
   </div>
+}
+
+function PortraitCredit({ photo }: { photo: DriverPortrait }) {
+  return <span>
+    <a href={photo.source}>{photo.caption}</a> by {photo.author}. <a href={photo.licenseUrl}>{photo.license}</a>. {photo.modifications}
+  </span>
 }
 
 function FavoriteButton({ driver, active, onClick }: { driver: Driver; active: boolean; onClick: () => void }) {
@@ -128,6 +136,7 @@ function DriverProfile({ driver, drivers, race, classification, hideSpoilers, fa
   onFavorite: () => void
 }) {
   const [first, surname] = nameParts(driver.name)
+  const portrait = driverPortraits[driver.acronym]
   const result = classification?.results.find(row => row.driver_number === driver.number)
   const teammates = drivers.filter(row => !!driver.team && row.team === driver.team && row.driver_id !== driver.driver_id)
   const index = drivers.indexOf(driver)
@@ -169,6 +178,7 @@ function DriverProfile({ driver, drivers, race, classification, hideSpoilers, fa
           <div className="overdrive-profile-links">
             <Link to={`/race-control?session=${race.slug}&view=telemetry`}>Compare race telemetry <ArrowUpRight size={15} aria-hidden="true" /></Link>
             <Link to={`/race/${race.slug}`}>Explore Grand Prix <ArrowUpRight size={15} aria-hidden="true" /></Link>
+            <Link to={`/constructors/${race.slug}?team=${encodeURIComponent(driver.team)}`}>View constructor <ArrowUpRight size={15} aria-hidden="true" /></Link>
           </div>
         </section>
         <section aria-labelledby="team-comparison">
@@ -186,15 +196,19 @@ function DriverProfile({ driver, drivers, race, classification, hideSpoilers, fa
           </ul>}
         </section>
       </div>
-      {classification && <p className="overdrive-grid-source">Race results from {classification.source}. Helmet artwork is illustrative.</p>}
+      <p className="overdrive-grid-source">
+        {classification && <>Race results from {classification.source}. </>}
+        {portrait ? <PortraitCredit photo={portrait} /> : 'Generic helmet illustration.'}
+      </p>
     </div>
   </>
 }
 
-export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false }: {
+export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false, constructors = false }: {
   sessions: RaceCatalogEntry[]
   failed?: boolean
   hideSpoilers?: boolean
+  constructors?: boolean
 }) {
   const { slug, driver: requestedDriver } = useParams()
   const [params, setParams] = useSearchParams()
@@ -202,6 +216,12 @@ export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false }
   const defaultRace = sessions.find(row => row.available) ?? sessions[0]
   const race = slug ? sessions.find(row => row.slug === slug) : defaultRace
   const { drivers, classification } = useWeekend(race?.available ? race.slug : undefined, hideSpoilers)
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!drivers || hash !== '#portrait-credits') return
+    const frame = requestAnimationFrame(() => document.getElementById('portrait-credits')?.scrollIntoView())
+    return () => cancelAnimationFrame(frame)
+  }, [drivers, hash])
   const [favoriteChoice, setFavoriteChoice] = useState<{ slug: string; id: string | null }>()
   const favorite = race && favoriteChoice?.slug === race.slug ? favoriteChoice.id : race ? readFavorite(race.slug) : null
   const toggleFavorite = (driverId: string) => {
@@ -219,18 +239,22 @@ export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false }
     else teams.set(team, [driver])
   }
   const teamView = params.get('view') === 'teams'
+  const requestedTeam = params.get('team')
+  const filteredTeam = requestedTeam && teams.has(requestedTeam) ? requestedTeam : null
+  const route = constructors ? 'constructors' : 'grid'
   const cards = (rows: Driver[]) => rows.map(driver => <DriverCard key={driver.driver_id} driver={driver} slug={race!.slug}
     result={classification?.results.find(row => row.driver_number === driver.number)}
     favorite={favorite === driver.driver_id} onFavorite={() => toggleFavorite(driver.driver_id)} />)
   const problem = failed ? 'Race catalogue unavailable.' : sessions.length && !race ? 'This Grand Prix is not in the catalogue.'
     : race && !race.available ? 'Drivers are unavailable because this replay pack is missing.'
       : drivers === null ? 'The race roster could not be loaded.' : null
-  return <main className="overdrive-grid">
+  return <main className="overdrive-grid" data-constructors={constructors}>
     <header className="overdrive-grid-nav">
       <Link className="overdrive-grid-brand" to="/" aria-label="F1LAB home">F1LAB<span>.</span></Link>
       <nav aria-label="Overdrive navigation">
         <Link to="/archive">Grands Prix</Link>
-        <Link to={`/grid${race ? `/${race.slug}` : ''}`} aria-current="page">Drivers & teams</Link>
+        <Link to={`/grid${race ? `/${race.slug}` : ''}`} aria-current={!constructors ? 'page' : undefined}>Drivers</Link>
+        <Link to={`/constructors${race ? `/${race.slug}` : ''}`} aria-current={constructors ? 'page' : undefined}>Constructors</Link>
         <Link to="/race-control">Engineer mode <ArrowUpRight size={14} aria-hidden="true" /></Link>
       </nav>
     </header>
@@ -240,31 +264,63 @@ export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false }
         <section className="overdrive-grid-heading">
           <div>
             <p>Formula 1 · {race?.season ?? 'Historical roster'}</p>
-            <h1>The <em>Grid.</em></h1>
+            <h1>{constructors ? <em>Constructors.</em> : <>The <em>Grid.</em></>}</h1>
           </div>
           <div className="overdrive-grid-options">
             {race && <p>{race.title}</p>}
             {!!sessions.length && <label>Grand Prix <ArrowDown size={15} aria-hidden="true" />
-              <select aria-label="Grand Prix" value={race?.slug ?? ''} onChange={event => navigate(`/grid/${event.target.value}${teamView ? '?view=teams' : ''}`)}>
+              <select aria-label="Grand Prix" value={race?.slug ?? ''} onChange={event => navigate(`/${route}/${event.target.value}${teamView ? '?view=teams' : ''}`, { viewTransition: true })}>
                 {!race && <option value="" disabled>Choose a race</option>}
                 {sessions.map(row => <option key={row.slug} value={row.slug}>{row.title}{row.available ? '' : ' (unavailable)'}</option>)}
               </select>
             </label>}
-            <div className="overdrive-grid-modes" role="group" aria-label="Grid grouping">
+            {!constructors && <div className="overdrive-grid-modes" role="group" aria-label="Grid grouping">
               <button type="button" aria-pressed={!teamView} onClick={() => setParams({})}>Drivers</button>
               <button type="button" aria-pressed={teamView} onClick={() => setParams({ view: 'teams' })}>Teams</button>
-            </div>
+            </div>}
           </div>
         </section>
         {problem ? <p role="alert">{problem}</p> : !drivers ? <p role="status">Loading the race roster…</p> : drivers.length === 0 ?
           <p>No entries are available for this race.</p> : <>
             {requestedDriver && <p role="status">This driver was not found. Choose an entry from this race.</p>}
-            {teamView ? <div className="overdrive-team-grid">
+            {constructors && filteredTeam && <Link className="overdrive-all-constructors" to={`/constructors/${race!.slug}`} viewTransition>
+              <ArrowLeft size={17} aria-hidden="true" /> All constructors
+            </Link>}
+            {constructors ? <div className="overdrive-constructor-grid">
+              {[...teams].filter(([team]) => !filteredTeam || team === filteredTeam).map(([team, members]) => {
+                const scores = members.map(member => classification?.results.find(result => result.driver_number === member.number)?.points)
+                const points = scores.every(score => score != null) ? scores.reduce<number>((total, score) => total + (score ?? 0), 0) : null
+                return <section className="overdrive-constructor" key={team} style={teamTone(members[0])}>
+                  <div className="overdrive-constructor-title">
+                    <h2>{team}</h2>
+                    {points !== null && <span><b>{points}</b> race points</span>}
+                  </div>
+                  <ul>{members.map(member => {
+                    const portrait = driverPortraits[member.acronym]
+                    const result = classification?.results.find(row => row.driver_number === member.number)
+                    return <li key={member.driver_id}>
+                      <Link to={`/grid/${race!.slug}/${member.driver_id}`} viewTransition>
+                        <img src={portrait?.src ?? helmet} alt="" loading="lazy" decoding="async" />
+                        <span><b>#{member.number}</b> {member.name}{result && <small>{finish(result)}</small>}</span>
+                        <ArrowUpRight size={17} aria-hidden="true" />
+                      </Link>
+                    </li>
+                  })}</ul>
+                </section>
+              })}
+            </div> : teamView ? <div className="overdrive-team-grid">
               {[...teams].map(([team, members]) => <section className="overdrive-team-row" key={team} style={teamTone(members[0])}>
                 <h2>{team}</h2><ul className="overdrive-driver-cards">{cards(members)}</ul>
               </section>)}
             </div> : <ul className="overdrive-driver-cards">{cards(drivers)}</ul>}
-            <p className="overdrive-grid-source">Historical roster · {drivers.length} drivers · {teams.size} teams. Helmet artwork is illustrative.</p>
+            <p className="overdrive-grid-source">{drivers.length} recorded entrants across {teams.size} constructors. Portraits may come from other events.</p>
+            <details className="overdrive-portrait-credits" id="portrait-credits" open={hash === '#portrait-credits' || undefined}>
+              <summary>Photo credits and licenses</summary>
+              <ul>{drivers.flatMap(driver => {
+                const photo = driverPortraits[driver.acronym]
+                return photo ? [<li key={driver.driver_id}><PortraitCredit photo={photo} /></li>] : []
+              })}</ul>
+            </details>
           </>}
       </div>}
   </main>

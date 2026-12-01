@@ -64,12 +64,12 @@ export function useRadio({
       autoplay: { ...autoplay, importanceThreshold: filters.importanceThreshold } })
   }, [player, slug, seconds, playing, speed, seekRevision, hideSpoilers, visibleClips, selectedId, favoriteId, autoplay, filters.importanceThreshold])
 
-  const playClip = useCallback((id: string) => {
+  const playClip = useCallback((id: string, keepEpisode = false) => {
     const clip = visibleClips.find((clip) => clip.id === id)
-    if (clip && slug) player.play(clip, slug)
+    if (clip && slug) player.play(clip, slug, keepEpisode)
   }, [player, slug, visibleClips])
-  const activeClip = playback.slug === slug && playback.clip && playback.clip.seconds <= cutoff
-    ? playback.clip : null
+  const activeClip = playback.slug === slug && playback.clip
+    ? visibleClips.find((clip) => clip.id === playback.clip?.id) ?? null : null
   const activeDriverId = playback.status === 'playing' ? activeClip?.driver_id ?? null : null
 
   return {

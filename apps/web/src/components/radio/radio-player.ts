@@ -9,7 +9,7 @@ import {
   type RadioReplayTime,
 } from './radio-policy.ts'
 
-type Status = 'idle' | 'loading' | 'playing' | 'paused' | 'blocked' | 'error'
+type Status = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'blocked' | 'error'
 
 type RadioPlayerState = {
   slug: string | null
@@ -39,7 +39,7 @@ export class RadioPlayer {
   private listeners = new Set<() => void>()
   private queue: RadioClip[] = []
   private lastTime: RadioReplayTime | null = null
-  private mode: 'manual' | 'auto' = 'manual'
+  private mode: 'manual' | 'auto' | 'archive' = 'manual'
   private request = 0
   private createAudio: () => HTMLAudioElement
 
@@ -95,7 +95,13 @@ export class RadioPlayer {
 
   private onEnded = () => {
     if (!this.audio?.ended || !this.snapshot.clip) return
-    this.clearMedia()
+    if (this.mode === 'archive') {
+      this.request += 1
+      this.onProgress()
+      this.update({ status: 'ended' })
+    } else {
+      this.clearMedia()
+    }
     this.playNext()
   }
 
@@ -116,14 +122,14 @@ export class RadioPlayer {
   }
 
   private playNext() {
-    if (this.snapshot.clip || !this.lastTime?.slug) return
+    if ((this.snapshot.clip && this.snapshot.status !== 'ended') || !this.lastTime?.slug) return
     const cutoff = this.lastTime.seconds - MAX_QUEUE_AGE_SECONDS
     this.queue = this.queue.filter((clip) => clip.seconds >= cutoff)
     const next = this.queue.shift()
     if (next) this.start(next, this.lastTime.slug, 'auto')
   }
 
-  private start(clip: RadioClip, slug: string, mode: 'manual' | 'auto') {
+  private start(clip: RadioClip, slug: string, mode: 'manual' | 'auto' | 'archive') {
     const url = radioAudioUrl(clip)
     if (!url) return
     const replacing = this.snapshot.clip?.id !== clip.id || this.snapshot.slug !== slug ||
@@ -178,15 +184,15 @@ export class RadioPlayer {
     this.playNext()
   }
 
-  play = (clip: RadioClip, slug: string) => {
+  play = (clip: RadioClip, slug: string, keepEpisode = false) => {
     this.queue = this.queue.filter((item) => item.id !== clip.id)
-    this.start(clip, slug, 'manual')
+    this.start(clip, slug, keepEpisode ? 'archive' : 'manual')
   }
 
   pause = () => {
     if (this.snapshot.status !== 'playing' && this.snapshot.status !== 'loading') return
     this.request += 1
-    this.mode = 'manual'
+    if (this.mode === 'auto') this.mode = 'manual'
     this.audio?.pause()
     this.update({ status: 'paused' })
   }

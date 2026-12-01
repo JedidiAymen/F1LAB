@@ -546,3 +546,284 @@
     grid-column: 1 / -1;
   }
 }
+
+/* The archive reads like a listening desk: cover and transport beside the race queue. */
+.apex-radio-center {
+  --radio-bg: #151f20;
+  --radio-deep: #101817;
+  --radio-border: #3c4946;
+  --radio-text: #f2efdf;
+  --radio-muted: #bcc5b9;
+  --radio-accent: #dfff45;
+  --radio-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  gap: clamp(.9rem, 2vw, 1.7rem);
+  padding: clamp(.85rem, 2.4vw, 2rem);
+  border: 0;
+}
+
+.apex-radio-head {
+  align-items: end;
+  flex-wrap: wrap;
+  gap: .65rem 1.6rem;
+  padding-block-end: .8rem;
+  border-bottom: 1px solid var(--radio-border);
+}
+
+.radio-head-copy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .45rem 1rem;
+}
+
+.apex-radio-head h2 {
+  font: 700 clamp(2.5rem, 5vw, 4.25rem)/.84 var(--radio-display);
+  letter-spacing: -.035em;
+}
+
+.apex-radio-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .4rem .9rem;
+  white-space: normal;
+}
+
+.apex-radio-coverage strong {
+  color: var(--radio-text);
+}
+
+.radio-listening-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.48fr);
+  align-items: start;
+  gap: clamp(.9rem, 3vw, 2.75rem);
+}
+
+.radio-listening-deck {
+  min-width: 0;
+  border: 1px solid var(--radio-border);
+  background: var(--radio-deep);
+}
+
+.radio-cover-art {
+  display: grid;
+  place-items: center;
+  height: clamp(7rem, 14vw, 13rem);
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--radio-team) 13%, transparent), transparent 68%),
+    repeating-radial-gradient(circle at center, transparent 0 22px, color-mix(in srgb, var(--radio-team) 40%, transparent) 23px 24px, transparent 25px 38px),
+    #17241d;
+  color: color-mix(in srgb, var(--radio-team) 68%, #f2efdf);
+  overflow: hidden;
+}
+
+.radio-listening-content {
+  display: grid;
+  gap: .65rem;
+  padding: clamp(.8rem, 2vw, 1.25rem);
+}
+
+.radio-listening-content h3,
+.radio-queue-heading h3 {
+  margin: 0;
+  font: 650 clamp(1.6rem, 3vw, 2.35rem)/1 var(--radio-display);
+  letter-spacing: -.01em;
+}
+
+.radio-listening-context,
+.radio-coverage-note p {
+  margin: 0;
+  color: var(--radio-muted);
+  max-width: 39ch;
+}
+
+.radio-coverage-note summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+
+.radio-cover-art + .radio-listening-content .apex-radio-overlay {
+  --radio-accent: #dfff45;
+  --radio-text: #f2efdf;
+  --radio-muted: #bcc5b9;
+  --radio-deep: #101817;
+  --radio-border: #3c4946;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.radio-listening-content .apex-radio-overlay-driver b {
+  font-size: 1rem;
+}
+
+.radio-listening-content .apex-radio-overlay-transport {
+  gap: .4rem;
+  flex-wrap: wrap;
+}
+
+.radio-listening-content .apex-radio-overlay-transport input {
+  flex: 1 1 3.5rem;
+  width: auto;
+}
+
+.radio-listening-content .apex-radio-overlay-transport button {
+  display: grid;
+  place-items: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+}
+
+.radio-listening-content .apex-radio-overlay-transport button:first-child {
+  background: var(--radio-accent);
+  color: var(--radio-deep);
+}
+
+.radio-listening-navigation,
+.radio-queue-heading,
+.radio-queue-heading label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .65rem;
+}
+
+.radio-queue-heading {
+  justify-content: space-between;
+}
+
+.radio-listening-navigation button,
+.radio-inspect-driver {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  gap: .4rem;
+  width: fit-content;
+  padding: .35rem .6rem;
+  border: 1px solid var(--radio-border);
+}
+
+.radio-listening-navigation button:not(:disabled):hover,
+.radio-inspect-driver:hover {
+  border-color: var(--radio-accent);
+}
+
+.radio-listening-navigation button:disabled {
+  opacity: .46;
+  cursor: default;
+}
+
+.radio-listening-navigation span,
+.radio-queue-heading label {
+  color: var(--radio-muted);
+}
+
+.radio-listening-queue {
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+}
+
+.radio-listening-queue .apex-radio-modes button,
+.radio-listening-queue .apex-radio-selects select,
+.radio-listening-queue .apex-radio-search {
+  min-height: 2.3rem;
+}
+
+.radio-listening-queue .apex-radio-modes button[aria-pressed='true'] {
+  border-color: var(--radio-accent);
+  background: var(--radio-accent);
+  color: var(--radio-deep);
+}
+
+.radio-listening-queue .apex-radio-list {
+  max-height: min(31rem, 52vh);
+}
+
+.radio-listening-queue .apex-radio-row {
+  padding: .7rem .35rem;
+  box-shadow: inset 2px 0 transparent;
+}
+
+.radio-listening-queue .apex-radio-row[data-radio-loaded='true'] {
+  box-shadow: inset 2px 0 var(--radio-accent);
+}
+
+.radio-listening-queue .apex-radio-row-actions button {
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+}
+
+.apex-radio-center .apex-radio-settings {
+  padding-top: .65rem;
+  border-top: 1px solid var(--radio-border);
+}
+
+@media (max-width: 790px) {
+  .radio-listening-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radio-cover-art {
+    height: clamp(5.5rem, 20vw, 8rem);
+  }
+
+  .radio-cover-art svg {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+}
+
+.radio-nearby-chapter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem;
+  margin-block: .2rem;
+  padding: .65rem;
+  border: 1px solid var(--radio-border);
+  text-align: left;
+}
+
+.radio-nearby-chapter:hover {
+  border-color: var(--radio-accent);
+}
+
+.radio-nearby-chapter svg {
+  color: var(--radio-accent);
+}
+
+.radio-nearby-chapter span {
+  color: var(--radio-muted);
+}
+
+.radio-nearby-chapter strong {
+  display: block;
+  color: var(--radio-text);
+}
+
+.radio-nearby-chapter time {
+  font-family: var(--radio-mono);
+}
+
+.radio-post-race {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 9px;
+  margin-block-start: .8rem;
+  background: #273328;
+  border: 1px solid #586b51;
+  color: #f3efde;
+  text-decoration: none;
+}
+.radio-post-race:hover { background: #314132; }
+.radio-post-race span { min-width: 0; flex: 1; font-size: .82rem; display: grid; gap: 3px; }
+.radio-post-race small { color: #d4dfcf; font-size: .68rem; }
+.radio-post-race svg { color: #ceee83; flex: none; }

@@ -1473,3 +1473,7 @@ Main paths are indexed in [implementation atlas](IMPLEMENTATION_ATLAS.md), artis
 ## Project Overdrive
 
 Source `cf29edd`, branch `feat/overdrive-creative`. The lead rendered and compared three directions, selected Tracklight, implemented the homepage and integrated the app routes. Grid delivered team and driver views and original helmet art. Scene rebuilt the track and cars. Theater rebuilt the spectator workspace. Visual Review independently inspected early desktop and mobile output. The lead acted on mobile overlay spacing, tightened illustrative track edges and repeated the browser captures. [Creative decisions and asset sources](OVERDRIVE_CREATIVE_DIRECTION.md) · [Verification and caveats](OVERDRIVE_VISUAL_REVIEW.md)
+
+### Overdrive owner feedback revision
+
+Source `72379e5`. Portraits sourced, optimized and verified 26 Creative Commons driver photos. Race Pages built and checked the archive and all three event guides. Radio built the listening deck, tested authorized fixtures, and checked actual metadata coverage. The lead refined the homepage, grid and constructors, integrated deep links, corrected overlapping timeline and map selection targets, added external podcast references and ran regression and production visual checks. [Review evidence](OVERDRIVE_VISUAL_REVIEW.md#owner-feedback-revision)

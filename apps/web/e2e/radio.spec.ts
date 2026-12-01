@@ -108,6 +108,43 @@ test('authorized timeline audio uses the browser player and highlights the match
   await expect(tower.locator('.timing-row.apex-transmitting')).toHaveCount(0)
 })
 
+test('the listening deck skips metadata-only exchanges and retains the finished recording', async ({ page }, testInfo) => {
+  await mockRadio(page, [
+    clip('first-recording', 1, { recording_url: '/__radio-queue/first.wav', availability: 'playable', duration_seconds: 1 }),
+    clip('metadata', 2, { recording_url: '/__radio-queue/metadata.wav' }),
+    clip('second-recording', 3, {
+      recording_url: '/__radio-queue/second.wav', availability: 'playable', duration_seconds: 30,
+      driver_id: '4', acronym: 'NOR', driver_name: 'Lando Norris', team: 'McLaren', team_color: 'FF8000',
+    }),
+  ])
+  const fetched = new Set<string>()
+  await page.route('**/__radio-queue/*.wav', (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').at(-1)!
+    fetched.add(file)
+    return route.fulfill({ contentType: 'audio/wav', body: silentWav(file === 'first.wav' ? 1 : 30) })
+  })
+  await page.goto('/race-control?radio')
+  const center = page.getByTestId('radio-center')
+  const player = center.getByTestId('radio-overlay')
+  const clock = page.getByTestId('state-clock')
+  await expect(clock).toHaveAttribute('data-seconds', '0')
+  await expect(center).toContainText('2 in listening queue')
+  await center.getByRole('checkbox', { name: 'Playable only' }).check()
+  await expect(center.locator('[data-radio-id="metadata"]')).toHaveCount(0)
+  await center.getByRole('button', { name: 'Start listening' }).click()
+  await expect(player).toContainText('Charles Leclerc')
+  await expect(player).toContainText('Clip finished.')
+  await expect(player.getByRole('button', { name: 'Replay radio' })).toBeVisible()
+  await center.getByRole('button', { name: 'Next clip' }).click()
+  await expect(player).toContainText('Lando Norris')
+  await expect(center.getByRole('button', { name: 'Next clip' })).toBeDisabled()
+  await expect(clock).toHaveAttribute('data-seconds', '0')
+  expect(fetched.has('metadata.wav')).toBe(false)
+  await center.screenshot({ path: testInfo.outputPath('listening-deck-synthetic-desktop.png') })
+  await center.getByRole('button', { name: 'Previous clip' }).click()
+  await expect(player).toContainText('Charles Leclerc')
+})
+
 test('spoiler mode hides future radio and its contextual categories until the replay reaches them', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('f1lab-hide-spoilers', 'true'))
   await mockRadio(page, [
@@ -121,6 +158,7 @@ test('spoiler mode hides future radio and its contextual categories until the re
   const center = page.getByTestId('radio-center')
   const timeline = page.getByTestId('radio-timeline')
   await expect(center).toContainText('1 revealed')
+  await expect(center.getByRole('button', { name: 'Jump to Charles Leclerc radio at 0:00' })).toBeVisible()
   await expect(center.locator('[data-radio-id="future"]')).toHaveCount(0)
   await expect(center.getByText('Pit context associated with this exchange')).toHaveCount(0)
   await expect(timeline.getByRole('button', { name: /2 radio exchanges/ })).toHaveCount(0)

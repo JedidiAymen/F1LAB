@@ -408,3 +408,7 @@ Use racing red for actions and persistent selection, with green reserved for sem
 ## Project Overdrive
 
 Choose Tracklight and preserve the separate Engineer mode. Use original editorial illustrations and a generic helmet treatment for driver identity. The scene uses the provider's trace and labeled illustrative materials, kerbs and scenery. Use standard materials, shared simplified car geometry and instanced scenery with an on-demand paused render loop. [Original studies and asset provenance](OVERDRIVE_CREATIVE_DIRECTION.md)
+
+### Overdrive owner feedback revision
+
+Use Creative Commons editorial photos with per-asset attribution. Driver identity comes from the event manifest and photographic dates remain separate from race dates. Present constructor results for the current race. Resolve nearby markers with a list of source events rather than offsetting their times. Keep the Radio Center open state in the URL while excluding it from the replay instance key. Link public debriefs on their publisher's site and respect the spoiler preference.

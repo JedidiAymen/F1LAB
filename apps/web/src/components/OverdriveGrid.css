@@ -347,3 +347,100 @@
   .overdrive-grid *, .overdrive-grid *::before, .overdrive-grid *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
   ::view-transition-group(*) { animation-duration: .001ms !important; }
 }
+
+.overdrive-grid-heading { margin-bottom: clamp(1.6rem, 4vw, 3.8rem); }
+.overdrive-grid-heading h1 { overflow-wrap: anywhere; }
+.overdrive-driver-link { border-top: 4px solid var(--driver-color); }
+.overdrive-driver-art[data-photograph="true"] { background: #1d282f; }
+.overdrive-driver-art[data-photograph="true"]::before { display: none; }
+.overdrive-driver-art[data-photograph="true"] .overdrive-driver-number {
+  z-index: 1;
+  top: .14em;
+  left: .15em;
+  font-size: clamp(2.7rem, 7vw, 7.3rem);
+  color: #fff8e5;
+  text-shadow: 0 3px 18px #10171cd9;
+}
+.overdrive-driver-art[data-photograph="true"]::after { background: linear-gradient(0deg,#10171c 1%,#10171ce0 22%,transparent 63%),linear-gradient(132deg,#141d268c,transparent 43%); }
+.overdrive-driver-card:nth-child(n) .overdrive-driver-art[data-photograph="true"] img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scale(1.015);
+  filter: none;
+  object-fit: cover;
+  object-position: 50% 28%;
+  transition: transform 560ms cubic-bezier(.16,1,.3,1);
+}
+.overdrive-driver-card:nth-child(n) .overdrive-driver-link:is(:hover,:focus-visible) .overdrive-driver-art[data-photograph="true"] img {
+  transform: scale(1.09);
+}
+.overdrive-driver-caption h3 { overflow-wrap: normal; }
+.overdrive-driver-caption > span:nth-of-type(2) { color: #e3e7e4; }
+.overdrive-driver-card .overdrive-driver-star { background: #111920d6; }
+.overdrive-driver-card .overdrive-driver-star[aria-pressed="true"] { background: var(--grid-acid); }
+.overdrive-driver-profile .overdrive-driver-art[data-photograph="true"] img {
+  inset: 0 0 0 auto;
+  width: 58%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 27%;
+  transform: none;
+  filter: none;
+  animation: overdrive-portrait-in 660ms cubic-bezier(.16,1,.3,1) both;
+}
+.overdrive-driver-profile .overdrive-driver-art[data-photograph="true"]::after {
+  background: linear-gradient(90deg,color-mix(in srgb,#101719,var(--driver-color) 29%) 18%,color-mix(in srgb,#101719,var(--driver-color) 18%) 38%,transparent 73%),linear-gradient(0deg,#101719d0,transparent 40%);
+}
+.overdrive-driver-profile .overdrive-driver-art[data-photograph="true"] .overdrive-driver-number {
+  left: 4%;
+  top: -12%;
+  right: auto;
+  font-size: clamp(18rem,49vw,49rem);
+  opacity: .18;
+  z-index: 0;
+}
+.overdrive-driver-profile .overdrive-driver-hero-copy h1 { animation: overdrive-surname-in 620ms cubic-bezier(.16,1,.3,1) both; }
+@keyframes overdrive-portrait-in { from { transform: translate3d(5%,0,0) scale(1.08); } to { transform: none; } }
+@keyframes overdrive-surname-in { from { opacity: .28; transform: translate3d(-.14em,0,0) skewX(-9deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .overdrive-driver-card:nth-child(-n + 5) { animation: overdrive-grid-arrive 490ms cubic-bezier(.16,1,.3,1) both; animation-delay: var(--entry-delay,0ms); }
+  .overdrive-driver-card:nth-child(2) { --entry-delay: 35ms; }
+  .overdrive-driver-card:nth-child(3) { --entry-delay: 70ms; }
+  .overdrive-driver-card:nth-child(4) { --entry-delay: 105ms; }
+  .overdrive-driver-card:nth-child(5) { --entry-delay: 140ms; }
+}
+@keyframes overdrive-grid-arrive { from { opacity: .4; transform: translate3d(0,18px,0) skewY(-2deg); } to { opacity: 1; transform: none; } }
+.overdrive-portrait-credits { margin-top: .65rem; font-size: .78rem; }
+.overdrive-portrait-credits summary { cursor: pointer; font-weight: 710; }
+.overdrive-portrait-credits ul { padding-inline-start: 1.2rem; margin-block: 1rem; }
+.overdrive-portrait-credits li + li { margin-top: .45rem; }
+.overdrive-grid-source a,.overdrive-portrait-credits a { text-decoration: underline; text-underline-offset: 2px; }
+.overdrive-constructor-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.overdrive-constructor { min-width: 0; background: #eae5d3; border-block-start: 6px solid var(--driver-color); }
+.overdrive-constructor-title { display: flex; align-items: end; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 14px 15px 18px; }
+.overdrive-constructor-title h2 { font: 700 clamp(2rem,4vw,4.35rem)/.88 var(--grid-display); margin: 0; }
+.overdrive-constructor-title span { font-size: .75rem; }
+.overdrive-constructor-title span b { font-weight: 800; }
+.overdrive-constructor ul { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px; padding: 0; margin: 0; list-style: none; }
+.overdrive-constructor li { min-width: 0; }
+.overdrive-constructor li a { min-height: clamp(150px,18vw,245px); position: relative; display: flex; align-items: end; gap: 5px; padding: .65rem; color: #fff8e5; background: #18232c; isolation: isolate; overflow: hidden; font-size: clamp(.77rem,1.2vw,1rem); font-weight: 700; }
+.overdrive-constructor li a::before { position:absolute; content:''; z-index:-1; inset:0; background:linear-gradient(0deg,#111920 3%,#111920bf 29%,transparent 70%); }
+.overdrive-constructor li img { position: absolute; z-index: -2; width: 100%; height: 100%; inset: 0; object-fit: cover; object-position: 50% 25%; transition: transform 550ms cubic-bezier(.16,1,.3,1); }
+.overdrive-constructor li a:is(:hover,:focus-visible) img { transform: scale(1.065); }
+.overdrive-constructor li span { flex: 1; }
+.overdrive-constructor li b { margin-inline-end: 4px; }
+.overdrive-constructor li small { display: block; }
+.overdrive-constructor li svg { flex: 0 0 auto; }
+.overdrive-all-constructors { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 17px; font-size: .82rem; font-weight: 700; }
+@media (max-width: 680px) {
+  .overdrive-constructor-grid { grid-template-columns: 1fr; }
+  .overdrive-driver-profile .overdrive-driver-art[data-photograph="true"] img { width: 100%; object-position: 50% 21%; }
+  .overdrive-driver-profile .overdrive-driver-art[data-photograph="true"]::after {
+    background: linear-gradient(0deg,#101719 3%,#101719dd 25%,transparent 59%),linear-gradient(180deg,#10171992,transparent 24%);
+  }
+  .overdrive-driver-profile .overdrive-driver-art[data-photograph="true"] .overdrive-driver-number { font-size: 11rem; top: 8%; left: 5%; }
+}
+@media (max-width: 680px) {
+  .overdrive-grid[data-constructors="true"] .overdrive-grid-heading h1 { font-size: clamp(2.75rem, 13.2vw, 5.4rem); overflow-wrap: normal; }
+}

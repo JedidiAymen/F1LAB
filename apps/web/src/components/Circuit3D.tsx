@@ -21,6 +21,7 @@ export type Circuit3DProps = {
   requestedCamera?: CircuitCameraMode
   battlePair?: readonly [string, string]
   onCameraChange?: (mode: CircuitCameraMode) => void
+  onSelectDriver?: (id: string) => void
   onUnavailable: () => void
 }
 
@@ -91,11 +92,12 @@ function circuitModel(geometry: CircuitGeometry) {
   return { samples, closed, locate, origin: origin?.length === 2 && origin.every(Number.isFinite) ? onTrack(origin[0], origin[1]) : null }
 }
 
-function Car({ target, model, focusRef, selected, color, radioActive, smooth, seconds, seekRevision }: {
+function Car({ target, model, focusRef, selected, color, radioActive, smooth, seconds, seekRevision, onSelect }: {
   target: CarTarget; model: CarModel
   focusRef?: RefObject<THREE.Group | null>
   color: string; radioActive: boolean; selected: boolean
   smooth: boolean; seconds: number; seekRevision: number
+  onSelect?: () => void
 }) {
   const mesh = useRef<THREE.Group>(null)
   useLayoutEffect(() => {
@@ -126,7 +128,11 @@ function Car({ target, model, focusRef, selected, color, radioActive, smooth, se
     const difference = Math.atan2(Math.sin(target.heading - car.rotation.y), Math.cos(target.heading - car.rotation.y))
     car.rotation.y += difference * alpha
   }, -2)
-  return <group ref={mesh}>
+  return <group ref={mesh} onClick={onSelect ? event => {
+    if (event.delta > 4) return
+    event.stopPropagation()
+    onSelect()
+  } : undefined}>
     {selected && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .003, 0]}>
       <ringGeometry args={[.255, .263, 36]} /><meshBasicMaterial color="#dfff45" />
     </mesh>}
@@ -246,11 +252,12 @@ function CanvasUnavailable({ onUnavailable }: { onUnavailable: () => void }) {
   return null
 }
 
-function SceneCars({ model, drivers, driverStates, selectedId, focusId, secondId, focusRef, battleRef, radioDriverId, smooth, seconds, seekRevision }: {
+function SceneCars({ model, drivers, driverStates, selectedId, focusId, secondId, focusRef, battleRef, radioDriverId, smooth, seconds, seekRevision, onSelectDriver }: {
   model: NonNullable<ReturnType<typeof circuitModel>>; drivers: Driver[]; driverStates: Record<string, DriverState>
   selectedId: string | null; focusId: string | null; secondId?: string
   focusRef: RefObject<THREE.Group | null>; battleRef: RefObject<THREE.Group | null>; radioDriverId?: string | null
   smooth: boolean; seconds: number; seekRevision: number
+  onSelectDriver?: (id: string) => void
 }) {
   const [detail, simple] = useMemo(() => [makeCarModel(true), makeCarModel(false)], [])
   useEffect(() => () => {
@@ -264,7 +271,8 @@ function SceneCars({ model, drivers, driverStates, selectedId, focusId, secondId
       model={id === focusId || id === secondId ? detail : simple}
       color={teamColor(driver.team_color)} selected={selectedId === id}
       focusRef={focusId === id ? focusRef : secondId === id ? battleRef : undefined}
-      radioActive={radioDriverId === id} seconds={seconds} seekRevision={seekRevision} smooth={smooth} />
+      radioActive={radioDriverId === id} seconds={seconds} seekRevision={seekRevision} smooth={smooth}
+      onSelect={onSelectDriver ? () => onSelectDriver(id) : undefined} />
   })
 }
 
@@ -274,7 +282,7 @@ const modes: Array<[CircuitCameraMode, string]> = [
 
 export function Circuit3D({
   geometry, drivers, driverStates, selectedId, radioDriverId, playing, seconds, seekRevision = 0,
-  requestedCamera, battlePair, onCameraChange, onUnavailable,
+  requestedCamera, battlePair, onCameraChange, onSelectDriver, onUnavailable,
 }: Circuit3DProps) {
   const [choice, setChoice] = useState<{ request: CircuitCameraMode | undefined; mode: CircuitCameraMode }>(
     { request: requestedCamera, mode: requestedCamera ?? 'orbit' },
@@ -326,7 +334,7 @@ export function Circuit3D({
       <CircuitLandscape track={model} theme={theme} />
       <SceneCars model={model} drivers={drivers} driverStates={driverStates} selectedId={selectedId} focusId={focusId}
         secondId={secondId} focusRef={focusRef} battleRef={battleRef} radioDriverId={radioDriverId} smooth={playing && !reduce}
-        seconds={seconds} seekRevision={seekRevision} />
+        seconds={seconds} seekRevision={seekRevision} onSelectDriver={onSelectDriver} />
     </Canvas>
     {hasFocus && selected && <span ref={labelRef} className="circuit3d-car-label"
       style={{ borderColor: teamColor(selected.team_color) }} aria-hidden="true">{selected.acronym}</span>}

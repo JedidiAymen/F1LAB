@@ -1,3 +1,4 @@
+import { ReplayEventMarkers } from './ReplayEventMarkers'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import {
   Bookmark,
@@ -657,7 +658,8 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                 </Button>
               </div>
             </div>}
-            {radioOpen && <div className="apex-radio-workspace"><RadioCenter radio={radio} duration={manifest.duration_seconds} onSeek={(seconds) => seek(seconds, true)} /></div>}
+            {radioOpen && <div className="apex-radio-workspace"><RadioCenter radio={radio} sessionSlug={slug} duration={manifest.duration_seconds} onSeek={(seconds) => seek(seconds, true)}
+              onInspectDriver={inspectTelemetry} canInspectDriver={canInspectTelemetry} /></div>}
             <div className="desk-grid" data-mobile-detail={mobileDetail} data-timing-open={timingOpen} hidden={radioOpen}>
               <div className="desk-mobile-detail" role="group" aria-label="Race details">
                 <button type="button" aria-pressed={mobileDetail === 'timing'} onClick={() => setMobileDetail('timing')}>Timing</button>
@@ -747,7 +749,7 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                   {threeDimensional ? <Circuit3D geometry={manifest.geometry} drivers={manifest.drivers}
                     driverStates={state?.drivers ?? {}} selectedId={selectedId} radioDriverId={radioDriverId} playing={playing}
                     seconds={committedTime} seekRevision={frame?.revision ?? 0} onUnavailable={fallback3D}
-                    requestedCamera={spectator ? camera : undefined} battlePair={spectator ? pair : undefined} />
+                    requestedCamera={spectator ? camera : undefined} battlePair={spectator ? pair : undefined} onSelectDriver={selectFanDriver} />
                     : <TrackMap manifest={manifest} state={state} seekRevision={frame?.revision ?? 0} playing={playing} selectedId={selectedId} onSelect={selectFanDriver} radioDriverId={radioDriverId} />}
                   {spectator && <>
                     <div className="overdrive-stage-cut" ref={stageRef} aria-hidden="true" />
@@ -974,11 +976,6 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                 {forkPanel}
               </SheetContent>
             </Sheet>}
-            {active && radioOpen && radio.activeClip && <div className="apex-active-radio">
-              <RadioOverlay radio={radio} />
-              {canInspectTelemetry(radio.activeClip.driver_id) && <Button variant="outline" size="sm"
-                onClick={() => inspectTelemetry(radio.activeClip!.driver_id)}>Compare driver telemetry</Button>}
-            </div>}
             <section className="transport desk-transport" aria-label="Replay transport" inert={!!fork}>
               <div className="transport-main">
                 <div className="transport-controls">
@@ -1065,21 +1062,20 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                     seek(Array.isArray(value) ? value[0] : value)
                   }
                 />
-                <div className="desk-markers" aria-label="Replay event markers">
-                  {(markerFilter === 'all' || markerFilter === 'flags' || markerFilter === 'control') && manifest.race_control.filter((event) =>
-                    (markerFilter === 'all' || Boolean(event.payload.flag) === (markerFilter === 'flags')) && (!hideSpoilers || event.session_time_seconds <= committedTime)).map((event) => (
-                    <button type="button" key={event.event_id} className={`desk-marker${event.payload.flag ? '' : ' apex-control-marker'}`}
-                      style={{ left: `${100 * event.session_time_seconds / manifest.duration_seconds}%` }}
-                      aria-label={`Seek to ${event.payload.flag ? 'flag' : 'race message'} at ${secondsLabel(event.session_time_seconds)}`}
-                      title={event.payload.message} onClick={() => seek(event.session_time_seconds, true)} />
-                  ))}
-                  {(markerFilter === 'all' || markerFilter === 'pits') && (manifest.pit_markers ?? []).filter((event) => event.driver_id === selectedId && (!hideSpoilers || event.seconds <= committedTime)).map((event) => (
-                    <button type="button" key={event.event_id} className="desk-marker desk-pit-marker"
-                      style={{ left: `${100 * event.seconds / manifest.duration_seconds}%` }}
-                      aria-label={`Selected driver pit stop on lap ${event.lap}`}
-                      title={`Pit stop · lap ${event.lap}`} onClick={() => seek(event.seconds, true)} />
-                  ))}
-                </div>
+                <ReplayEventMarkers duration={manifest.duration_seconds} onSeek={seconds => seek(seconds, true)} markers={[
+                  ...manifest.race_control.filter(event =>
+                    (markerFilter === 'all' || (markerFilter === 'flags' && event.payload.flag) || (markerFilter === 'control' && !event.payload.flag))
+                    && (!hideSpoilers || event.session_time_seconds <= committedTime)).map(event => ({
+                      id: event.event_id, seconds: event.session_time_seconds, kind: event.payload.flag ? 'flag' as const : 'message' as const,
+                      label: `Seek to ${event.payload.flag ? 'flag' : 'race message'} at ${secondsLabel(event.session_time_seconds)}`, detail: event.payload.message,
+                    })),
+                  ...(manifest.pit_markers ?? []).filter(event =>
+                    (markerFilter === 'all' || markerFilter === 'pits') && event.driver_id === selectedId
+                    && (!hideSpoilers || event.seconds <= committedTime)).map(event => ({
+                      id: event.event_id, seconds: event.seconds, kind: 'pit' as const,
+                      label: `Selected driver pit stop on lap ${event.lap}`, detail: `Pit stop at ${secondsLabel(event.seconds)}`,
+                    })),
+                ]} />
                 {(markerFilter === 'all' || markerFilter === 'radio') && <RadioTimelineMarkers radio={radio} duration={manifest.duration_seconds} onSeek={(seconds) => seek(seconds, true)} />}
               </div>
             </section>

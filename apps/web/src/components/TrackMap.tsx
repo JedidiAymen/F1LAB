@@ -157,8 +157,9 @@ export function TrackMap({ manifest, state, seekRevision, playing, selectedId, o
               onClick={() => onSelect(driver.driver_id)} role="button" tabIndex={0}
               aria-label={`Select ${driver.name}`}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(driver.driver_id) } }}>
-              {driver.driver_id === radioDriverId && <circle className="apex-radio-ring" r="13" fill="none" strokeWidth="2" />}
-              {active && <circle r="15" fill="none" stroke="var(--desk-focus)" strokeWidth="1.5" />}
+              <circle r="10" fill="transparent" />
+              {driver.driver_id === radioDriverId && <circle className="apex-radio-ring" r="13" fill="none" strokeWidth="2" pointerEvents="none" />}
+              {active && <circle r="15" fill="none" stroke="var(--desk-focus)" strokeWidth="1.5" pointerEvents="none" />}
               <circle r={active ? 7 : 4.5} fill={safeColor(driver.team_color)}
                 fillOpacity={current.location_quality === 'estimated' ? .7 : 1}
                 stroke={current.location_quality === 'estimated' ? '#efc681' : '#10161a'}
@@ -167,7 +168,7 @@ export function TrackMap({ manifest, state, seekRevision, playing, selectedId, o
                 d="M 11 -4 L 20 0 L 11 4 Z" fill={safeColor(driver.team_color)} transform={`rotate(${heading})`}>
                 <title>Estimated direction of recent displacement, not measured chassis orientation</title>
               </path>}
-              {active && <text x="19" y="4" fill="#f2f5f7" fontSize="13" fontWeight="700">{driver.acronym}</text>}
+              {active && <text x="19" y="4" fill="#f2f5f7" fontSize="13" fontWeight="700" pointerEvents="none">{driver.acronym}</text>}
             </g>
           })}
         </svg>

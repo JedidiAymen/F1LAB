@@ -159,6 +159,6 @@ source/clock semantics, checks, screenshots and remaining limitations.
 
 ## Project Overdrive
 
-The creative preview adds an illustrated race discovery homepage, a Grand Prix driver and team showcase, and a scene-first Race Theater. Monza 2025, São Paulo 2024 and Monaco 2023 use the existing historical replay packs. Driver profiles link to the selected weekend's replay and analysis. The 3D circuit uses provider geometry and positions with an explicitly labeled illustrative environment. Engineer mode remains available from the homepage and Race Theater.
+The creative preview adds a cinematic race discovery homepage, individual Grand Prix guides, licensed driver photography, a constructors directory, and a scene-first Race Theater. Radio Center provides an authorized listening queue and direct publisher links to race debriefs. Monza 2025, São Paulo 2024 and Monaco 2023 use the existing historical replay packs. Driver profiles link to the selected weekend's replay and analysis. The 3D circuit uses provider geometry and positions with an explicitly labeled illustrative environment. Engineer mode remains available from the homepage and Race Theater.
 
 [Creative direction and assets](docs/OVERDRIVE_CREATIVE_DIRECTION.md) · [Screenshots, recordings and verification](docs/OVERDRIVE_VISUAL_REVIEW.md)

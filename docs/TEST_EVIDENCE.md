@@ -695,3 +695,7 @@ The normal-motion capture completed 28 checks across six widths with zero horizo
 ## Project Overdrive
 
 The [visual review](OVERDRIVE_VISUAL_REVIEW.md) records the commands, actual historical sessions, viewport and motion checks, Chrome rendering data, test counts, and remaining hardware and accessibility gaps.
+
+### Overdrive owner feedback revision
+
+See the [updated verification, radio coverage and running captures](OVERDRIVE_VISUAL_REVIEW.md#owner-feedback-revision). The browser tests distinguish actual recorded timing and metadata from synthetic WAV playback fixtures.

@@ -146,3 +146,23 @@ test('queued clips expire during continuous replay without interrupting current 
   assert.equal(player.getSnapshot().status, 'idle')
   player.dispose()
 })
+
+test('archive listening keeps a finished clip until replay seeks or the user changes the recording', async () => {
+  const { player, media, sync } = harness()
+  sync(0, { playing: false })
+  player.play(clips[0], 'monza-2025', true)
+  await flush()
+  media.currentTime = media.duration
+  media.finish()
+  assert.equal(player.getSnapshot().status, 'ended')
+  assert.equal(player.getSnapshot().clip?.id, 'first')
+  assert.equal(player.getSnapshot().position, media.duration)
+  player.play(clips[1], 'monza-2025', true)
+  await flush()
+  assert.equal(player.getSnapshot().clip?.id, 'important')
+  assert.deepEqual(media.played, ['/licensed/first.ogg', '/licensed/important.ogg'])
+  sync(10, { playing: false, seekRevision: 1 })
+  assert.equal(player.getSnapshot().clip, null)
+  assert.equal(media.source, null)
+  player.dispose()
+})

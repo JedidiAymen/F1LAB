@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Pause, Play, Radio } from 'lucide-react'
+import type { RadioClip } from './radio-api'
 import { radioTime } from './radio-labels'
 import { clusterRadio, isImportant, radioAudioUrl } from './radio-policy'
 import type { RadioController } from './useRadio'
@@ -7,6 +8,7 @@ import './radio.css'
 
 export function RadioTimelineMarkers({
   radio, duration, onSeek, startSeconds = 0, endSeconds = duration, testId = 'radio-timeline',
+  clips = radio.filteredClips, keepEpisode = false,
 }: {
   radio: RadioController
   duration: number
@@ -14,6 +16,8 @@ export function RadioTimelineMarkers({
   startSeconds?: number
   endSeconds?: number
   testId?: string
+  clips?: readonly RadioClip[]
+  keepEpisode?: boolean
 }) {
   const lane = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -22,8 +26,8 @@ export function RadioTimelineMarkers({
   const start = Math.max(0, startSeconds)
   const end = Math.min(duration, endSeconds)
   const clusters = useMemo(() => clusterRadio(
-    radio.filteredClips, start, end, Math.max(1, width - 28),
-  ), [radio.filteredClips, start, end, width])
+    clips, start, end, Math.max(1, width - 28),
+  ), [clips, start, end, width])
   useEffect(() => {
     const element = lane.current
     if (!element) return
@@ -98,7 +102,7 @@ export function RadioTimelineMarkers({
                           aria-label={`${playing ? 'Pause' : 'Play'} ${clip.acronym} radio at ${radioTime(clip.seconds)}`}
                           onClick={() => {
                             if (playing) radio.pauseClip()
-                            else radio.playClip(clip.id)
+                            else radio.playClip(clip.id, keepEpisode)
                             setExpanded(null)
                             document.getElementById(triggerId)?.focus()
                           }}>

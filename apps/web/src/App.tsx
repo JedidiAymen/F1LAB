@@ -167,6 +167,9 @@ function FanRoutes() {
     <Route path="/grid/:slug?/:driver?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the grid…</p>}>
       <OverdriveGrid sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} />
     </Suspense>} />
+    <Route path="/constructors/:slug?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening constructors…</p>}>
+      <OverdriveGrid sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} constructors />
+    </Suspense>} />
     <Route path="/archive" element={<SeasonArchive sessions={sessions} failed={failed} />} />
     <Route path="/race/:slug" element={<FanRaceRoute sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
     <Route path="/race/:slug/watch" element={<FanRaceRoute watch sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
@@ -179,13 +182,20 @@ function FanRaceRoute({ sessions, failed, hideSpoilers, toggleSpoilers, watch }:
   sessions: CatalogEntry[]; failed: boolean; hideSpoilers: boolean; toggleSpoilers: () => void; watch?: boolean
 }) {
   const { slug } = useParams()
-  const location = useLocation()
-  const [radioOpen, setRadioOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const radioOpen = params.get('radio') === '1'
+  const setRadioOpen = (open: boolean) => {
+    const next = new URLSearchParams(params)
+    if (open) next.set('radio', '1')
+    else next.delete('radio')
+    setParams(next, { replace: true, preventScrollReset: true })
+  }
   const race = sessions.find((entry) => entry.slug === slug)
   if (!race) return <main className="fan-paper paper-section">
     <h1>{sessions.length || failed ? 'Race unavailable' : 'Finding race…'}</h1><Link to="/">All races</Link>
   </main>
-  const params = new URLSearchParams(location.search)
+  const replayParams = new URLSearchParams(params)
+  replayParams.delete('radio')
   if (!watch || !race.available) return <RaceStory race={race} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />
   return <div className="workstation desk-shell fan-player-shell">
     <header className="fan-watch-header">
@@ -195,7 +205,7 @@ function FanRaceRoute({ sessions, failed, hideSpoilers, toggleSpoilers, watch }:
         <button type="button" aria-pressed={hideSpoilers} onClick={toggleSpoilers}>Hide spoilers</button></div>
     </header>
     <Suspense fallback={<p className="apex-loading" role="status">Opening replay…</p>}>
-    <ReplayWorkspace key={`${race.slug}${location.search}`} slug={race.slug} title={`${race.display_name} ${race.season}`} active radioOpen={radioOpen} onExitRadio={() => setRadioOpen(false)}
+    <ReplayWorkspace key={`${race.slug}?${replayParams}`} slug={race.slug} title={`${race.display_name} ${race.season}`} active radioOpen={radioOpen} onExitRadio={() => setRadioOpen(false)}
       resume={params.has('resume')} fan={{
         initialMoment: params.get('moment'), initialDriver: params.get('driver'), initialMode: params.get('mode'),
         initialView: params.get('view'), hideSpoilers,

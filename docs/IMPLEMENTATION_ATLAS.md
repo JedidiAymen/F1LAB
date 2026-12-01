@@ -476,3 +476,7 @@ RaceStory and race-story.ts resolve authored copy against manifest events. App.t
 - `OverdriveGrid.tsx` groups event-provided entrants by constructor, matches positions and points by driver number and opens source-linked profiles.
 - `ReplayWorkspace.tsx` owns the spectator modes and follows the committed replay frame. Camera controls only change composition.
 - `Circuit3D.tsx` and `overdrive/` project provider XY into normalized scene coordinates. Car position comes from that transform and interpolates between valid updates for presentation. Custom materials, illustrative terrain and curvature-limited road widths have no surveyed units or timing meaning.
+
+### Overdrive owner feedback revision
+
+`RaceStory.tsx` and `OverdriveRace.css` provide the event guide and archive. `OverdriveGrid.tsx` adds event constructor routes, sums complete race-points observations per team, and links to the same driver profiles. The public portrait manifest contains local WebP filenames and source credits. `ReplayEventMarkers.tsx` uses available lane width to avoid overlapping event targets and passes each existing timestamp to the replay controller. The 3D scene's pointer path selects a driver at the committed state and retains the accessible driver selector. `RadioCenter.tsx` derives its listening queue from authorized clips and keeps external podcast links outside that media queue.

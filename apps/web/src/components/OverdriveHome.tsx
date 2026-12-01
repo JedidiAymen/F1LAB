@@ -1,8 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { ArrowDown, ArrowRight, ArrowUpRight, Play } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, Play, Radio } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { projectCircuit, type CircuitGeometry } from '@/lib/circuit-geometry'
 import { readBookmark } from '@/lib/apex-replay'
+import { driverPortraits } from '@/lib/overdrive-portraits'
 import type { RaceCatalogEntry } from './RaceStory'
 import './OverdriveHome.css'
 
@@ -74,6 +75,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
   const manifest = usePreview(preview?.available ? preview.slug : undefined)
   const projection = manifest ? projectCircuit(manifest.geometry, 240, 135) : null
   const roster = manifest?.drivers.slice(0, 6)
+  const constructors = [...new Map(manifest?.drivers.map(driver => [driver.team, driver]) ?? []).values()]
   const results = useRaceResults(!hideSpoilers && preview?.available ? preview.slug : undefined)
   const bookmark = readBookmark()
   const resume = races.find(race => race.slug === bookmark?.slug && race.available)
@@ -84,6 +86,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
       <nav aria-label="Overdrive navigation">
         <Link to="/archive">Archive</Link>
         <Link to="/grid" viewTransition>The grid</Link>
+        <Link to="/constructors" viewTransition>Constructors</Link>
         <Link to="/race-control">Engineer <ArrowUpRight size={13} aria-hidden /></Link>
       </nav>
     </header>
@@ -93,9 +96,11 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
         <div className="od-hero-stripe" aria-hidden="true" />
         <div className="od-opening-copy">
           <p className="od-kicker">F1LAB / Race replay</p>
-          <h1 id="od-title">OUT IN<br />FRONT<span>.</span></h1>
+          <h1 id="od-title"><span className="od-title-line"><b>OUT IN</b></span>{' '}<span className="od-title-line"><b>FRONT<span>.</span></b></span></h1>
           <p className="od-intro">Relive the Grand Prix through the field, the drivers and the battles that shaped it.</p>
-          {feature && <Link className="od-action" to={`/race/${feature.slug}`} viewTransition>Explore {feature.display_name} {feature.season} <ArrowUpRight aria-hidden size={19} /></Link>}
+          {feature && <div className="od-hero-actions"><Link className="od-action" to={`/race/${feature.slug}`} viewTransition>Explore {feature.display_name} {feature.season} <ArrowUpRight aria-hidden size={19} /></Link>
+            <Link className="od-hero-radio" to={`/race/${feature.slug}/watch?radio=1`}><Radio size={18} aria-hidden /> Team radio</Link>
+          </div>}
         </div>
         <div className="od-image-credit">Original racing illustration</div>
         <a className="od-down" href="#grand-prix" aria-label="Discover race weekends"><ArrowDown size={20} aria-hidden /></a>
@@ -122,7 +127,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
           </div>
           <article className="od-race-preview" key={preview.slug} aria-label={preview.title}>
             <img src={design.image} alt="" loading="lazy" />
-            {projection && <svg viewBox="0 0 240 135" role="img" aria-label={`${preview.display_name} circuit outline`}><path d={projection.path} /></svg>}
+            {projection && <svg viewBox="0 0 240 135" role="img" aria-label={`${preview.display_name} circuit outline`}><path pathLength="1" d={projection.path} /></svg>}
             <div className="od-race-copy">
               <p>{preview.title} · Round {preview.round}{manifest ? ` · ${manifest.scheduled_laps} scheduled laps` : ''}</p>
               <h3>{design.line}</h3>
@@ -136,18 +141,33 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
         </div>}
       </section>
       {preview?.available && <section className="od-grid-teaser" aria-labelledby="od-grid-title">
-        <div className="od-section-head"><div><p>{preview.title}</p><h2 id="od-grid-title">MEET THE GRID</h2></div><Link to={`/grid/${preview.slug}`} viewTransition>All drivers and teams <ArrowUpRight size={17} aria-hidden /></Link></div>
+        <div className="od-section-head"><div><p>{preview.title}</p><h2 id="od-grid-title">MEET THE GRID</h2></div><Link to={`/grid/${preview.slug}`} viewTransition>All drivers <ArrowUpRight size={17} aria-hidden /></Link></div>
         {roster && <ul>{roster.map(driver => {
           const result = results.find(entry => entry.driver_number === driver.number)
+          const photo = driverPortraits[driver.acronym]
           return <li key={driver.driver_id} style={{ '--driver-tint': /^[0-9a-f]{6}$/i.test(driver.team_color) ? `#${driver.team_color}` : '#bec4bc' } as CSSProperties}>
             <Link to={`/grid/${preview.slug}/${driver.driver_id}`} viewTransition>
               <b aria-hidden>{driver.number}</b>
+              {photo && <img src={photo.src} alt="" loading="lazy" decoding="async" />}
               <span>{driver.name}<small>{driver.team}</small>
                 {result?.position != null && <small className="od-roster-stat">P{result.position}{result.points != null ? ` · ${result.points} pts` : ''}</small>}
               </span>
             </Link>
           </li>
         })}</ul>}
+        {roster && <Link className="od-credit-link" to={`/grid/${preview.slug}#portrait-credits`}>Driver photo credits</Link>}
+      </section>}
+      {preview?.available && constructors.length > 0 && <section className="od-constructors" aria-labelledby="od-constructors-title">
+        <div className="od-section-head">
+          <h2 id="od-constructors-title">CONSTRUCTORS</h2>
+          <Link to={`/constructors/${preview.slug}`} viewTransition>View all <ArrowUpRight aria-hidden size={17} /></Link>
+        </div>
+        <ul>{constructors.map(driver => <li key={driver.team}>
+          <Link to={`/constructors/${preview.slug}?team=${encodeURIComponent(driver.team)}`} viewTransition
+            style={{ '--team-tone': /^[0-9a-f]{6}$/i.test(driver.team_color) ? `#${driver.team_color}` : '#73848c' } as CSSProperties}>
+            <span>{driver.team}</span><ArrowUpRight aria-hidden size={17} />
+          </Link>
+        </li>)}</ul>
       </section>}
     </main>
     <footer className="od-footer"><Link to="/" className="overdrive-wordmark">F1<span>LAB</span></Link><Link to="/race-control">Open Engineer mode <ArrowUpRight size={17} aria-hidden /></Link></footer>

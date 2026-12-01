@@ -1,14 +1,20 @@
 import { useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ExternalLink, Headphones, Pause, Play, Radio, Search, TimerReset } from 'lucide-react'
+import { ExternalLink, Headphones, Pause, Play, Radio, Search, SkipBack, SkipForward, TimerReset } from 'lucide-react'
 import type { RadioClip } from './radio-api'
 import { radioCategory, radioColor, radioTime } from './radio-labels'
-import { isImportant, MAX_RADIO_AUTOPLAY_SPEED, radioAudioUrl, type RadioFilters } from './radio-policy'
+import { isImportant, MAX_RADIO_AUTOPLAY_SPEED, radioAudioUrl, radioChronological, type RadioFilters } from './radio-policy'
 import type { RadioController } from './useRadio'
+import { RadioOverlay } from './RadioOverlay'
 import { RadioTimelineMarkers } from './RadioTimelineMarkers'
 import './radio.css'
 
 const sourceUrl = 'https://openf1.org/docs/#team-radio'
+const postRacePodcasts: Partial<Record<string, string>> = {
+  'monza-2025': 'https://www.formula1.com/en/latest/article/f1-nation-verstappens-dominance-mclaren-team-orders-and-the-tifosi-on-fine.1ca678ALEZ6EZSogRU70vh',
+  'brazil-2024': 'https://www.formula1.com/en/latest/article/f1-nation-how-max-verstappen-drove-like-senna-and-schumacher-in-hall-of-fame.7bAOrxtsbp8zdBNbtWPNPv',
+  'monaco-2023': 'https://www.formula1.com/en/latest/article/f1-nation-magic-max-awesome-alonso-and-outstanding-ocon-its-our-monaco-gp.1vCvRf35vLakEF5RV9386D.1vCvRf35vLakEF5RV9386D',
+}
 
 function RadioRow({
   clip, radio, duration, onSeek,
@@ -24,7 +30,7 @@ function RadioRow({
   const related = clip.related_seconds
   const relatedSeekable = related != null && related >= 0 && related <= duration
   return (
-    <li className="apex-radio-row" data-radio-id={clip.id} data-radio-active={playing}
+    <li className="apex-radio-row" data-radio-id={clip.id} data-radio-active={playing} data-radio-loaded={loaded}
       style={{ '--radio-team': radioColor(clip.team_color) } as CSSProperties}>
       <div className="apex-radio-row-driver">
         <strong>{clip.acronym}</strong>
@@ -47,7 +53,7 @@ function RadioRow({
           </button>
         ) : <span title="Outside the replay window">{radioTime(clip.seconds)} <small>{clip.seconds < 0 ? 'Before replay' : 'After replay'}</small></span>}
         {radioAudioUrl(clip) ? (
-          <button type="button" onClick={() => playing ? radio.pauseClip() : radio.playClip(clip.id)}
+          <button type="button" onClick={() => playing ? radio.pauseClip() : radio.playClip(clip.id, true)}
             aria-label={`${playing ? 'Pause' : 'Play'} ${clip.acronym} radio at ${radioTime(clip.seconds)}`}>
             {playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
           </button>
@@ -57,13 +63,25 @@ function RadioRow({
   )
 }
 
-export function RadioCenter({ radio, duration, onSeek }: {
+export function RadioCenter({ radio, sessionSlug, duration, onSeek, onInspectDriver, canInspectDriver }: {
   radio: RadioController
+  sessionSlug: string
   duration: number
   onSeek: (seconds: number) => void
+  onInspectDriver?: (id: string) => void
+  canInspectDriver?: (id: string) => boolean
 }) {
   const [zoomMinutes, setZoomMinutes] = useState(2)
+  const [playableOnly, setPlayableOnly] = useState(false)
   const { filters, setFilters, visibleClips, filteredClips, followedId, feed } = radio
+  const queue = useMemo(() => filteredClips.filter((clip) => radioAudioUrl(clip) !== null), [filteredClips])
+  const { activeClip } = radio
+  const previous = activeClip ? queue.findLast((clip) => radioChronological(clip, activeClip) < 0) : undefined
+  const next = activeClip ? queue.find((clip) => radioChronological(clip, activeClip) > 0) : queue[0]
+  const shownClips = playableOnly ? queue : filteredClips
+  const nearby = radio.hideSpoilers
+    ? shownClips.findLast((clip) => clip.seconds >= 0 && clip.seconds <= Math.min(radio.seconds, duration))
+    : shownClips.find((clip) => clip.seconds >= Math.max(0, radio.seconds) && clip.seconds <= duration)
   const { drivers, teams, categories, importantCount, followedCount, playableCount } = useMemo(() => {
     const drivers = new Map<string, string>()
     const teamNames = new Set<string>()
@@ -96,16 +114,24 @@ export function RadioCenter({ radio, duration, onSeek }: {
   const zoomSpan = zoomMinutes * 60
   const zoomStart = Math.min(Math.floor(radio.seconds / zoomSpan) * zoomSpan, Math.max(0, duration - zoomSpan))
   const zoomEnd = Math.min(zoomStart + zoomSpan, duration)
-  const hasZoomMarkers = filteredClips.some((clip) => clip.seconds >= zoomStart && clip.seconds <= zoomEnd)
+  const hasZoomMarkers = shownClips.some((clip) => clip.seconds >= zoomStart && clip.seconds <= zoomEnd)
   const emptyFilters = !filters.search && !filters.driver && !filters.team && !filters.category && !filters.importance
+  const podcast = !radio.hideSpoilers ? postRacePodcasts[sessionSlug] : undefined
 
   return (
     <section className="apex-radio-center" aria-label="Radio center" data-testid="radio-center">
       <header className="apex-radio-head">
-        <h2><Radio size={17} aria-hidden /> Team radio</h2>
-        <a href={sourceUrl} target="_blank" rel="noreferrer">
-          {feed?.source ?? 'OpenF1'} <ExternalLink size={12} aria-hidden />
-        </a>
+        <div className="radio-head-copy">
+          <h2>Team radio</h2>
+          <a href={sourceUrl} target="_blank" rel="noreferrer">
+            {feed?.source ?? 'OpenF1'} source <ExternalLink size={12} aria-hidden />
+          </a>
+        </div>
+        {feed?.status === 'available' && <p className="apex-radio-coverage">
+          <strong>{radio.hideSpoilers ? `${visibleClips.length} revealed` : `${visibleClips.length} published`}</strong>
+          <span>{playableCount} playable</span>
+          {!radio.hideSpoilers && feed.coverage.rejected > 0 && <span>{feed.coverage.rejected} unusable</span>}
+        </p>}
       </header>
       {radio.loading ? <p className="apex-radio-notice" role="status">Loading team radio…</p> : null}
       {radio.error ? <div className="apex-radio-notice" role="status">
@@ -118,91 +144,129 @@ export function RadioCenter({ radio, duration, onSeek }: {
         </div>
       ) : null}
       {feed?.status === 'available' ? (
-        <>
-          <p className="apex-radio-coverage">
-            {radio.hideSpoilers ? `${visibleClips.length} revealed` : `${visibleClips.length} published`}
-            <span aria-hidden> / </span>{playableCount} playable
-            {!radio.hideSpoilers && feed.coverage.rejected > 0 ? ` / ${feed.coverage.rejected} unusable` : ''}
-          </p>
-          {visibleClips.length > 0 && playableCount === 0 ? (
-            <p className="apex-radio-coverage">
-              {!radio.hideSpoilers && feed.coverage.reason
-                ? feed.coverage.reason : 'Audio playback is unavailable for the exchanges shown.'}
-            </p>
-          ) : null}
-          <div className="apex-radio-modes" role="group" aria-label="Radio feed">
-            {modes.map(({ value, label, count }) => (
-              <button type="button" key={value} aria-pressed={filters.mode === value}
-                onClick={() => updateFilter('mode', value)}>
-                {label}<span>{count}</span>
-              </button>
-            ))}
-          </div>
-          <div className="apex-radio-filters">
-            <label className="apex-radio-search">
-              <Search size={14} aria-hidden />
-              <input type="search" aria-label="Search radio metadata" placeholder="Search drivers or race context"
-                value={filters.search} onChange={(event) => updateFilter('search', event.target.value)} />
-            </label>
-            <div className="apex-radio-selects">
-              <select aria-label="Filter radio by driver" value={filters.driver}
-                onChange={(event) => updateFilter('driver', event.target.value)}>
-                <option value="">Any driver</option>
-                {filters.driver && !drivers.some(([id]) => id === filters.driver) ? <option value={filters.driver}>Filtered driver</option> : null}
-                {drivers.map(([id, acronym]) => <option key={id} value={id}>{acronym}</option>)}
-              </select>
-              <select aria-label="Filter radio by team" value={filters.team}
-                onChange={(event) => updateFilter('team', event.target.value)}>
-                <option value="">Any team</option>
-                {filters.team && !teams.includes(filters.team) ? <option value={filters.team}>Filtered team</option> : null}
-                {teams.map((team) => <option key={team} value={team}>{team}</option>)}
-              </select>
-              <select aria-label="Filter radio by importance" value={filters.importance}
-                onChange={(event) => updateFilter('importance', event.target.value as RadioFilters['importance'])}>
-                <option value="">Any importance</option>
-                <option value="important">Important</option>
-                <option value="routine">Routine</option>
-              </select>
-              <select aria-label="Filter radio by category" value={filters.category}
-                onChange={(event) => updateFilter('category', event.target.value)}>
-                <option value="">Any category</option>
-                {filters.category && !categories.includes(filters.category) ? <option value={filters.category}>Filtered category</option> : null}
-                {categories.map((category) => <option key={category} value={category}>{radioCategory(category)}</option>)}
-              </select>
+        <div className="radio-listening-layout">
+          <section className="radio-listening-deck" aria-labelledby="radio-listening-title">
+            <div className="radio-cover-art" aria-hidden="true"
+              style={{ '--radio-team': activeClip ? radioColor(activeClip.team_color) : '#bce74c' } as CSSProperties}>
+              <Radio size={76} strokeWidth={1.35} />
             </div>
-          </div>
-          <details className="apex-radio-zoom">
-            <summary>Zoom radio timeline</summary>
-            <div className="apex-radio-zoom-range">
-              <select aria-label="Radio timeline zoom" value={zoomMinutes}
-                onChange={(event) => setZoomMinutes(Number(event.target.value))}>
-                <option value={2}>2 minutes</option><option value={10}>10 minutes</option>
-              </select>
-              <span>{radioTime(zoomStart)} to {radioTime(zoomEnd)}</span>
+            <div className="radio-listening-content">
+              <h3 id="radio-listening-title">{activeClip ? 'Now listening' : playableCount ? 'Listen to team radio' : 'Race radio log'}</h3>
+              {activeClip ? <RadioOverlay radio={radio} keepEpisode /> : <p className="radio-listening-context">
+                {playableCount ? (queue.length ? 'Play an exchange or listen in race order.' : 'No authorized recordings match these filters.')
+                  : radio.hideSpoilers && visibleClips.length === 0 ? 'Exchanges appear as the replay reaches them.'
+                    : 'Published radio timestamps are available. There are no authorized recordings in this view.'}
+              </p>}
+              {playableCount > 0 && <div className="radio-listening-navigation" role="group" aria-label="Radio queue controls">
+                {activeClip ? <>
+                  <button type="button" disabled={!previous} onClick={() => previous && radio.playClip(previous.id, true)}>
+                    <SkipBack size={16} aria-hidden />Previous clip
+                  </button>
+                  <button type="button" disabled={!next} onClick={() => next && radio.playClip(next.id, true)}>
+                    Next clip<SkipForward size={16} aria-hidden />
+                  </button>
+                </> : <button type="button" disabled={!next} onClick={() => next && radio.playClip(next.id, true)}>
+                  <Play size={15} aria-hidden />Start listening
+                </button>}
+                <span>{queue.length} in listening queue</span>
+              </div>}
+              {activeClip && canInspectDriver?.(activeClip.driver_id) && onInspectDriver &&
+                <button type="button" className="radio-inspect-driver" onClick={() => onInspectDriver(activeClip.driver_id)}>Compare driver telemetry</button>}
+              {!activeClip && playableCount === 0 && nearby &&
+                <button className="radio-nearby-chapter" type="button" onClick={() => onSeek(nearby.seconds)}
+                  aria-label={`Jump to ${nearby.driver_name} radio at ${radioTime(nearby.seconds)}`}>
+                  <TimerReset size={17} aria-hidden />
+                  <span>{radio.hideSpoilers ? 'Latest revealed exchange' : 'Next exchange on the replay'}<strong>{nearby.driver_name}</strong></span>
+                  <time>{radioTime(nearby.seconds)}</time>
+                </button>}
+              {!radio.hideSpoilers && playableCount === 0 && feed.coverage.reason &&
+                <details className="radio-coverage-note"><summary>Recording coverage</summary><p>{feed.coverage.reason}</p></details>}
+              {podcast && <a className="radio-post-race" href={podcast} target="_blank" rel="noreferrer">
+                <Headphones size={19} aria-hidden />
+                <span><strong>Post-race podcast</strong><small>F1 Nation on Formula1.com · contains spoilers</small></span>
+                <ExternalLink size={15} aria-hidden />
+              </a>}
             </div>
-            <RadioTimelineMarkers radio={radio} duration={duration} startSeconds={zoomStart}
-              endSeconds={zoomEnd} onSeek={onSeek} testId="radio-timeline-zoom" />
-            {!hasZoomMarkers ? <p className="apex-radio-notice">No matching radio in this part of the replay.</p> : null}
-          </details>
-          <div className="apex-radio-list-header">
-            <span>{filteredClips.length} shown</span>
-            <span title="Categories and scores use nearby timing and race-control events.">Estimated context</span>
-            {!emptyFilters ? <button type="button" onClick={() => setFilters({
-              ...filters, driver: '', team: '', importance: '', category: '', search: '',
-            })}>Clear filters</button> : null}
-          </div>
-          {filteredClips.length > 0 ? (
-            <ul className="apex-radio-list" aria-label="Radio exchanges">
-              {filteredClips.map((clip) => <RadioRow key={clip.id} clip={clip} radio={radio} duration={duration} onSeek={onSeek} />)}
-            </ul>
-          ) : (
-            <p className="apex-radio-notice">
-              {radio.hideSpoilers && visibleClips.length === 0 ? 'Radio appears as the replay reaches it.'
-                : filters.mode === 'driver' && !followedId ? 'Select a driver to follow their radio.'
-                  : 'No radio matches this view.'}
-            </p>
-          )}
-        </>
+          </section>
+          <section className="radio-listening-queue" aria-labelledby="radio-queue-title">
+            <div className="radio-queue-heading">
+              <h3 id="radio-queue-title">Exchanges</h3>
+              <label><input type="checkbox" checked={playableOnly} onChange={(event) => setPlayableOnly(event.target.checked)} />Playable only</label>
+            </div>
+            <div className="apex-radio-modes" role="group" aria-label="Radio feed">
+              {modes.map(({ value, label, count }) => (
+                <button type="button" key={value} aria-pressed={filters.mode === value}
+                  onClick={() => updateFilter('mode', value)}>
+                  {label}<span>{count}</span>
+                </button>
+              ))}
+            </div>
+            <div className="apex-radio-filters">
+              <label className="apex-radio-search">
+                <Search size={14} aria-hidden />
+                <input type="search" aria-label="Search radio metadata" placeholder="Search drivers or race context"
+                  value={filters.search} onChange={(event) => updateFilter('search', event.target.value)} />
+              </label>
+              <div className="apex-radio-selects">
+                <select aria-label="Filter radio by driver" value={filters.driver}
+                  onChange={(event) => updateFilter('driver', event.target.value)}>
+                  <option value="">Any driver</option>
+                  {filters.driver && !drivers.some(([id]) => id === filters.driver) ? <option value={filters.driver}>Filtered driver</option> : null}
+                  {drivers.map(([id, acronym]) => <option key={id} value={id}>{acronym}</option>)}
+                </select>
+                <select aria-label="Filter radio by team" value={filters.team}
+                  onChange={(event) => updateFilter('team', event.target.value)}>
+                  <option value="">Any team</option>
+                  {filters.team && !teams.includes(filters.team) ? <option value={filters.team}>Filtered team</option> : null}
+                  {teams.map((team) => <option key={team} value={team}>{team}</option>)}
+                </select>
+                <select aria-label="Filter radio by importance" value={filters.importance}
+                  onChange={(event) => updateFilter('importance', event.target.value as RadioFilters['importance'])}>
+                  <option value="">Any importance</option>
+                  <option value="important">Important</option>
+                  <option value="routine">Routine</option>
+                </select>
+                <select aria-label="Filter radio by category" value={filters.category}
+                  onChange={(event) => updateFilter('category', event.target.value)}>
+                  <option value="">Any category</option>
+                  {filters.category && !categories.includes(filters.category) ? <option value={filters.category}>Filtered category</option> : null}
+                  {categories.map((category) => <option key={category} value={category}>{radioCategory(category)}</option>)}
+                </select>
+              </div>
+            </div>
+            <details className="apex-radio-zoom">
+              <summary>Zoom radio timeline</summary>
+              <div className="apex-radio-zoom-range">
+                <select aria-label="Radio timeline zoom" value={zoomMinutes}
+                  onChange={(event) => setZoomMinutes(Number(event.target.value))}>
+                  <option value={2}>2 minutes</option><option value={10}>10 minutes</option>
+                </select>
+                <span>{radioTime(zoomStart)} to {radioTime(zoomEnd)}</span>
+              </div>
+              <RadioTimelineMarkers radio={radio} duration={duration} startSeconds={zoomStart} clips={shownClips}
+                endSeconds={zoomEnd} onSeek={onSeek} testId="radio-timeline-zoom" keepEpisode />
+              {!hasZoomMarkers ? <p className="apex-radio-notice">No matching radio in this part of the replay.</p> : null}
+            </details>
+            <div className="apex-radio-list-header">
+              <span>{shownClips.length} shown</span>
+              <span title="Categories and scores use nearby timing and race-control events.">Estimated context</span>
+              {!emptyFilters ? <button type="button" onClick={() => setFilters({
+                ...filters, driver: '', team: '', importance: '', category: '', search: '',
+              })}>Clear filters</button> : null}
+            </div>
+            {shownClips.length > 0 ? (
+              <ul className="apex-radio-list" aria-label="Radio exchanges">
+                {shownClips.map((clip) => <RadioRow key={clip.id} clip={clip} radio={radio} duration={duration} onSeek={onSeek} />)}
+              </ul>
+            ) : (
+              <p className="apex-radio-notice">
+                {radio.hideSpoilers && visibleClips.length === 0 ? 'Radio appears as the replay reaches it.'
+                  : filters.mode === 'driver' && !followedId ? 'Select a driver to follow their radio.'
+                    : playableOnly ? 'No playable recordings match this view.' : 'No radio matches this view.'}
+              </p>
+            )}
+          </section>
+        </div>
       ) : null}
       <details className="apex-radio-settings">
         <summary><Headphones size={14} aria-hidden /> Radio audio settings</summary>

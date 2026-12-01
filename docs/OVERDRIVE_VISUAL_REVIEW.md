@@ -78,3 +78,26 @@ Chromium 156.0.8078.4 used SwiftShader software WebGL on an Intel Core i7-13650H
 Replay advanced in every run. The 3D pass shows a substantial cost under software WebGL. The earlier Phase II scene recorded about 16.7–16.8 ms at the 95th percentile in Orbit and Follow with the same Chromium renderer. The Overdrive scene clips device pixel ratio to 1.3, uses shared simplified geometry for distant cars, instanced scenery, and stops continuous renders when paused. Adaptive resolution and accelerated hardware validation remain open. [Phase II benchmark](CIRCUIT_3D_ARCHITECTURE.md) · [Overdrive raw results](overdrive/review/rendering.json)
 
 Reproduce on the local production preview with `F1LAB_REVIEW_URL=http://127.0.0.1:5208 node apps/web/scripts/benchmark-circuit.cjs docs/overdrive/review/rendering.json`.
+
+## Owner feedback revision
+
+The launch checkpoint covered the four flagship experiences. This revision extends the visual system to Archive and the three Grand Prix guides, adds a dedicated Constructors view with real team pairings, and replaces the generic helmet art with accredited editorial photos for all 26 current driver identities.
+
+| Screen | Desktop | Mobile |
+| --- | --- | --- |
+| Opening | [Homepage](overdrive/refinement/home-1440.jpg) | [Homepage](overdrive/refinement/home-390.jpg) |
+| Race guides and archive | [All three weekends and archive](overdrive/refinement/desktop.jpg) | [All three weekends and archive](overdrive/refinement/mobile.jpg) |
+| Driver experience | [Grid](overdrive/refinement/grid-1440.jpg) · [Lando Norris](overdrive/refinement/profile-1440.jpg) | [Grid](overdrive/refinement/grid-390.jpg) · [Lando Norris](overdrive/refinement/profile-390.jpg) |
+| Constructors | [Desktop](overdrive/refinement/constructors-1440.jpg) | [Mobile](overdrive/refinement/constructors-390.jpg) |
+| Replay event groups | [Desktop](overdrive/refinement/race-event-dots-1440.jpg) | [Mobile](overdrive/refinement/race-event-dots-390.jpg) |
+| Radio Center | [Desktop](overdrive/refinement/radio-1440.jpg) | [Mobile](overdrive/refinement/radio-390.jpg) |
+
+[Normal-motion refinement walkthrough](overdrive/refinement/walkthrough.mp4)
+
+Race-control and pit markers previously shared space as tiny overlapping hit targets. The replay transport now groups nearby marks into a labeled list and seeks to the selected event's original timestamp. Keyboard focus returns to the trigger after selection. The 2D car dots have a larger hit area and rendered 3D cars support pointer selection. Driver selection changes focus at the committed frame. The Radio Center query parameter deep links into the same replay and can be toggled without resetting time.
+
+Radio Center has a chronological listening queue, previous and next authorized clip controls, progress and volume controls, and a filter for playable clips. The historical pack provides 32 Monza, 195 Monaco and 61 São Paulo metadata entries with zero authorized team-radio recordings. Browser audio playback and the end-of-clip state were tested with synthetic WAV fixtures. Public Formula 1 post-race episodes open on their publisher's pages and are hidden in spoiler mode. [Monza episode](https://www.formula1.com/en/latest/article/f1-nation-verstappens-dominance-mclaren-team-orders-and-the-tifosi-on-fine.1ca678ALEZ6EZSogRU70vh) · [São Paulo episode](https://www.formula1.com/en/latest/article/f1-nation-how-max-verstappen-drove-like-senna-and-schumacher-in-hall-of-fame.7bAOrxtsbp8zdBNbtWPNPv) · [Monaco episode](https://www.formula1.com/en/latest/article/f1-nation-magic-max-awesome-alonso-and-outstanding-ocon-its-our-monaco-gp.1vCvRf35vLakEF5RV9386D.1vCvRf35vLakEF5RV9386D)
+
+Verification used the local production preview. Build and lint passed. All 57 Chromium browser tests and 33 web unit tests passed. Python recorded 290 passes and 11 skips for absent optional dependencies, with the same package environment and the same skip set as the previous checkpoint. The latest browser suite covers the 390px grouped timeline menu seeking to 215 seconds, a stationary 3D view selecting car 5 at 4055.629 seconds, radio navigation and spoiler gating, constructor filtering and attribution, and the three race guide links. Desktop and mobile captures had no horizontal overflow. The earlier accelerated GPU verification gap is still open.
+
+For a local check, open `/race/monza-2025/watch?view=2d` on the production preview, activate the first grouped marker, and choose “GREEN LIGHT - PIT EXIT OPEN.” Open Radio Center from the same view and compare the committed clock before and after. The portrait coverage check resolves each replay manifest's driver acronyms against the local attribution manifest.
