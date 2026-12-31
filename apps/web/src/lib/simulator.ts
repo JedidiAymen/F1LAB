@@ -7,9 +7,14 @@ export type SimulatorInfo = {
   laps: number
   available_compounds: Compound[]
   pit_loss_s: number
-  pit_loss_source: 'measured' | 'assumed'
+  pit_loss_source: 'measured' | 'learned' | 'assumed'
   dirty_air_s: number
-  assumptions: { pass_advantage_s: number; safety_car_per_race: number; retirement_per_race: number }
+  assumptions: {
+    pass_advantage_s: number; safety_car_per_race: number; virtual_safety_car_per_race: number; red_flag_per_race: number
+    retirement_per_race: number; penalty_per_car: number; source: 'assumed' | 'learned'
+  }
+  /** Spread between earlier races, or null when they have not been processed. */
+  tyre_evidence: Record<string, { races: number; races_here: number; wear_s_per_lap: number; wear_low: number; wear_high: number }> | null
   compounds: { compound: Compound; pace_s: number; wear_s_per_lap: number; source: 'measured' | 'assumed' }[]
   drivers: { driver_id: string; grid: number; pace_s: number; plan: TyrePlan }[]
   diagnostics: { green_laps: number; residual_s: number }
@@ -23,24 +28,39 @@ export type Scenario = {
   safety_car: 'random' | 'none' | 'fixed'
   safety_car_lap: number | null
   retirements: boolean
+  red_flags: boolean
+  penalties: boolean
   worlds: number
   seed: number
 }
 export type Odds = { win: number; podium: number; points_finish: number; expected_position: number; expected_points: number }
 export type SimulatedCar = {
   driver_id: string; grid: number; finish: number; retired: boolean; laps_completed: number
-  line_seconds: number[]; compounds: Compound[]; pit_laps: number[]
+  line_seconds: number[]; compounds: Compound[]; pit_laps: number[]; penalty_s: number
 }
 export type SimulationResult = {
   laps: number
   scenario: Scenario
   drivers: (Odds & { driver_id: string; position_odds: number[] })[]
-  featured: { race: SimulatedCar[]; safety_car_laps: number[] }
+  featured: { race: SimulatedCar[]; safety_car_laps: number[]; virtual_safety_car_laps: number[]; red_flag_laps: number[] }
   comparison?: { driver_id: string; recorded_plan: Odds; scenario: Odds; points_change: number; points_change_ci95: number }
 }
 export type SimulatorForm = {
   driverId: string; plan: TyrePlan; grid: number; pace: number
-  safetyCar: Scenario['safety_car']; safetyCarLap: number; retirements: boolean; seed: number
+  safetyCar: Scenario['safety_car']; safetyCarLap: number; retirements: boolean; redFlags: boolean; penalties: boolean; seed: number
+}
+export type StrategyRow = {
+  plan: TyrePlan; recorded: boolean; expected_points: number; expected_position: number; win: number; podium: number
+  good_day: number; bad_day: number
+}
+export type StrategyResult = { driver_id: string; searched: number; plans: StrategyRow[] }
+
+export type Caution = 'safety_car' | 'vsc' | 'red'
+export const cautionNames: Record<Caution, string> = { safety_car: 'SAFETY CAR', vsc: 'VIRTUAL SC', red: 'RED FLAG' }
+export function cautionAt({ featured }: SimulationResult, lap: number): Caution | null {
+  if (featured.red_flag_laps.includes(lap)) return 'red'
+  if (featured.safety_car_laps.includes(lap)) return 'safety_car'
+  return featured.virtual_safety_car_laps.includes(lap) ? 'vsc' : null
 }
 
 /** Only real changes are sent, so an untouched driver races their recorded plan. */
@@ -55,6 +75,8 @@ export function toScenario(form: SimulatorForm, info: SimulatorInfo): Scenario {
     safety_car: form.safetyCar,
     safety_car_lap: form.safetyCar === 'fixed' ? form.safetyCarLap : null,
     retirements: form.retirements,
+    red_flags: form.redFlags,
+    penalties: form.penalties,
     worlds: 400,
     seed: form.seed,
   }

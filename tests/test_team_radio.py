@@ -223,3 +223,40 @@ def test_radio_http_requires_an_active_grant_for_exact_metadata(tmp_path):
     assert clip["recording_url"] == grant["recording_url"]
     assert "rights_reference" not in response.json()
     assert read_manifest(SPEC, tmp_path).events[0].recording_url is None
+
+
+def test_provider_playback_points_at_the_official_file_and_never_fetches(tmp_path):
+    import hashlib
+    import json
+
+    from f1_racelab.data.openf1_qualifying import cache_address
+    from f1_racelab.session.catalog import SESSIONS
+    from f1_racelab.session.team_radio import attach_provider_media, build_manifest
+
+    spec = SESSIONS["brazil-2024"]
+    base = {"session_key": spec.session_key, "meeting_key": spec.meeting_key, "driver_number": 4}
+    rows = [
+        {**base, "date": "2024-11-03T15:40:00+00:00",
+         "recording_url": "https://livetiming.formula1.com/static/2024/São_Paulo/TeamRadio/a.mp3"},
+        {**base, "date": "2024-11-03T15:41:00+00:00", "recording_url": "https://example.com/TeamRadio/b.mp3"},
+    ]
+    payload = json.dumps(rows).encode()
+    folder = tmp_path / "team_radio"
+    folder.mkdir()
+    (folder / cache_address("team_radio", {"session_key": spec.session_key})[1]).write_bytes(payload)
+    event = {"sequence": 1, "event_id": "e"}
+    pack = {"slug": spec.slug, "clock_origin_utc": spec.clock_origin.isoformat(), "drivers": [],
+            "session": {"provider_key": f"openf1:{spec.session_key}"},
+            "events": [{**event, "type": "position", "session_time_seconds": 5, "payload": {"driver_id": "4", "position": 3}},
+                       {**event, "type": "lap", "session_time_seconds": 400, "payload": {"driver_id": "4", "lap_number": 6}},
+                       {**event, "type": "lap", "session_time_seconds": 900, "payload": {"driver_id": "4", "lap_number": 7}}]}
+    manifest = build_manifest(spec, pack, rows, hashlib.sha256(payload).hexdigest())
+    assert all(clip.recording_url is None for clip in manifest.events)
+
+    official, foreign = attach_provider_media(manifest, tmp_path).events
+    assert official.recording_url == "https://livetiming.formula1.com/static/2024/S%C3%A3o_Paulo/TeamRadio/a.mp3"
+    assert (official.lap, official.position) == (7, 3)
+    assert foreign.availability == "missing_reference"
+
+    (folder / cache_address("team_radio", {"session_key": spec.session_key})[1]).write_bytes(payload + b" ")
+    assert attach_provider_media(manifest, tmp_path) is manifest

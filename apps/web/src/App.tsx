@@ -29,6 +29,12 @@ const RacePaceLab = lazy(() => import('@/components/RacePaceLab').then((module) 
 
 const RaceSimulator = lazy(() => import('@/components/RaceSimulator').then((module) => ({ default: module.RaceSimulator })))
 
+const PitWall = lazy(() => import('@/components/PitWall').then((module) => ({ default: module.PitWall })))
+
+const GhostCar = lazy(() => import('@/components/GhostCar').then((module) => ({ default: module.GhostCar })))
+
+const ForecastPage = lazy(() => import('@/components/ForecastPage').then((module) => ({ default: module.ForecastPage })))
+
 const StrategyLab = lazy(() => import('@/components/StrategyLab'))
 
 const WhatIfLab = lazy(() => import('@/components/WhatIfLab'))
@@ -100,6 +106,8 @@ function AnalysisDesk({ spoilerFree, sessions }: { spoilerFree: boolean; session
         <button type="button" aria-current={workspace === 'radio' ? 'page' : undefined} onClick={() => selectWorkspace('radio')}>Radio Center</button>
         <button type="button" aria-current={workspace === 'strategy'  ? 'page' : undefined} onClick={() => selectWorkspace('strategy')}>Strategy</button>
         <Link to={`/simulator/${slug}`}>Simulator</Link>
+        <Link to={`/pitwall/${slug}`}>Pit Wall</Link>
+        <Link to={`/ghost/${slug}`}>Ghost Car</Link>
         <button type="button" aria-current={workspace === 'research' ? 'page' : undefined} onClick={() => selectWorkspace('research')}>Research</button>
       </nav>
     </header>
@@ -181,6 +189,15 @@ function FanRoutes() {
     <Route path="/race/:slug/watch" element={<FanRaceRoute watch sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
     <Route path="/simulator/:slug?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the simulator…</p>}>
       <RaceSimulator sessions={sessions} failed={failed} />
+    </Suspense>} />
+    <Route path="/pitwall/:slug?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the pit wall…</p>}>
+      <PitWall sessions={sessions} failed={failed} />
+    </Suspense>} />
+    <Route path="/ghost/:slug?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the ghost car…</p>}>
+      <GhostCar sessions={sessions} failed={failed} />
+    </Suspense>} />
+    <Route path="/forecast" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the forecast…</p>}>
+      <ForecastPage />
     </Suspense>} />
     <Route path="/race-control" element={<AnalysisDesk spoilerFree={hideSpoilers} sessions={sessions} />} />
     <Route path="*" element={<main className="fan-paper paper-section"><h1>Page unavailable</h1><Link to="/">Go to the race library</Link></main>} />

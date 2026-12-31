@@ -42,15 +42,7 @@ function useFusedTrack(motion: RaceMotion | null | undefined) {
       return [(pose.x + ox) * UNITS, (pose.y + oy) * UNITS]
     }
     const line = motion.track.line_xyz.map(([x, y]) => [(x + ox) * UNITS, (y + oy) * UNITS])
-    // Number the bends found in the geometry. These are guides, not official turn numbers.
-    const corners: { s: number; k: number }[] = []
-    for (let s = 0; s < path.length; s += 6) {
-      const k = path.curvature(s, 12)
-      const last = corners.at(-1)
-      if (Math.abs(k) < .0065) continue
-      if (last && s - last.s < 65 && Math.sign(last.k) === Math.sign(k)) { if (Math.abs(k) > Math.abs(last.k)) { last.k = k; last.s = s } }
-      else corners.push({ s, k })
-    }
+    const corners = path.corners()
     const pit = motion.track.pit_lane_sd.map(([s, d]) => provider(s, Math.sign(d) * Math.max(Math.abs(d), 14)))
     return { path, provider, line: [...line, line[0]], corners, pit, pose }
   }, [motion])

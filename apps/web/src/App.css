@@ -905,7 +905,8 @@ button:focus-visible {
 .desk-brand { font-size: 20px; font-weight: 780; letter-spacing: -.055em; line-height: 1; }
 .desk-header .desk-session-select { min-width: 0; max-width: min(270px, 60vw); }
 .desk-navigation, .desk-subnav { display: flex; align-items: stretch; gap: 18px; }
-.desk-navigation { height: 100%; margin-left: auto; }
+.desk-navigation { height: 100%; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.desk-navigation :is(button, a) { flex: none; white-space: nowrap; }
 .desk-navigation :is(button, a), .desk-subnav button, .desk-mobile-detail button {
   display: inline-flex; align-items: center; text-decoration: none;
   background: transparent;

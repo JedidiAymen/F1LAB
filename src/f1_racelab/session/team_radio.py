@@ -9,16 +9,17 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Literal
-from urllib.parse import urlsplit
+from typing import Any, Literal
+from urllib.parse import quote, urlsplit
 
 import httpx
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 
-from f1_racelab.data.openf1_qualifying import OpenF1Client
+from f1_racelab.data.openf1_qualifying import RAW_ROOT, OpenF1Client, cache_address
 from f1_racelab.session.catalog import PACK_ROOT, SESSIONS, ReplaySpec
 
 RADIO_ROOT = PACK_ROOT.parent / "team_radio"
+MEDIA_HOST = "livetiming.formula1.com"
 
 
 class SourceRecord(BaseModel):
@@ -43,6 +44,8 @@ class RadioMarker(BaseModel):
     reason: str
     related_event_id: str | None
     related_seconds: float | None
+    lap: int | None = None
+    position: int | None = None
 
 
 class RadioEvent(RadioMarker):
@@ -53,6 +56,14 @@ class RadioEvent(RadioMarker):
 
 class PlayableRadioEvent(RadioMarker):
     duration_seconds: float = Field(gt=0, allow_inf_nan=False)
+    recording_url: str
+    availability: Literal["playable"]
+
+
+class ProviderRadioEvent(RadioMarker):
+    """The browser plays the provider's own public file. F1LAB never fetches, stores or relays it."""
+
+    duration_seconds: None = None
     recording_url: str
     availability: Literal["playable"]
 
@@ -81,7 +92,7 @@ class RadioManifest(RadioManifestDetails):
 
 
 class RadioPlaybackManifest(RadioManifestDetails):
-    events: list[RadioEvent | PlayableRadioEvent]
+    events: list[RadioEvent | PlayableRadioEvent | ProviderRadioEvent]
 
 
 def _reference(url: str | None) -> str:
@@ -94,7 +105,7 @@ def _reference(url: str | None) -> str:
         return ""
     if (
         parts.scheme == "https"
-        and parts.netloc == "livetiming.formula1.com"
+        and parts.netloc == MEDIA_HOST
         and parts.path.startswith("/static/")
         and "/TeamRadio/" in parts.path
         and parts.path.endswith(".mp3")
@@ -103,6 +114,39 @@ def _reference(url: str | None) -> str:
     ):
         return parts.path
     return ""
+
+
+def _event_id(row: SourceRecord) -> str:
+    stamp = row.date.astimezone(UTC).isoformat()
+    identity = json.dumps([row.session_key, str(row.driver_number), stamp, _reference(row.recording_url)])
+    return "radio:" + hashlib.sha256(identity.encode()).hexdigest()[:24]
+
+
+def attach_provider_media(
+    manifest: RadioManifest | RadioPlaybackManifest, cache_root: Path = RAW_ROOT
+) -> RadioManifest | RadioPlaybackManifest:
+    """Give the browser the official public address of each clip. Reads the local metadata cache only."""
+    path = cache_root / "team_radio" / cache_address("team_radio", {"session_key": manifest.session_key})[1]
+    try:
+        payload = path.read_bytes()
+        if hashlib.sha256(payload).hexdigest() != manifest.source_sha256:
+            return manifest
+        rows = [SourceRecord.model_validate(row) for row in json.loads(payload)]
+    except (OSError, ValueError):
+        return manifest
+    paths = {_event_id(row): _reference(row.recording_url) for row in rows}
+    events: list[RadioEvent | PlayableRadioEvent | ProviderRadioEvent] = []
+    for event in manifest.events:
+        if event.availability != "metadata_only" or not paths.get(event.id):
+            events.append(event)
+            continue
+        events.append(ProviderRadioEvent.model_validate({
+            **event.model_dump(), "availability": "playable",
+            "recording_url": f"https://{MEDIA_HOST}{quote(paths[event.id])}",
+        }))
+    details = manifest.model_dump(exclude={"events"})
+    details["coverage"]["reason"] = "Recordings play directly from Formula 1's public timing server. F1LAB keeps no copy."
+    return RadioPlaybackManifest.model_validate({**details, "events": events})
 
 
 def _cues(events: list[dict]):
@@ -173,6 +217,20 @@ def _context(seconds, driver_id, cues):
     }
 
 
+def _race_place(seconds: float, driver: str, events: list[dict], laps: int) -> dict[str, Any]:
+    """Lap and position when the message was published, from replay events up to that moment."""
+    lap = position = None
+    started = seconds >= 0
+    for event in events:
+        if event["session_time_seconds"] > seconds or event["payload"].get("driver_id") != driver:
+            continue
+        if event["type"] == "lap":
+            lap = max(lap or 0, event["payload"]["lap_number"])
+        elif event["type"] in {"position", "position_seed"}:
+            position = event["payload"]["position"]
+    return {"lap": min(lap + 1, laps) if lap and started else None, "position": position if started else None}
+
+
 def build_manifest(
     spec: ReplaySpec, pack: dict, rows: list, digest: str
 ) -> RadioManifest:
@@ -185,6 +243,7 @@ def build_manifest(
         raise ValueError("Replay identity or clock mismatch")
     drivers = {entry["driver_id"]: entry for entry in pack["drivers"]}
     cues = tuple(_cues(pack["events"]))
+    laps = max((e["payload"]["lap_number"] for e in pack["events"] if e["type"] == "lap"), default=0)
     unique = {}
     duplicates = rejected = 0
     for item in rows:
@@ -199,8 +258,7 @@ def build_manifest(
         driver = str(row.driver_number)
         stamp = row.date.astimezone(UTC)
         reference = _reference(row.recording_url)
-        identity = json.dumps([row.session_key, driver, stamp.isoformat(), reference])
-        event_id = "radio:" + hashlib.sha256(identity.encode()).hexdigest()[:24]
+        event_id = _event_id(row)
         if event_id in unique:
             duplicates += 1
             continue
@@ -217,6 +275,7 @@ def build_manifest(
             observed_at=stamp,
             availability="metadata_only" if reference else "missing_reference",
             **_context(seconds, driver, cues),
+            **_race_place(seconds, driver, pack["events"], laps),
         )
     events = sorted(unique.values(), key=lambda event: (event.seconds, event.id))
     reason = (

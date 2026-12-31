@@ -192,3 +192,19 @@ test('spoiler radio waits for the matching canonical frame when a seek is pendin
   await expect(page.getByTestId('state-clock')).toHaveAttribute('data-seconds', '10')
   await expect(center).toContainText('2 revealed')
 })
+
+test('live radio plays every driver as the replay reaches each message, and stays off by default', async ({ page }) => {
+  let requests = 0
+  // One message every five seconds around the opening moment, so one is always about to be reached.
+  await mockRadio(page, Array.from({ length: 120 }, (_, i) => clip(`live-${i}`, 3700 + i * 5,
+    { recording_url: '/__radio-fixture/live.wav', availability: 'playable', duration_seconds: 5 })))
+  await page.route('**/__radio-fixture/*.wav', (route) => { requests++; return route.fulfill({ contentType: 'audio/wav', body: silentWav(5) }) })
+  await page.goto('/race/monza-2025/watch?view=2d&moment=openf1%3A9912%3Apit_stop%3A15')
+  const live = page.getByLabel('Live radio')
+  await expect(live).toBeVisible({ timeout: 20_000 })
+  expect(requests).toBe(0)
+  await live.selectOption({ label: 'Everyone' })
+  const play = page.getByRole('button', { name: 'Play replay', exact: true })
+  if (await play.isVisible()) await play.click()
+  await expect.poll(() => requests, { timeout: 15_000 }).toBeGreaterThan(0)
+})

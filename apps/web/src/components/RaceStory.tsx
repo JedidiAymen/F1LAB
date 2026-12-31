@@ -3,7 +3,7 @@ import { ArrowDownRight, ArrowLeft, ArrowUpRight, Flag, Headphones, Play } from 
 import { RaceClassification } from '@/components/RaceClassification'
 import { Link, useSearchParams } from 'react-router-dom'
 import { projectCircuit, type CircuitGeometry } from '@/lib/circuit-geometry'
-import { raceMoments, type RaceMoment } from '@/lib/race-story'
+import { highlights, raceMoments, type RaceMoment } from '@/lib/race-story'
 import { racePhotos } from '@/lib/overdrive-race-photos'
 import { RacePhotoCredit } from './RacePhotoCredit'
 import './OverdriveRace.css'
@@ -117,6 +117,8 @@ function LibraryHeader({ archive = false }: { archive?: boolean }) {
       <Link to="/grid">Drivers</Link>
       <Link to="/constructors">Constructors</Link>
       <Link to="/simulator">Simulator</Link>
+      <Link to="/pitwall">Pit Wall</Link>
+      <Link to="/ghost">Ghost Car</Link>
       <Link to="/race-control">Race Control</Link>
     </nav>
   </header>
@@ -186,7 +188,7 @@ export function RaceStory({ race, hideSpoilers, toggleSpoilers }: {
   toggleSpoilers: () => void
 }) {
   const data = useStoryManifest(race.available ? race.slug : undefined)
-  const moments = data?.manifest ? raceMoments(race.slug, data.manifest) : []
+  const moments = data?.manifest ? highlights(raceMoments(race.slug, data.manifest)) : []
   const art = raceArt[race.slug]
   const photo = racePhotos[race.slug]
   const showMonzaStory = !hideSpoilers && race.slug === 'monza-2025'
@@ -216,6 +218,8 @@ export function RaceStory({ race, hideSpoilers, toggleSpoilers }: {
       {data?.manifest?.drivers.length ? <a href="#race-field">Race grid <ArrowDownRight size={15} aria-hidden="true" /></a> : null}
       <Link to={`/constructors/${race.slug}`} viewTransition>Constructors <ArrowUpRight size={15} aria-hidden="true" /></Link>
       <Link to={`/simulator/${race.slug}`}>Simulate this race <ArrowUpRight size={15} aria-hidden="true" /></Link>
+      <Link to={`/pitwall/${race.slug}`}>Beat the pit wall <ArrowUpRight size={15} aria-hidden="true" /></Link>
+      <Link to={`/ghost/${race.slug}`}>Ghost car <ArrowUpRight size={15} aria-hidden="true" /></Link>
       <Link to={`${watchPath}?radio=1`}><Headphones size={16} aria-hidden="true" /> Radio Center</Link>
     </nav>}
     <div className="od-race-article">

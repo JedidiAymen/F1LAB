@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { BattleChart, BattleTyres } from '@/components/BattleChart'
-import { leadIn, raceMoments } from '@/lib/race-story'
+import { highlights, isKnown, leadIn, raceMoments } from '@/lib/race-story'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -40,6 +40,7 @@ import { TelemetrySelection } from '@/components/TelemetrySelection'
 import { changeTelemetryDriver, initialTelemetrySelection, telemetrySelectionError, telemetrySelectionQuery, type TelemetryLapLibrary, type TelemetrySelection as TelemetrySelectionValue } from '@/lib/telemetry-selection'
 import { TrackMap } from '@/components/TrackMap'
 import { PositionChart } from '@/components/PositionChart'
+import { WinOdds } from '@/components/WinOdds'
 import { Circuit3DLoader as Circuit3D } from '@/components/Circuit3DLoader'
 import type { CircuitGeometry, LocationContext } from '@/lib/circuit-geometry'
 import { loadMotion, type RaceMotion } from '@/lib/motion'
@@ -56,6 +57,7 @@ import { motion } from 'motion/react'
 import { apexMotion } from '@/lib/apex-motion'
 import { closestBattle, positionChanges, readBookmark, readFavorite, readSavedMoment, saveBookmark, saveFavorite, saveMoment } from '@/lib/apex-replay'
 import { useRadio } from '@/components/radio/useRadio'
+import { radioAudioUrl } from '@/components/radio/radio-policy'
 import { RadioCenter } from '@/components/radio/RadioCenter'
 import { RadioOverlay } from '@/components/radio/RadioOverlay'
 import { RadioTimelineMarkers } from '@/components/radio/RadioTimelineMarkers'
@@ -509,10 +511,11 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
     (event) => event.payload.message === 'SESSION STARTED',
   )?.session_time_seconds
 
-  const moments = useMemo(() => fanEnabled && manifest ? raceMoments(slug, manifest) : [], [fanEnabled, manifest, slug])
-  const shownMoments = fan?.hideSpoilers ? moments.filter((moment) => moment.seconds <= committedTime) : moments
-  const previousMoment = shownMoments.findLast((moment) => leadIn(moment, raceStart ?? 0) < committedTime - 0.5)
-  const nextMoment = shownMoments.find((moment) => leadIn(moment, raceStart ?? 0) > committedTime + 0.5)
+  const moments = useMemo(() => manifest ? raceMoments(slug, manifest) : [], [manifest, slug])
+  const shownMoments = fan?.hideSpoilers ? moments.filter((moment) => isKnown(moment, committedTime)) : moments
+  const keyMoments = highlights(shownMoments)
+  const previousMoment = keyMoments.findLast((moment) => leadIn(moment, raceStart ?? 0) < committedTime - 0.5)
+  const nextMoment = keyMoments.find((moment) => leadIn(moment, raceStart ?? 0) > committedTime + 0.5)
   const playMoment = (moment: (typeof moments)[number]) => {
     if (fork) return
     seek(leadIn(moment, raceStart ?? 0), true)
@@ -661,6 +664,12 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
               <div className="overdrive-theater-actions">
                 {spectator && <Button variant="outline" size="sm" aria-controls="overdrive-timing" aria-expanded={timingOpen}
                   onClick={() => setTimingOpen((value) => !value)}><ListOrdered aria-hidden="true" /> Timing</Button>}
+                {radio.canListen && <label className="theater-live-radio"><RadioIcon size={14} aria-hidden="true" /> Live radio
+                  <select aria-label="Live radio" value={radio.autoplay.everyone ? 'everyone' : radio.autoplay.selected ? 'driver' : 'off'}
+                    onChange={(event) => { const mode = event.target.value
+                      radio.setAutoplay({ favorite: false, important: false, selected: mode === 'driver', everyone: mode === 'everyone' }) }}>
+                    <option value="off">Off</option><option value="driver">My driver</option><option value="everyone">Everyone</option>
+                  </select></label>}
                 <Button variant="outline" size="sm" disabled={Boolean(fork)} aria-pressed={fanDetails}
                   onClick={() => { setFanDetails((value) => !value); setRaceView('track') }}>
                   {fanDetails ? 'Back to Theater' : 'Engineer mode'}
@@ -798,7 +807,9 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                   {active && recentSelectedRadio && <div className="apex-radio-sighting">
                     <RadioIcon size={15} aria-hidden="true" />
                     <strong>{recentSelectedRadio.acronym}</strong>
-                    <span>Team radio marker</span>
+                    <span>Team radio{recentSelectedRadio.lap ? ` · Lap ${recentSelectedRadio.lap}` : ''}</span>
+                    {radioAudioUrl(recentSelectedRadio) && <button type="button" onClick={() => radio.playClip(recentSelectedRadio.id)}
+                      aria-label={`Listen to ${recentSelectedRadio.acronym} radio`}>Listen</button>}
                     <time>{secondsLabel(recentSelectedRadio.seconds)}</time>
                   </div>}
                 </TabsContent>
@@ -811,6 +822,8 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                     onSelect={setSelectedId}
                     onSeek={(target) => seek(target, true)}
                   />
+                  {active && <WinOdds slug={slug} drivers={manifest.drivers} seconds={state?.session_time_seconds ?? 0}
+                    hideFuture={hideSpoilers} moments={moments} onSeek={(target) => seek(target, true)} />}
                 </TabsContent>}
                 {(!fan || !fan.hideSpoilers) && <TabsContent value="telemetry" className="desk-display-body">
                   <TelemetryPanel
@@ -1109,10 +1122,10 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
               <details className="overdrive-moments">
                 <summary>Key moments</summary>
                 <div className="fan-player-moments">
-                  {shownMoments.map((moment) => <button type="button" key={moment.id} onClick={() => playMoment(moment)}>
+                  {keyMoments.map((moment) => <button type="button" key={moment.id} onClick={() => playMoment(moment)}>
                     <span>{moment.lap ? `Lap ${moment.lap}` : 'Finish'}</span><strong>{moment.title}</strong><Play size={14} aria-hidden="true" />
                   </button>)}
-                  {!shownMoments.length && <p>Moments appear as the race unfolds.</p>}
+                  {!keyMoments.length && <p>Moments appear as the race unfolds.</p>}
                 </div>
               </details>
               <section className="overdrive-analysis" aria-label="Race analysis">
@@ -1131,6 +1144,8 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                     </> : <p>{battleStatus === 'green' || battleStatus === 'running_unknown'
                       ? 'No eligible pair within 1.5 seconds.' : 'Available during running race conditions.'}</p>}
                   </section>
+                  {active && <WinOdds slug={slug} drivers={manifest.drivers} seconds={state?.session_time_seconds ?? 0}
+                    hideFuture={hideSpoilers} moments={moments} onSeek={(target) => seek(target, true)} />}
                   {battlePanel}
                   <BattleTyres drivers={manifest.drivers} pair={pair} stints={state?.drivers ?? {}}
                     laps={manifest.scheduled_laps} moments={shownMoments} onSeek={(target) => seek(target, true)} />

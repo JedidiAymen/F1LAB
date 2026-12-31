@@ -12,6 +12,7 @@ from f1_racelab.session.motion import (
     encode,
     fuse_driver,
     refine_line,
+    repair_speed,
     resample_closed,
 )
 
@@ -97,3 +98,18 @@ def test_position_jumps_are_absorbed_without_teleporting():
     limited = limit_steps(jumped, speed, .25)
     assert np.diff(limited).max() * 4 < 60
     assert limited[-1] == pytest.approx(jumped[-1])
+
+
+def test_frozen_speed_feed_is_replaced_by_position_speed():
+    times = np.arange(0, 300, .25)
+    angle = 60 * times / RADIUS
+    location = np.column_stack([times, RADIUS * np.cos(angle), RADIUS * np.sin(angle), np.zeros(len(times))])
+    speed = np.full(len(times), 60.0)
+    healthy = np.column_stack([times, speed])
+    np.testing.assert_array_equal(repair_speed(location, healthy), healthy)
+    frozen = healthy.copy()
+    frozen[300:700, 1] = 0
+    assert repair_speed(location, frozen)[:, 1] == pytest.approx(speed, abs=1)
+    line, grid = Line(resample_closed(circle(2000))), np.arange(0, 300, .25)
+    fused = fuse_driver(line, location, frozen, grid).distance_m
+    assert fused[-1] - fused[0] == pytest.approx(60 * (grid[-1] - grid[0]), abs=40)

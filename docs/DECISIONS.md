@@ -421,3 +421,12 @@ Use Creative Commons editorial photos with per-asset attribution. Driver identit
 - Fit pace to the chosen race and call results a what-if, since three races cannot support a forecast.
 - Reuse the replay motion format for simulated races, so both use the same views and clock contract.
 - Drop the CSS transition on map cars, which made them lag the clock.
+
+## Race intelligence and radio, 2026-12-31
+
+- Forecast through the simulator, so one model gives odds, strategies, live odds and game answers.
+- Reserve the five latest races before scoring anything, and report inconclusive results as inconclusive.
+- Shrink circuit rates to the overall rate, because a circuit has at most four races.
+- Trust official lap times over motion for ghosts, and hide laps where they disagree.
+- Play radio from Formula 1's server in the listener's browser, behind a flag that is off by default. Do not store, relay, transcribe or analyse it, since permission is not established.
+- Give each story moment the time its outcome is known, so spoiler mode is exact.

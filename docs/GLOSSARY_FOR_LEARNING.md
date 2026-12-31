@@ -368,3 +368,10 @@ A battle gap is the difference between two drivers’ source gaps to the leader,
 - **Ridge fit**: regression that pulls uncertain values towards a prior.
 - **Dirty air**: time lost per lap when following closely.
 - **In-sample**: tested on data also used for fitting, so it overstates forecasting ability.
+- **Walk-forward test**: predict each race using only races before it, the way it would be used in real life.
+- **Brier score**: average squared gap between a probability and what happened (0 or 1). Lower is better.
+- **Calibration**: of all events given 60%, about 60% should happen.
+- **Reserved test**: races kept aside until choices are final, so choices cannot be tuned to them.
+- **Shrinkage**: pulling an estimate from few examples towards the overall average.
+- **Bootstrap interval**: re-drawing the races many times to see how much a score could vary by luck.
+- **Undercut**: stopping before a rival to use fresh tyres and come out ahead.

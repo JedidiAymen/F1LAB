@@ -23,6 +23,8 @@ The racing line is shorter than the official centre line. Lateral position is no
 
 `lap = condition[lap] + driver + compound + wear * tyre_age + dirty_air * following` (seconds). `condition` is the field's recorded pace per lap. Coefficients are a ridge fit with Huber weights on green-flag laps, pulled towards the circuit priors. Pit loss is the median measured in-lap plus out-lap loss, or the prior when fewer than five stops are usable.
 
+Rates and passing difficulty are learned from earlier races when `data/processed/forecast/knowledge` has been built. See [race intelligence](RACE_INTELLIGENCE.md). Virtual safety cars slow the field without closing it up. Red flags close the field and give a free tyre change. Time penalties are added at the finish.
+
 Each world draws lap noise, daily form, launch, pit-stop error, retirements and safety cars from separate seeded streams. The same seed therefore gives the same luck before and after a strategy change. A faster car passes with a logistic probability of its pace advantage, or is held 0.7 s behind. Under a safety car the field closes up, stops cost 55% of normal, and every car takes its next stop early if it is due within half a race distance.
 
 `race_motion.py` stretches the fastest recorded lap shape to each simulated lap time, so the featured race plays in the same 2D and 3D views. It is labelled simulated throughout.
@@ -43,17 +45,19 @@ Finishing order against the real classification, 400 worlds. **In-sample**: pace
 
 | Race | Simulator mean position error | Grid order error | Rank correlation, simulator / grid |
 |---|---|---|---|
-| Monza 2025 | 2.45 | 3.05 | 0.772 / 0.698 |
-| Monaco 2023 | 2.00 | 2.10 | 0.887 / 0.866 |
-| Sao Paulo 2024 | 3.80 | 4.60 | 0.671 / 0.480 |
+| Monza 2025 | 2.65 | 3.05 | 0.74 / 0.70 |
+| Monaco 2023 | 2.10 | 2.10 | 0.88 / 0.87 |
+| Sao Paulo 2024 | 4.20 | 4.60 | 0.60 / 0.48 |
 
 The early-stop window under a safety car was widened from 12 laps to half a race after leaders were seen ignoring a cheap stop. The agreement figures were recomputed after that change.
 
 ### Limits
 
-- Win probabilities are **not calibrated**. Three races cannot support that claim.
-- Passing difficulty, safety car rate and retirement rate are assumptions in `ASSUMPTIONS`.
-- Sao Paulo has too few usable stops, so its pit loss is assumed. Its red flag is not modelled.
+These figures include learned rates, red flags, penalties and pace uncertainty. They are slightly weaker than the first version (2.45, 2.00 and 3.80), which had fewer sources of luck.
+
+- What-if odds use pace from the same race and are not forecasts.
+- Without learned data, passing difficulty and event rates fall back to `ASSUMPTIONS`.
+- Sao Paulo has too few usable stops, so its pit loss is assumed.
 - Compounds with under 25 clean laps are marked assumed.
-- Penalties, damage, red flags and team orders are not modelled.
+- Damage and team orders are not modelled.
 - The simulator does not enforce the two-compound rule. Strategy Lab does.

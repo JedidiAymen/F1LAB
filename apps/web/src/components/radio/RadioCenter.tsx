@@ -38,6 +38,7 @@ function RadioRow({
       </div>
       <div className="apex-radio-row-context">
         <p><strong>{radioCategory(clip.category)}</strong>{isImportant(clip, radio.filters.importanceThreshold) ? <span className="apex-radio-important">Important</span> : null}</p>
+        {clip.lap ? <small>Lap {clip.lap}{clip.position ? ` · P${clip.position}` : ''}</small> : null}
         {clip.category !== 'unclassified' && clip.reason ? <small>{clip.reason}</small> : null}
         {relatedSeekable ? (
           <button className="apex-radio-context-jump" type="button" onClick={() => onSeek(related)}>
@@ -77,7 +78,7 @@ export function RadioCenter({ radio, sessionSlug, duration, onSeek, onInspectDri
   const queue = useMemo(() => filteredClips.filter((clip) => radioAudioUrl(clip) !== null), [filteredClips])
   const { activeClip } = radio
   const previous = activeClip ? queue.findLast((clip) => radioChronological(clip, activeClip) < 0) : undefined
-  const next = activeClip ? queue.find((clip) => radioChronological(clip, activeClip) > 0) : queue[0]
+  const next = activeClip ? queue.find((clip) => radioChronological(clip, activeClip) > 0) : queue.find((clip) => clip.seconds >= radio.seconds) ?? queue[0]
   const shownClips = playableOnly ? queue : filteredClips
   const nearby = radio.hideSpoilers
     ? shownClips.findLast((clip) => clip.seconds >= 0 && clip.seconds <= Math.min(radio.seconds, duration))
@@ -153,9 +154,9 @@ export function RadioCenter({ radio, sessionSlug, duration, onSeek, onInspectDri
             <div className="radio-listening-content">
               <h3 id="radio-listening-title">{activeClip ? 'Now listening' : playableCount ? 'Listen to team radio' : 'Race radio log'}</h3>
               {activeClip ? <RadioOverlay radio={radio} keepEpisode /> : <p className="radio-listening-context">
-                {playableCount ? (queue.length ? 'Play an exchange or listen in race order.' : 'No authorized recordings match these filters.')
+                {playableCount ? (queue.length ? 'Play an exchange or listen in race order.' : 'No recordings match these filters.')
                   : radio.hideSpoilers && visibleClips.length === 0 ? 'Exchanges appear as the replay reaches them.'
-                    : 'Published radio timestamps are available. There are no authorized recordings in this view.'}
+                    : 'Message times are available, but the recordings are not switched on.'}
               </p>}
               {playableCount > 0 && <div className="radio-listening-navigation" role="group" aria-label="Radio queue controls">
                 {activeClip ? <>
@@ -278,7 +279,9 @@ export function RadioCenter({ radio, sessionSlug, duration, onSeek, onInspectDri
           </select>
         </label>
         <fieldset className="apex-radio-autoplay">
-          <legend>Autoplay authorized clips</legend>
+          <legend>Play messages as the replay reaches them</legend>
+          <label><input type="checkbox" checked={radio.autoplay.everyone ?? false}
+            onChange={(event) => radio.setAutoplay((current) => ({ ...current, everyone: event.target.checked }))} /> Everyone</label>
           <label><input type="checkbox" checked={radio.autoplay.selected}
             onChange={(event) => radio.setAutoplay((current) => ({ ...current, selected: event.target.checked }))} /> Selected driver</label>
           <label><input type="checkbox" checked={radio.autoplay.favorite}

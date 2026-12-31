@@ -1,4 +1,6 @@
 """Synthetic race with known pace, so calibration and race logic have right answers."""
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from pydantic import ValidationError
@@ -6,6 +8,7 @@ from pydantic import ValidationError
 from f1_racelab.session.motion import decode
 from f1_racelab.strategy.race_engine import (
     COMPOUNDS,
+    RaceStart,
     Scenario,
     Stop,
     TyrePlan,
@@ -142,3 +145,43 @@ def test_simulated_motion_hits_every_line_crossing_and_uses_the_pit_lane(model):
         assert np.abs(crossing - lines).max() < 1.0
         assert distance[0] == pytest.approx(-(14 + 8 * d), abs=2)  # Cars line up in grid order.
         assert (lateral.max() > 12) == bool(worlds.pitted[world, d].any())
+
+
+def test_cautions_happen_as_often_as_stated(model):
+    rules = replace(model.assumptions, safety_car_per_race=.6, virtual_safety_car_per_race=.3, red_flag_per_race=.2)
+    caution = run_worlds(replace(model, assumptions=rules), Scenario(worlds=1000)).caution
+    for code, expected in ((1, .6), (2, .3), (3, .2)):
+        assert (caution == code).any(1).mean() == pytest.approx(expected, abs=.09)
+    assert not (run_worlds(replace(model, assumptions=rules), Scenario(worlds=300, red_flags=False)).caution == 3).any()
+
+
+def test_red_flag_closes_the_field(model):
+    rules = replace(model.assumptions, safety_car_per_race=0., virtual_safety_car_per_race=0., red_flag_per_race=.99)
+    result = run_worlds(replace(model, assumptions=rules), Scenario(worlds=60, retirements=False, penalties=False))
+    checked = 0
+    for world, laps in enumerate(result.caution == 3):
+        lap = int(laps.argmax())
+        if laps.any() and 5 < lap < LAPS - 1:
+            assert np.ptp(result.line_time[world, :, lap]) < 15
+            checked += 1
+    assert checked > 10
+
+
+def test_penalties_are_added_to_the_finish(model):
+    rules = replace(model.assumptions, penalty_per_car=.5)
+    fined = run_worlds(replace(model, assumptions=rules), Scenario(worlds=200, retirements=False))
+    clean = run_worlds(replace(model, assumptions=rules), Scenario(worlds=200, retirements=False, penalties=False))
+    assert (fined.penalty > 0).mean() == pytest.approx(.5, abs=.08)
+    assert not (clean.penalty > 0).any()
+    assert (fined.finish != clean.finish).any()
+
+
+def test_mid_race_start_continues_from_the_given_order(model):
+    clock = np.arange(DRIVERS)[::-1] * 30.0  # The slowest car leads by a wide margin.
+    alive = np.ones(DRIVERS, bool)
+    alive[3] = False
+    start = RaceStart(LAPS - 2, clock, np.full(DRIVERS, 2), np.full(DRIVERS, 5.), alive)
+    quiet = Scenario(worlds=50, retirements=False, safety_car="none", red_flags=False, penalties=False)
+    finish = run_worlds(replace(model, plans=[TyrePlan(start="HARD")] * DRIVERS), quiet, start).finish
+    assert (finish[:, -1] == 1).all()
+    assert (finish[:, 3] == DRIVERS).all()

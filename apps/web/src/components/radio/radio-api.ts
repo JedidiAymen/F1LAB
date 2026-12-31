@@ -17,6 +17,8 @@ const clipSchema = z.object({
   reason: z.string(),
   related_event_id: z.string().nullable(),
   related_seconds: z.number().finite().nullable(),
+  lap: z.number().int().positive().nullish(),
+  position: z.number().int().positive().nullish(),
   // Optional normalized measurements from an authorized recording.
   waveform: z.array(z.number().min(0).max(1)).min(2).max(256).optional(),
 })

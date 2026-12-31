@@ -1,3 +1,4 @@
+type StoryKind = 'lead' | 'undercut' | 'battle' | 'caution' | 'climb' | 'fastest'
 /** Editorial copy is tied to immutable events in the locally available replay packs. */
 export type RaceMoment = {
   id: string
@@ -5,7 +6,9 @@ export type RaceMoment = {
   summary: string
   lap: number | null
   seconds: number
-  kind: 'start' | 'pit' | 'finish'
+  kind: 'start' | 'pit' | 'finish' | StoryKind
+  /** When the summary stops being a spoiler. */
+  knownAt?: number
   driverId?: string
   drivers?: [string, string]
 }
@@ -14,6 +17,8 @@ type StorySources = {
   race_control: { event_id: string; session_time_seconds: number; payload: { message: string } }[]
   pit_markers: { event_id: string; seconds: number; driver_id: string; lap: number }[]
   drivers: { driver_id: string; name: string }[]
+  /** Moments the backend detected in the recorded race. */
+  story?: { id: string; kind: StoryKind | 'finish'; lap: number; seconds: number; known_seconds: number; title: string; summary: string; drivers: string[] }[]
 }
 
 const monza = {
@@ -50,6 +55,8 @@ export function raceMoments(slug: string, sources: StorySources): RaceMoment[] {
   for (const event of sources.race_control) {
     const start = event.payload.message === 'SESSION STARTED'
     if (!start && event.payload.message !== 'CHEQUERED FLAG') continue
+    // A restart after a red flag repeats this message.
+    if (start && moments.some((moment) => moment.kind === 'start')) continue
     moments.push({
       id: event.event_id, kind: start ? 'start' : 'finish', lap: start ? 1 : null,
       seconds: event.session_time_seconds,
@@ -71,8 +78,31 @@ export function raceMoments(slug: string, sources: StorySources): RaceMoment[] {
       }),
     })
   })
+  for (const found of sources.story ?? []) {
+    const flag = moments.find((moment) => moment.kind === 'finish')
+    if (found.kind === 'finish') {
+      if (flag && !curated[flag.id]) { flag.title = found.title; flag.summary = found.summary }
+      continue
+    }
+    // Written copy wins over a detected version of the same moment.
+    if (moments.some((moment) => curated[moment.id] && Math.abs(moment.seconds - found.seconds) < 60
+      && found.drivers.some((id) => moment.drivers?.includes(id)))) continue
+    moments.push({
+      id: `story:${found.id}`, kind: found.kind, lap: found.lap, seconds: found.seconds, knownAt: found.known_seconds,
+      title: found.title, summary: found.summary, driverId: found.drivers[0],
+      drivers: found.drivers.length > 1 ? [found.drivers[0], found.drivers[1]] : undefined,
+    })
+  }
   return moments.sort((a, b) => a.seconds - b.seconds)
 }
+
+/** The moments worth reading. Routine stops stay on the timeline only. */
+export function highlights(moments: RaceMoment[]) {
+  const detected = moments.some((moment) => moment.id.startsWith('story:'))
+  return detected ? moments.filter((moment) => moment.kind !== 'pit' || moment.drivers) : moments
+}
+
+export const isKnown = (moment: RaceMoment, seconds: number) => (moment.knownAt ?? moment.seconds) <= seconds
 
 export function leadIn(moment: RaceMoment, start: number) {
   return Math.max(start, moment.seconds - 15)

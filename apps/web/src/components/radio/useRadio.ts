@@ -74,6 +74,7 @@ export function useRadio({
 
   return {
     feed, loading: slug != null && sessionResult == null, error: sessionResult?.error ?? null,
+    canListen: clips.some((clip) => clip.availability === 'playable'),
     retry: () => setAttempt((attempt) => attempt + 1),
     visibleClips, filteredClips, filters, setFilters, followedId, hideSpoilers,
     selectedId, favoriteId, autoplay, setAutoplay, speed, seconds,

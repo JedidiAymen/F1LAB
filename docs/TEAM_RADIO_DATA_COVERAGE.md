@@ -1,5 +1,7 @@
 # Historical radio coverage audit
 
+Since 2026-12-31 the published clips can be played directly from Formula 1's server with an opt-in flag. See [architecture](TEAM_RADIO_ARCHITECTURE.md#direct-playback-of-the-published-clips). The audit below describes the default.
+
 On 2026-11-30 the local research build queried OpenF1's `team_radio` endpoint once per race session key, with no driver or time filter. The resulting snapshots contain 288 unique markers. Each returned recording reference matched the official static media host and path pattern. The audit counted zero duplicate rows, zero rejected rows and zero missing references. Media reachability, duration and spoken content were untested. The browser receives zero playable URLs from these three manifests.
 
 | Race | Key | Published and retained | Drivers | Before replay | In replay | After replay | Important |

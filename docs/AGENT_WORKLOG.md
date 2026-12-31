@@ -1485,3 +1485,7 @@ Source `1c0ce0c`. Verified four source pages and reuse terms, replaced the gener
 ## 2026-12-31 — true-scale motion, race simulator and F1 theme
 
 Branch `feat/true-scale-motion` from `d21d366`; motion checkpoint `029d44a`. Owner feedback: point map, 3D, simulation, functions and theme were poor. Rebuilt motion from speed and position, rewrote the 3D scene and 2D map, added `strategy/race_engine.py`, `strategy/race_motion.py`, `/simulator` and the theme. Bugs found by use and fixed: position jumps up to 1165 km/h in the motion, simulated grid taken from lap 1 order, lap chart ignoring an edited grid, leaders ignoring safety car stops, sideways overflow on phones. Added the OFL Titillium Web font. Details: [Motion pipeline](MOTION_PIPELINE.md).
+
+## 2026-12-31 — race intelligence and real radio
+
+Branch `feat/true-scale-motion` from `ac5ffd0`. The owner asked for every proposed idea plus real radio voices. Fetched OpenF1 metadata for past races (358 requests filled, 99 unavailable), built the race collection, learned rules, forecast, live odds, pit wall, finder, ghost, story and engine extensions, and their pages. Screenshots exposed three data or model faults, all fixed: Albon's frozen speed feed, unpaid pit time in live odds, and an 11% win chance for a car that never started. Next: practice pace, wider wear ranges, rain. Two untracked files in `ml/features/` are the owner's and were left alone. Details: [race intelligence](RACE_INTELLIGENCE.md).

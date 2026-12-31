@@ -4,12 +4,12 @@ import { lapPositions, percent, planError, standingsAt, toScenario, type Simulat
 import type { RaceMotion } from '../src/lib/motion.ts'
 
 const car = (driver_id: string, finish: number, line_seconds: number[], retired = false): SimulatedCar =>
-  ({ driver_id, grid: finish, finish, retired, laps_completed: line_seconds.length, line_seconds, compounds: line_seconds.map(() => 'HARD'), pit_laps: [] })
+  ({ driver_id, grid: finish, finish, retired, laps_completed: line_seconds.length, line_seconds, compounds: line_seconds.map(() => 'HARD'), pit_laps: [], penalty_s: 0 })
 
 test('unchanged drivers race their recorded plan and stops are sent in order', () => {
   const plan = { start: 'MEDIUM' as const, stops: [{ lap: 20, compound: 'HARD' as const }] }
   const info = { drivers: [{ driver_id: '4', grid: 2, pace_s: 0, plan }] } as SimulatorInfo
-  const form = { driverId: '4', plan, grid: 2, pace: 0, safetyCar: 'random' as const, safetyCarLap: 9, retirements: true, seed: 1 }
+  const form = { driverId: '4', plan, grid: 2, pace: 0, safetyCar: 'random' as const, safetyCarLap: 9, retirements: true, redFlags: true, penalties: true, seed: 1 }
   const same = toScenario(form, info)
   assert.equal(same.plan, null)
   assert.equal(same.grid, null)

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowUpRight, Pause, Play, Plus, RotateCcw, X } from 'lucide-react'
+import { Pause, Play, Plus, RotateCcw, X } from 'lucide-react'
 import { Circuit3DLoader } from './Circuit3DLoader'
 import { TrackMap } from './TrackMap'
 import type { RaceCatalogEntry } from './RaceStory'
@@ -9,32 +8,19 @@ import { compoundColors } from '@/lib/liveries'
 import { decodeMotion, type RaceMotion } from '@/lib/motion'
 import { PlaybackClock } from '@/lib/playback-clock'
 import {
-  lapPositions, percent, planError, standingsAt, toScenario,
+  cautionAt, cautionNames, lapPositions, percent, planError, standingsAt, toScenario,
   type Compound, type SimulationResult, type SimulatorForm, type SimulatorInfo, type TyrePlan,
 } from '@/lib/simulator'
-import './RaceSimulator.css'
+import { request, tint, title } from '@/lib/lab'
+import { RacePage, Tyre } from './RacePage'
+import { StrategyFinder } from './StrategyFinder'
 
 type Driver = { driver_id: string; number: number; acronym: string; name: string; team: string; team_color: string }
 type Manifest = { circuit_name: string; drivers: Driver[]; geometry: CircuitGeometry }
 type Run = { result: SimulationResult; motion: RaceMotion | null; id: number }
 
-const tint = (driver?: Driver) => /^[0-9a-f]{6}$/i.test(driver?.team_color ?? '') ? `#${driver!.team_color}` : '#8a8a99'
-const title = (compound: Compound) => compound[0] + compound.slice(1).toLowerCase()
 
-async function request<T>(url: string, signal: AbortSignal, body?: unknown): Promise<T> {
-  const response = await fetch(url, body ? { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { signal })
-  if (!response.ok) {
-    const detail = await response.json().then((data) => data.detail, () => null)
-    throw new Error(typeof detail === 'string' ? detail : 'The simulator is unavailable.')
-  }
-  return response.json()
-}
-
-function Tyre({ compound }: { compound: Compound }) {
-  return <i className="sim-tyre" style={{ '--tyre': compoundColors[compound] } as CSSProperties} title={title(compound)}>{compound[0]}</i>
-}
-
-function StintBar({ plan, laps }: { plan: TyrePlan; laps: number }) {
+export function StintBar({ plan, laps }: { plan: TyrePlan; laps: number }) {
   const stops = [...plan.stops].sort((a, b) => a.lap - b.lap)
   const stints = [{ from: 0, compound: plan.start }, ...stops.map((stop) => ({ from: stop.lap, compound: stop.compound }))]
   return <div className="sim-stints" aria-hidden>
@@ -76,7 +62,7 @@ function SimulatedRace({ run, manifest, season, focus, onFocus }: {
   run: Run & { motion: RaceMotion }; manifest: Manifest; season: number; focus: string; onFocus: (id: string) => void
 }) {
   const { motion, result } = run
-  const { race, safety_car_laps: cautions } = result.featured
+  const { race } = result.featured
   const [clock] = useState(() => new PlaybackClock(Math.max(...race.flatMap((car) => car.line_seconds.at(-1) ?? 0)) + 20))
   const [time, setTime] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -109,7 +95,7 @@ function SimulatedRace({ run, manifest, season, focus, onFocus }: {
   const byId = useMemo(() => new Map(drivers.map((driver) => [driver.driver_id, driver])), [drivers])
   const standings = standingsAt(race, motion, result.laps, time)
   const lap = standings[0]?.lap ?? 1
-  const caution = cautions.includes(lap)
+  const caution = cautionAt(result, lap)
   const states = Object.fromEntries(standings.map((row) => [row.driverId, {
     position: row.position, tyre_compound: row.compound, retired: row.out, track_x: null, track_y: null, location_quality: 'estimated' as const,
   }]))
@@ -126,7 +112,7 @@ function SimulatedRace({ run, manifest, season, focus, onFocus }: {
     </div>
     <div className="sim-stage">
       <ol className="sim-tower" aria-label="Simulated running order">
-        <li className="sim-tower-lap" data-caution={caution}><strong>LAP {lap}</strong> / {result.laps}{caution && <b>SAFETY CAR</b>}</li>
+        <li className="sim-tower-lap" data-caution={caution !== null}><strong>LAP {lap}</strong> / {result.laps}{caution && <b data-kind={caution}>{cautionNames[caution]}</b>}</li>
         {standings.map((row) => {
           const driver = byId.get(row.driverId)
           return <li key={row.driverId}><button type="button" aria-pressed={row.driverId === focus} onClick={() => onFocus(row.driverId)} style={{ '--team': tint(driver) } as CSSProperties}>
@@ -141,7 +127,7 @@ function SimulatedRace({ run, manifest, season, focus, onFocus }: {
           ? <TrackMap simulated manifest={manifest} motion={motion} getSeconds={getSeconds} seekRevision={revision} playing={playing}
               state={{ session_time_seconds: time, drivers: states }} selectedId={focus} onSelect={onFocus} />
           : <Circuit3DLoader simulated motion={motion} drivers={drivers} season={season} driverStates={states} selectedId={focus} playing={playing}
-              getSeconds={getSeconds} seconds={time} seekRevision={revision} requestedCamera="tv" trackStatus={caution ? 'safety_car' : 'green'}
+              getSeconds={getSeconds} seconds={time} seekRevision={revision} requestedCamera="tv" trackStatus={caution ?? 'green'}
               onSelectDriver={onFocus} onUnavailable={() => setFlat(true)} />}
       </div>
     </div>
@@ -161,14 +147,15 @@ function SimulatedRace({ run, manifest, season, focus, onFocus }: {
 
 function LapChart({ result, info, drivers, focus }: { result: SimulationResult; info: SimulatorInfo; drivers: Map<string, Driver>; focus: string }) {
   const count = info.drivers.length, width = 900, height = 420, left = 28, right = 46, top = 10, bottom = 24
+  const cautions = Array.from({ length: result.laps }, (_, i) => ({ lap: i + 1, kind: cautionAt(result, i + 1) })).filter((entry) => entry.kind !== null)
   const chart = lapPositions(result.featured.race, result.laps)
   const x = (lap: number) => left + lap / result.laps * (width - left - right)
   const y = (position: number) => top + (position - 1) / (count - 1) * (height - top - bottom)
   const cars = [...result.featured.race].sort((a, b) => Number(a.driver_id === focus) - Number(b.driver_id === focus))
   return <figure className="sim-chart">
-    <figcaption><h2>Position by lap</h2><p>The race shown above. Dots mark pit stops{result.featured.safety_car_laps.length ? ' and shading marks the safety car' : ''}.</p></figcaption>
+    <figcaption><h2>Position by lap</h2><p>The race shown above. Dots mark pit stops{cautions.length ? '. Shading marks safety cars in yellow and red flags in red' : ''}.</p></figcaption>
     <div className="sim-chart-scroll"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Position of each car by lap in the simulated race">
-      {result.featured.safety_car_laps.map((lap) => <rect key={lap} x={x(lap - 1)} width={x(1) - x(0)} y={top} height={height - top - bottom} fill="#ffd21f33" />)}
+      {cautions.map(({ lap, kind }) => <rect key={lap} x={x(lap - 1)} width={x(1) - x(0)} y={top} height={height - top - bottom} fill={kind === 'red' ? '#e1060055' : kind === 'vsc' ? '#ffd21f1f' : '#ffd21f3d'} />)}
       {[1, 5, 10, 15, 20].filter((p) => p <= count).map((p) => <g key={p}><line x1={left} x2={width - right} y1={y(p)} y2={y(p)} className="sim-rule" /><text x={left - 8} y={y(p) + 4} textAnchor="end">{p}</text></g>)}
       {Array.from({ length: Math.floor(result.laps / 10) + 1 }, (_, i) => i * 10).map((lap) => <text key={lap} x={x(lap)} y={height - 6} textAnchor="middle">{lap}</text>)}
       {cars.map((car) => {
@@ -231,6 +218,22 @@ function Results({ run, info, drivers, focus, onFocus }: {
   </>
 }
 
+function Rules({ info }: { info: SimulatorInfo }) {
+  const rules = info.assumptions
+  return <>
+    <p>{rules.source === 'learned' ? `Learned from earlier races, weighted towards this circuit:` : 'Assumed, because earlier races have not been processed:'}</p>
+    <ul>
+      <li>A car needs to be about {rules.pass_advantage_s.toFixed(1)} s a lap quicker for an even chance to pass.</li>
+      <li>Chance of a safety car {percent(rules.safety_car_per_race)}, virtual safety car {percent(rules.virtual_safety_car_per_race)}, red flag {percent(rules.red_flag_per_race)}.</li>
+      <li>Each car retires in {percent(rules.retirement_per_race)} of races and gets a time penalty in {percent(rules.penalty_per_car)}.</li>
+    </ul>
+    {info.tyre_evidence && <table className="sim-wear"><caption>Tyre wear per lap in earlier races</caption>
+      <thead><tr><th scope="col">Tyre</th><th scope="col">Expected</th><th scope="col">Usual range</th></tr></thead>
+      <tbody>{Object.entries(info.tyre_evidence).map(([compound, row]) => <tr key={compound}>
+        <th scope="row">{title(compound as Compound)}</th><td>{row.wear_s_per_lap.toFixed(3)} s</td><td>{row.wear_low.toFixed(3)} to {row.wear_high.toFixed(3)} s</td></tr>)}</tbody></table>}
+  </>
+}
+
 function Simulator({ race }: { race: RaceCatalogEntry }) {
   const base = `/api/v1/simulator/${encodeURIComponent(race.slug)}`
   const [info, setInfo] = useState<SimulatorInfo>()
@@ -250,7 +253,7 @@ function Simulator({ race }: { race: RaceCatalogEntry }) {
       const first = nextInfo.drivers[0]
       const initial: SimulatorForm = {
         driverId: first.driver_id, plan: first.plan, grid: first.grid, pace: 0,
-        safetyCar: 'random', safetyCarLap: Math.round(nextInfo.laps / 2), retirements: true, seed: 7,
+        safetyCar: 'random', safetyCarLap: Math.round(nextInfo.laps / 2), retirements: true, redFlags: true, penalties: true, seed: 7,
       }
       setInfo(nextInfo); setManifest(nextManifest); setForm(initial); setFocus(first.driver_id); setJob({ form: initial, id: 0 })
     }).catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message) })
@@ -298,16 +301,19 @@ function Simulator({ race }: { race: RaceCatalogEntry }) {
         <input type="range" aria-label="Pace change in seconds per lap" min={-1} max={1} step={.1} value={form.pace} onChange={(event) => setForm({ ...form, pace: Number(event.target.value) })} /></label>
       <PlanEditor plan={form.plan} info={info} onChange={(plan) => setForm({ ...form, plan })} />
       <label>Safety car<select aria-label="Safety car" value={form.safetyCar} onChange={(event) => setForm({ ...form, safetyCar: event.target.value as SimulatorForm['safetyCar'] })}>
-        <option value="random">Random</option><option value="none">None</option><option value="fixed">On a chosen lap</option>
+        <option value="random">Random, real or virtual</option><option value="none">None</option><option value="fixed">On a chosen lap</option>
       </select></label>
       {form.safetyCar === 'fixed' && <label>Safety car lap<input type="number" min={1} max={info.laps - 1} value={form.safetyCarLap || ''} onChange={(event) => setForm({ ...form, safetyCarLap: Number(event.target.value) })} /></label>}
       <label className="sim-check"><input type="checkbox" checked={form.retirements} onChange={(event) => setForm({ ...form, retirements: event.target.checked })} /> Random retirements</label>
+      <label className="sim-check"><input type="checkbox" checked={form.redFlags} onChange={(event) => setForm({ ...form, redFlags: event.target.checked })} /> Red flags</label>
+      <label className="sim-check"><input type="checkbox" checked={form.penalties} onChange={(event) => setForm({ ...form, penalties: event.target.checked })} /> Time penalties</label>
       {problem && <p role="alert">{problem}</p>}
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="sim-run" disabled={busy || !!problem}>{busy ? 'Simulating…' : 'Run simulation'}</button>
       <button type="button" className="sim-quiet" disabled={busy || !!problem} onClick={() => launch({ ...form, seed: form.seed + 1 })}>Run again with new luck</button>
       <details><summary>How this works</summary>
         <p>Driver pace, tyre wear and traffic loss are fitted to {info.diagnostics.green_laps} clean laps of this race. A pit stop costs {info.pit_loss_s.toFixed(1)} s ({info.pit_loss_source}).{guessed.length > 0 && ` Pace on ${guessed.join(' and ')} tyres is an assumption because few laps were run on them.`}</p>
+        <Rules info={info} />
         <ul>{info.limits.map((limit) => <li key={limit}>{limit}</li>)}</ul>
       </details>
     </form>
@@ -316,6 +322,8 @@ function Simulator({ race }: { race: RaceCatalogEntry }) {
       {run && <>
         {run.motion ? <SimulatedRace key={run.id} run={{ ...run, motion: run.motion }} manifest={manifest} season={race.season} focus={focus} onFocus={setFocus} />
           : <p role="status" className="sim-message">The race view is unavailable for this circuit. The odds below still apply.</p>}
+        <StrategyFinder key={`finder-${run.id}`} base={base} scenario={run.result.scenario} info={info} name={drivers.get(form.driverId)?.name ?? form.driverId}
+          driverId={form.driverId} onUse={(plan) => launch({ ...form, plan })} />
         <Results run={run} info={info} drivers={drivers} focus={focus} onFocus={setFocus} />
       </>}
     </div>
@@ -323,29 +331,5 @@ function Simulator({ race }: { race: RaceCatalogEntry }) {
 }
 
 export function RaceSimulator({ sessions, failed }: { sessions: RaceCatalogEntry[]; failed: boolean }) {
-  const { slug } = useParams()
-  const navigate = useNavigate()
-  const races = sessions.filter((race) => race.available)
-  const race = races.find((entry) => entry.slug === (slug ?? 'monza-2025')) ?? (slug ? undefined : races[0])
-  return <div className="simulator">
-    <header className="sim-header">
-      <Link className="overdrive-wordmark" to="/" aria-label="F1LAB home">F1<span>LAB</span></Link>
-      <nav aria-label="Explore F1LAB">
-        <Link to="/archive">Archive</Link><Link to="/grid">Drivers</Link><Link to="/simulator" aria-current="page">Simulator</Link><Link to="/race-control">Race Control</Link>
-      </nav>
-    </header>
-    <main>
-      <div className="sim-title">
-        <h1>Race simulator</h1>
-        {race && <div>
-          <label>Race<select aria-label="Race" value={race.slug} onChange={(event) => navigate(`/simulator/${event.target.value}`)}>
-            {races.map((entry) => <option key={entry.slug} value={entry.slug}>{entry.title}</option>)}
-          </select></label>
-          <Link to={`/race/${race.slug}/watch`}>Real race replay <ArrowUpRight size={15} aria-hidden /></Link>
-        </div>}
-      </div>
-      {race ? <Simulator key={race.slug} race={race} />
-        : <p className="sim-message" role={failed || sessions.length ? 'alert' : 'status'}>{failed || sessions.length ? 'This race is unavailable.' : 'Loading races…'}</p>}
-    </main>
-  </div>
+  return <RacePage title="Race simulator" path="simulator" sessions={sessions} failed={failed}>{(race) => <Simulator key={race.slug} race={race} />}</RacePage>
 }

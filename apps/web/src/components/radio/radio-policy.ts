@@ -27,6 +27,8 @@ export type RadioAutoplayPreferences = {
   favorite: boolean
   selected: boolean
   important: boolean
+  /** Every published message, in race order of arrival. */
+  everyone?: boolean
   importanceThreshold?: number
 }
 
@@ -125,7 +127,8 @@ export function orderRadioQueue(
   const seen = new Set<string>()
   return clips.filter((clip) => {
     if (seen.has(clip.id) || !radioAudioUrl(clip)) return false
-    const eligible = (preferences.favorite && clip.driver_id === favoriteId) ||
+    const eligible = preferences.everyone === true ||
+      (preferences.favorite && clip.driver_id === favoriteId) ||
       (preferences.selected && clip.driver_id === selectedId) ||
       (preferences.important && isImportant(clip, preferences.importanceThreshold))
     if (eligible) seen.add(clip.id)

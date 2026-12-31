@@ -541,3 +541,7 @@ Three rendered concepts were compared on image composition, personalized driver 
 ## Full-grid race engine, 2026-12-31
 
 Real data, three races, seed 7, 400 worlds. Within-race later-lap pace error and in-sample finishing agreement are tabled in [Motion pipeline](MOTION_PIPELINE.md#evidence). Improvement over grid order is small at Monaco. No calibration claim.
+
+## Race forecast, live odds and learned rules, 2026-12-31
+
+Real OpenF1 data, 91 races. Walk-forward from race 21, five latest races reserved, race-level bootstrap with seed 42. Positive: top 10, half-distance win odds, passing. Inconclusive: win and podium against grid order. Miss: wear range coverage 71% against 80%. All tables: [race intelligence](RACE_INTELLIGENCE.md).

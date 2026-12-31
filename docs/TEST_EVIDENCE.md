@@ -712,3 +712,16 @@ See the [updated verification, radio coverage and running captures](OVERDRIVE_VI
 - `npx playwright test --fully-parallel --shard=N/4`: 60 passed over four shards, on real replay packs. After that run, one unused constant was removed from `carModel.ts` and the 3D and simulator specs were repeated.
 - Three older assertions changed with the design: the 3D tag offset, the Driver focus camera (now Chase), and the map car transition (now a per-frame movement check).
 - 3D frame rate was 57 to 59 fps at 1440 x 900 on an Intel integrated GPU, sampled before the theme change. Phones were checked by emulation only.
+
+## Race intelligence and radio, 2026-12-31
+
+| Command | Result |
+|---|---|
+| `.venv/bin/python -m pytest -q tests` | 325 passed, 11 skipped |
+| `ruff check src tests`, `mypy src` | clean, 121 source files |
+| `tsc -b`, `eslint .`, `npm run build` | clean |
+| `npm run test:unit` | 47 passed |
+| `playwright test`, split by file on separate ports | 66 of 66 passed, real radio flag off |
+| `python -m f1_racelab.ml.forecast.forecast --final` | Real data. Figures in [race intelligence](RACE_INTELLIGENCE.md) |
+
+A real Monaco 2023 clip was also played in a browser from Formula 1's server with the flag on. Automatic live playback is tested with synthetic silent audio only. Synthetic races test the pit wall, story, live odds and learning code.

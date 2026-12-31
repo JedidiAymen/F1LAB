@@ -1,5 +1,21 @@
 # F1LAB handoff
 
+## Race intelligence and real radio — 2026-12-31
+
+Branch `feat/true-scale-motion`, from `ac5ffd0`.
+
+**Done:** pre-race forecast, learned passing and tyre wear, live win odds, Beat the pit wall, strategy finder, ghost car, automatic race stories, red flags, virtual safety cars and penalties in the simulator, and opt-in playback of the real published radio clips.
+
+**Proven:** top-10 forecast beats grid order (0.138 against 0.148 Brier, 66 races). Half-distance win odds beat position alone (0.019 against 0.030). Passing model beats a constant rate (0.074 against 0.099).
+
+**Partial:** win and podium forecasts are not proven better than grid order. Tyre wear ranges cover 71%, not 80%. Radio rights are not established, so the flag is off by default.
+
+**Not done:** practice pace and rain in the forecast, tyre age and DRS in the pass model, damage and team orders, live timing.
+
+**Notable failures fixed:** a frozen speed feed misplaced Albon at Monza, pit stops in progress inflated live odds, and an unlabelled tyre dropped a race.
+
+**Run:** build steps, method and all figures are in [Race intelligence](RACE_INTELLIGENCE.md). Pages: `/forecast`, `/pitwall/monza-2025`, `/ghost/monza-2025`, `/simulator/monza-2025`. Radio: start the API with `F1LAB_PROVIDER_RADIO=1` ([details](TEAM_RADIO_ARCHITECTURE.md)).
+
 ## True-scale motion, race simulator and F1 theme — 2026-12-31
 
 Branch `feat/true-scale-motion`, from `d21d366`.
@@ -8,7 +24,7 @@ Branch `feat/true-scale-motion`, from `d21d366`.
 
 **Partial:** simulator odds are fitted to the same race and are not calibrated. Scenery is illustrative. Cars are original models without team marks.
 
-**Not done:** red flags, penalties and damage in the simulator; live timing; calibration on held-out races.
+**Not done at that checkpoint:** red flags, penalties and damage in the simulator; live timing; calibration on held-out races.
 
 **Run:** `.venv/bin/python -m f1_racelab.session.motion --session all`, start the API and Vite, then open `/simulator/monza-2025`.
 

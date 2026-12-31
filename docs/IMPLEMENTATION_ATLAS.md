@@ -488,3 +488,11 @@ RaceStory and race-story.ts resolve authored copy against manifest events. App.t
 - `strategy/race_motion.py`: `lap_shape`, `simulate_motion`.
 - `apps/web/src/lib/motion.ts` samples cars, `lib/simulator.ts` holds simulator logic, `components/RaceSimulator.tsx` is the page.
 - `components/Circuit3D.tsx`, `overdrive/carModel.ts`, `overdrive/trackScene.ts`, `overdrive/CircuitWorld.tsx` form the 3D scene. They replace `CircuitLandscape.tsx` and `sceneGeometry.ts`.
+
+## Race intelligence, 2026-12-31
+
+- `ml/forecast/fetch.py` → `corpus.py` (`Race`, `load_race`) → `learn.py` (`learn_passing`, `learn_rules`, `learn_tyres`) → `forecast.py` (`features`, `fit_pace`, `race_forecast`, `walk_forward`) and `live.py` (`knowledge`, `evaluate`, `read_knowledge`).
+- `strategy/race_state.py` (`situation`, `odds_after`), `planner.py` (`best_stops`), `pit_wall.py` (`decisions`, `question`, `answer`), `finder.py` (`find_strategies`).
+- `session/story.py` (`race_story`, sent in the replay manifest), `session/motion.py` (`repair_speed`), `session/team_radio.py` (`attach_provider_media`).
+- API: `/api/v1/forecast`, `/api/v1/pitwall/{slug}`, `/api/v1/simulator/{slug}/strategies`, `/api/v1/replay/{slug}/win-odds`, `/api/v1/replay/{slug}/laps`.
+- Web: `PitWall`, `GhostCar`, `ForecastPage`, `WinOdds`, `StrategyFinder`, `TraceChart`, `RacePage`; `lib/duel.ts`, `lib/win-odds.ts`, `lib/lab.ts`.

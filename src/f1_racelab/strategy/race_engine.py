@@ -16,21 +16,29 @@ returned is simulated and must be labelled so.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
-from f1_racelab.strategy.models import CIRCUIT_COMPOUNDS, CIRCUIT_PIT, Compound
+from f1_racelab.strategy.models import (
+    CIRCUIT_COMPOUNDS,
+    CIRCUIT_PIT,
+    Compound,
+    TyreCompoundModel,
+)
 
 COMPOUNDS: tuple[Compound, ...] = ("SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET")
 FOLLOW_GAP_S = 0.7
 DIRTY_AIR_GAP_S = 1.6
 SC_LAPS = 4
+VSC_LAPS = 2
 SC_LAP_FACTOR = 1.38
 SC_PIT_FACTOR = 0.55
 MIN_COMPOUND_LAPS = 25
+DRIVER_PRIOR_LAPS = 8.0
+MAX_FORM_SD_S = 0.35
 
 
 @dataclass(frozen=True)
@@ -39,22 +47,31 @@ class CircuitAssumptions:
 
     pass_advantage_s: float  # Pace advantage giving a 50% chance to pass in one lap.
     pass_scale_s: float
-    safety_car_per_race: float
-    retirement_per_race: float = 0.06
+    safety_car_per_race: float  # Chance of at least one full safety car.
+    retirement_per_race: float = 0.06  # Per car.
+    virtual_safety_car_per_race: float = 0.3
+    red_flag_per_race: float = 0.1
+    penalty_per_car: float = 0.08
+    source: Literal["assumed", "learned"] = "assumed"
 
 
+GENERIC_COMPOUNDS: dict[Compound, TyreCompoundModel] = {
+    name: TyreCompoundModel(compound=name, lap_time_offset_s=offset, linear_s_per_lap=wear)
+    for name, offset, wear in zip(COMPOUNDS, (-0.5, 0.0, 0.4, 6.0, 11.0), (0.05, 0.03, 0.018, 0.03, 0.02), strict=True)}
 ASSUMPTIONS = {
     "monza-2025": CircuitAssumptions(0.75, 0.22, 0.45),
     "monaco-2023": CircuitAssumptions(3.2, 0.45, 0.50),
     "brazil-2024": CircuitAssumptions(0.65, 0.22, 0.60),
 }
+GENERIC = CircuitAssumptions(0.9, 0.3, 0.5)
+GENERIC_PIT_LOSS_S = 22.5
 LIMITS = (
     "Pace is fitted to this race, so finishing odds are a replayed what-if and not a pre-race forecast.",
     "Fuel, track evolution and weather follow the recorded race lap by lap.",
-    "Passing difficulty, safety car and retirement rates are stated assumptions.",
-    "Every car, including yours, takes its next stop early under a safety car if it is due within half a race distance.",
+        "Every car, including yours, takes its next stop early under a safety car if it is due within half a race distance.",
     "Opponents otherwise keep their recorded tyre plan.",
-    "Penalties, red flags, damage and team orders are not modelled.",
+    "Red flags close the field up and give a free tyre change. Time penalties are added at the finish.",
+    "Damage and team orders are not modelled.",
 )
 
 
@@ -81,6 +98,8 @@ class Scenario(BaseModel):
     safety_car: Literal["random", "none", "fixed"] = "random"
     safety_car_lap: int | None = Field(default=None, ge=1)
     retirements: bool = True
+    red_flags: bool = True
+    penalties: bool = True
     worlds: int = Field(default=400, ge=20, le=1000)
     seed: int = Field(default=7, ge=0, le=2**31 - 1)
 
@@ -103,6 +122,7 @@ class RaceModel:
     available: list[Compound]
     assumptions: CircuitAssumptions
     in_lap_share: float = 0.6  # Part of the pit loss paid before the timing line; set from pit-lane geometry.
+    form_sd_s: np.ndarray | None = None  # Uncertainty in each driver's pace on the day.
     diagnostics: dict = field(default_factory=dict)
 
 
@@ -146,7 +166,8 @@ def _starting_grid(pack: dict) -> dict[str, int]:
 
 
 def _recorded_plan(pack: dict, driver: str, laps: int, fallback: Compound) -> TyrePlan:
-    rows = sorted((e["payload"] for e in pack["events"] if e["type"] == "stint" and e["payload"]["driver_id"] == driver),
+    rows = sorted((e["payload"] for e in pack["events"] if e["type"] == "stint" and e["payload"]["driver_id"] == driver
+                   and e["payload"]["compound"] in COMPOUNDS),
                   key=lambda row: row["lap_start"])
     rows = [row for row in rows if row["compound"] in COMPOUNDS]
     if not rows:
@@ -159,7 +180,9 @@ def _ridge(matrix: np.ndarray, target: np.ndarray, prior: np.ndarray, strength: 
     return np.linalg.solve(matrix.T @ matrix + np.diag(strength), matrix.T @ target + strength * prior)
 
 
-def calibrate(pack: dict, *, fit_until: float = 1.0) -> RaceModel:
+def calibrate(pack: dict, *, fit_until: float = 1.0, assumptions: CircuitAssumptions | None = None,
+              compound_priors: dict[Compound, TyreCompoundModel] | None = None,
+              driver_prior_pct: dict[str, float] | None = None) -> RaceModel:
     """Fit the pace model. ``fit_until`` limits the fit to the first share of laps for evaluation."""
     slug = pack["slug"]
     rows = _lap_table(pack)
@@ -188,7 +211,7 @@ def calibrate(pack: dict, *, fit_until: float = 1.0) -> RaceModel:
 
     n = len(order)
     size = n + 2 * len(COMPOUNDS) + 1
-    priors = CIRCUIT_COMPOUNDS[slug]
+    priors = compound_priors or CIRCUIT_COMPOUNDS.get(slug) or GENERIC_COMPOUNDS
     prior = np.zeros(size)
     strength = np.full(size, 1.0)
     for k, compound in enumerate(COMPOUNDS):
@@ -196,6 +219,11 @@ def calibrate(pack: dict, *, fit_until: float = 1.0) -> RaceModel:
         prior[n + 5 + k] = priors[compound].linear_s_per_lap
         strength[n + k], strength[n + 5 + k] = 12.0, 6000.0
     prior[-1], strength[-1] = 0.35, 30.0
+    if driver_prior_pct is not None:
+        # Pace expected before the race counts like DRIVER_PRIOR_LAPS observed laps.
+        for driver, position in index.items():
+            prior[position] = driver_prior_pct.get(driver, 0.0) / 100 * float(np.nanmedian(field_time))
+        strength[:n] = DRIVER_PRIOR_LAPS
 
     def design(selection: list[dict]) -> np.ndarray:
         matrix = np.zeros((len(selection), size))
@@ -230,16 +258,22 @@ def calibrate(pack: dict, *, fit_until: float = 1.0) -> RaceModel:
     sigma = np.array([np.sqrt((np.sum(residual[which == d] ** 2) + 12 * pooled ** 2) / ((which == d).sum() + 12))
                       for d in range(n)])
 
+    seen = np.array([(which == d).sum() for d in range(n)])
+    # Laps in a stint share conditions, so they carry far less information than their count suggests.
+    # The cap is the usual spread of pace around its forecast, so a car without laps is unknown but not a wildcard.
+    form_sd = np.minimum(MAX_FORM_SD_S, np.sqrt(0.12 ** 2 + (1.5 * pooled) ** 2 / (seen / 4 + 1)))
     by_key = {(r["driver"], r["lap"]): r for r in rows}
     losses = []
     for row in rows:
         after = by_key.get((row["driver"], row["lap"] + 1))
         if row["in_lap"] and after and green[row["lap"]] and row["lap"] + 1 <= laps and green[row["lap"] + 1]:
+            if row["compound"] not in COMPOUNDS or after["compound"] not in COMPOUNDS:
+                continue
             pair = design([row, after])
             expected = pair @ coefficients + condition[[row["lap"], row["lap"] + 1]]
             losses.append(row["time"] + after["time"] - expected.sum())
     measured = len(losses) >= 5
-    pit_loss = float(np.median(losses)) if measured else CIRCUIT_PIT[slug].total_pit_loss_s
+    pit_loss = float(np.median(losses)) if measured else CIRCUIT_PIT[slug].total_pit_loss_s if slug in CIRCUIT_PIT else GENERIC_PIT_LOSS_S
 
     diagnostics: dict = {}
     counts = {c: sum(r["compound"] == c for r in clean) for c in COMPOUNDS}
@@ -268,7 +302,21 @@ def calibrate(pack: dict, *, fit_until: float = 1.0) -> RaceModel:
         dirty_air_s=float(np.clip(coefficients[-1], 0, 1.5)), pit_loss_s=pit_loss,
         pit_loss_source="measured" if measured else "assumed",
         plans=plans,
-        available=available, assumptions=ASSUMPTIONS[slug], diagnostics=diagnostics)
+        available=available, form_sd_s=form_sd, assumptions=assumptions or ASSUMPTIONS.get(slug) or GENERIC, diagnostics=diagnostics)
+
+
+@dataclass(frozen=True)
+class RaceStart:
+    """Race situation at the end of ``lap``, for simulations that begin mid-race."""
+
+    lap: int
+    clock: np.ndarray  # Seconds since the start, per driver.
+    tyre: np.ndarray
+    age: np.ndarray
+    alive: np.ndarray
+
+
+CAUTIONS = {1: "safety_car", 2: "virtual_safety_car", 3: "red_flag"}
 
 
 @dataclass
@@ -278,10 +326,15 @@ class RaceWorlds:
     line_time: np.ndarray
     compound: np.ndarray
     pitted: np.ndarray
-    safety_car: np.ndarray
+    caution: np.ndarray  # Codes in CAUTIONS, 0 when racing.
     retired_lap: np.ndarray
     finish: np.ndarray
     grid: np.ndarray  # Starting slot per driver, 1-based.
+    penalty: np.ndarray
+
+    @property
+    def safety_car(self) -> np.ndarray:
+        return self.caution == 1
 
 
 def _resolve(model: RaceModel, scenario: Scenario) -> tuple[np.ndarray, np.ndarray, list[TyrePlan]]:
@@ -310,22 +363,34 @@ def _resolve(model: RaceModel, scenario: Scenario) -> tuple[np.ndarray, np.ndarr
     return grid, driver, plans
 
 
-def run_worlds(model: RaceModel, scenario: Scenario) -> RaceWorlds:
+def _caution_rates(rules: CircuitAssumptions, cars: int, laps: int) -> tuple[float, float]:
+    """Per-lap trigger and per-retirement chance that together give the stated safety car frequency."""
+    per_car = max(rules.retirement_per_race, 1e-6)
+    after = min(.3, (1 - (1 - rules.safety_car_per_race) ** (1 / cars)) / per_car)
+    without = (1 - rules.safety_car_per_race) / (1 - after * per_car) ** cars
+    return 1 - min(1.0, without) ** (1 / laps), after
+
+
+def run_worlds(model: RaceModel, scenario: Scenario, start: RaceStart | None = None) -> RaceWorlds:
     grid, driver_s, plans = _resolve(model, scenario)
     if scenario.safety_car == "fixed" and (not scenario.safety_car_lap or scenario.safety_car_lap >= model.laps):
         raise ValueError("Choose a safety car lap before the final lap")
     worlds, n, laps = scenario.worlds, len(model.driver_ids), model.laps
     rules = model.assumptions
     # Independent streams keep every other source of luck identical when one input changes.
+    first_lap = start.lap + 1 if start else 1
     pace, passing, incidents, stops, starts = (np.random.default_rng([scenario.seed, k]) for k in range(5))
+    events = np.random.default_rng([scenario.seed, 5])
     rows = np.arange(worlds)
     noise = pace.standard_normal((worlds, n, laps + 1)) * model.sigma_s[None, :, None]
-    form = pace.standard_normal((worlds, n)) * 0.12
+    form = pace.standard_normal((worlds, n)) * (0.12 if model.form_sd_s is None else model.form_sd_s[None, :])
     chance = passing.random((laps + 1, n, worlds))
     failure = incidents.random((worlds, n, laps + 1))
     trigger = incidents.random((worlds, laps + 1))
     after_failure = incidents.random((worlds, laps + 1))
     pit_error = np.maximum(stops.gamma(1.6, 0.55, (worlds, n, laps + 1)) - 0.6, -0.5)
+    race_event = events.random((worlds, laps + 1, 2))
+    luck = events.random((worlds, n))
     launch = starts.standard_normal((worlds, n)) * 0.45
 
     schedule = np.full((n, laps + 2), -1)
@@ -342,28 +407,42 @@ def run_worlds(model: RaceModel, scenario: Scenario) -> RaceWorlds:
     alive = np.ones((worlds, n), bool)
     retired = np.full((worlds, n), laps + 1)
     sc_left = np.zeros(worlds, int)
+    vsc_left = np.zeros(worlds, int)
+    if start:
+        tyre[:], age[:], clock[:], alive[:] = start.tyre, start.age, start.clock, start.alive
+        retired[:, ~start.alive] = 1
     line = np.full((worlds, n, laps + 1), np.nan)
-    line[:, :, 0] = 0.0
+    line[:, :, first_lap - 1] = np.where(alive, clock, np.nan)
     fitted = np.zeros((worlds, n, laps + 1), np.int8)
     fitted[:, :, 0] = tyre
     pitted = np.zeros((worlds, n, laps + 1), bool)
-    caution = np.zeros((worlds, laps + 1), bool)
+    caution = np.zeros((worlds, laps + 1), np.int8)
     fail_rate = 1 - (1 - rules.retirement_per_race) ** (1 / laps) if scenario.retirements else 0.0
-    sc_rate = 1 - (1 - rules.safety_car_per_race * .5) ** (1 / laps) if scenario.safety_car == "random" else 0.0
+    random_cautions = scenario.safety_car == "random"
+    sc_rate, sc_after = _caution_rates(rules, n, laps) if random_cautions else (0.0, 0.0)
+    vsc_rate = 1 - (1 - rules.virtual_safety_car_per_race) ** (1 / laps) if random_cautions else 0.0
+    red_rate = 1 - (1 - rules.red_flag_per_race) ** (1 / laps) if random_cautions and scenario.red_flags else 0.0
 
-    for lap in range(1, laps + 1):
+    for lap in range(first_lap, laps + 1):
         failing = alive & (failure[:, :, lap] < fail_rate)
         retired[failing] = lap
         alive &= ~failing
         called = trigger[:, lap] < sc_rate
         if scenario.safety_car == "random":
-            called |= failing.any(1) & (after_failure[:, lap] < .3)
+            called |= failing.any(1) & (after_failure[:, lap] < sc_after)
         elif scenario.safety_car == "fixed":
             called = np.full(worlds, lap == scenario.safety_car_lap)
         called &= sc_left == 0
         sc_left[called & (lap < laps - 1)] = SC_LAPS
+        red = (race_event[:, lap, 0] < red_rate) & (lap > 1) & (lap < laps - 2)
+        sc_left[red] = 0
         sc = sc_left > 0
-        caution[:, lap] = sc
+        virtual = (race_event[:, lap, 1] < vsc_rate) & ~sc & ~red & (vsc_left == 0) & (lap < laps)
+        vsc_left[virtual] = VSC_LAPS
+        vsc_left[sc | red] = 0
+        vsc = vsc_left > 0
+        caution[:, lap] = np.select([red, sc, vsc], [3, 1, 2], 0)
+        called |= virtual | red
 
         # A cheap stop is worth taking early, so a safety car pulls forward one due within half a race.
         if called.any() and lap < laps:
@@ -377,8 +456,9 @@ def run_worlds(model: RaceModel, scenario: Scenario) -> RaceWorlds:
                 schedule[w, car, lap + 1 + first[w]] = -1
         stopping = alive & (schedule[:, :, lap] >= 0)
 
-        base = (model.condition[lap] + driver_s + form + model.compound_s[tyre] + model.wear_s[tyre] * age
-                + noise[:, :, lap])
+        # Repairs and tyre changes are free while the race is stopped.
+        clean = (model.condition[lap] + driver_s + form + model.compound_s[tyre] + model.wear_s[tyre] * age)
+        base = clean + noise[:, :, lap]
         if lap == 1:
             base = base + 3.2 + grid * 0.24 + launch
         order = np.argsort(np.where(alive, clock + (grid * 1e-4 if lap == 1 else 0), np.inf), axis=1, kind="stable")
@@ -389,10 +469,11 @@ def run_worlds(model: RaceModel, scenario: Scenario) -> RaceWorlds:
         np.put_along_axis(gap_ahead, order, gap, 1)
         if lap > 1:
             base += model.dirty_air_s * (gap_ahead < DIRTY_AIR_GAP_S)
-        full_loss = np.maximum(model.pit_loss_s + pit_error[:, :, lap], 0) * np.where(sc, SC_PIT_FACTOR, 1)[:, None]
+        full_loss = np.maximum(model.pit_loss_s + pit_error[:, :, lap], 0) * np.select([red, sc | vsc], [0, SC_PIT_FACTOR], 1)[:, None]
         loss = np.where(stopping, full_loss * model.in_lap_share, 0) + owed
         owed = np.where(stopping, full_loss * (1 - model.in_lap_share), 0)
-        lap_time = np.where(sc[:, None], np.maximum(base, model.condition[lap] * SC_LAP_FACTOR), base)
+        slowed = sc | vsc
+        lap_time = np.where(slowed[:, None], np.maximum(base, model.condition[lap] * SC_LAP_FACTOR), base)
         arrival = np.where(alive, clock + lap_time + loss, np.inf)
 
         # Resolve traffic from the front. Cars in the pit lane neither hold others up nor are held up.
@@ -405,14 +486,14 @@ def run_worlds(model: RaceModel, scenario: Scenario) -> RaceWorlds:
             running = np.isfinite(mine)
             free = running & ~in_lane[rows, who]
             blocked = free & (mine < frontier + FOLLOW_GAP_S)
-            advantage = frontier_pace - lap_time[rows, who] + (model.dirty_air_s if lap > 1 else 0)
+            advantage = frontier_pace - clean[rows, who]
             odds = 1 / (1 + np.exp(-np.clip((advantage - rules.pass_advantage_s) / rules.pass_scale_s, -40, 40)))
-            passes = blocked & ~sc & (chance[lap, rank] < odds)
+            passes = blocked & ~slowed & (chance[lap, rank] < odds)
             held = blocked & ~passes
             arrival[rows[held], who[held]] = frontier[held] + FOLLOW_GAP_S
             mine = arrival[rows, who]
             leads = free & ~passes & (mine > frontier)
-            frontier_pace = np.where(leads, lap_time[rows, who], frontier_pace)
+            frontier_pace = np.where(leads, clean[rows, who], frontier_pace)
             frontier = np.where(leads, mine, frontier)
 
         if sc.any():
@@ -426,18 +507,27 @@ def run_worlds(model: RaceModel, scenario: Scenario) -> RaceWorlds:
                 limit = ahead_time + np.maximum(1.1, (own_time - ahead_time) * .25)
                 sorted_time[:, rank] = np.where(closing, np.minimum(sorted_time[:, rank], limit), sorted_time[:, rank])
             np.put_along_axis(arrival, queue, sorted_time, 1)
+        if red.any():
+            # Cars stop in order and restart together once the last one has arrived.
+            place = np.argsort(np.argsort(arrival, axis=1, kind="stable"), axis=1, kind="stable")
+            last = np.where(alive, arrival, -np.inf).max(1)
+            arrival = np.where(red[:, None] & alive, last[:, None] + 60 + place * 0.8, arrival)
+            owed[red] = 0
         clock = np.where(alive, arrival, clock)
         line[:, :, lap] = np.where(alive, clock, np.nan)
         pitted[:, :, lap] = stopping
         fitted[:, :, lap] = tyre
         tyre = np.where(stopping, schedule[:, :, lap], tyre)
-        age = np.where(stopping, 0, age + np.where(sc[:, None], .3, 1))
+        age = np.where(stopping, 0, age + np.where((slowed | red)[:, None], .3, 1))
         sc_left = np.maximum(sc_left - 1, 0)
+        vsc_left = np.maximum(vsc_left - 1, 0)
 
-    key = np.where(alive, clock, 1e7 - retired * 1e3 + grid)
+    chance_of_penalty = rules.penalty_per_car if scenario.penalties else 0.0
+    penalty = np.where(luck < chance_of_penalty * .25, 10.0, np.where(luck < chance_of_penalty, 5.0, 0.0))
+    key = np.where(alive, clock + penalty, 1e7 - retired * 1e3 + grid)
     finish = np.empty((worlds, n), int)
     np.put_along_axis(finish, np.argsort(key, axis=1, kind="stable"), np.broadcast_to(np.arange(1, n + 1), (worlds, n)), 1)
-    return RaceWorlds(line, fitted, pitted, caution, retired, finish, grid)
+    return RaceWorlds(line, fitted, pitted, caution, retired, finish, grid, penalty)
 
 
 POINTS = np.array([25, 18, 15, 12, 10, 8, 6, 4, 2, 1] + [0] * 20)
@@ -464,6 +554,7 @@ def summarise(model: RaceModel, scenario: Scenario, result: RaceWorlds, baseline
         last = int(min(result.retired_lap[world, d] - 1, model.laps))
         race.append({"driver_id": driver, "grid": int(result.grid[d]), "finish": int(result.finish[world, d]),
                      "retired": bool(last < model.laps),
+                     "penalty_s": float(result.penalty[world, d]) if last == model.laps else 0.0,
                      "laps_completed": last, "line_seconds": np.round(line[d, 1:last + 1], 3).tolist(),
                      "compounds": [COMPOUNDS[c] for c in result.compound[world, d, 1:last + 1]],
                      "pit_laps": np.flatnonzero(result.pitted[world, d, :last + 1]).tolist()})
@@ -473,7 +564,9 @@ def summarise(model: RaceModel, scenario: Scenario, result: RaceWorlds, baseline
         "drivers": [{"driver_id": model.driver_ids[d], **odds(result, d),
                      "position_odds": np.round(distribution[d], 4).tolist()} for d in order],
         "featured": {"world": world, "race": race,
-                     "safety_car_laps": np.flatnonzero(result.safety_car[world]).tolist()},
+                     "safety_car_laps": np.flatnonzero(result.caution[world] == 1).tolist(),
+                     "virtual_safety_car_laps": np.flatnonzero(result.caution[world] == 2).tolist(),
+                     "red_flag_laps": np.flatnonzero(result.caution[world] == 3).tolist()},
         "limits": LIMITS,
     }
     if baseline is not None and scenario.driver_id:
@@ -491,9 +584,7 @@ def describe(model: RaceModel) -> dict:
         "slug": model.slug, "laps": model.laps, "available_compounds": model.available,
         "pit_loss_s": round(model.pit_loss_s, 2), "pit_loss_source": model.pit_loss_source,
         "dirty_air_s": round(model.dirty_air_s, 3),
-        "assumptions": {"pass_advantage_s": model.assumptions.pass_advantage_s,
-                        "safety_car_per_race": model.assumptions.safety_car_per_race,
-                        "retirement_per_race": model.assumptions.retirement_per_race},
+        "assumptions": asdict(model.assumptions),
         "compounds": [{"compound": c, "pace_s": round(float(model.compound_s[COMPOUNDS.index(c)]), 3),
                        "wear_s_per_lap": round(float(model.wear_s[COMPOUNDS.index(c)]), 4),
                        "source": "measured" if model.diagnostics["compound_laps"][c] >= MIN_COMPOUND_LAPS else "assumed"}

@@ -44,6 +44,26 @@ export class RaceMotion {
     this.driverIds = [...columns.keys()]
   }
 
+  activeRange(driverId: string) {
+    return this.columns.get(driverId)?.active ?? null
+  }
+
+  /** Several recorded laps set off together from the timing line, each as its own car. */
+  together(laps: { id: string; driverId: string; turn: number; start: number; seconds: number }[]): RaceMotion {
+    const count = Math.ceil(Math.max(...laps.map((lap) => lap.seconds)) * this.rate) + 2
+    const sample: CarSample = { s: 0, d: 0, speedMps: 0, accel: 0 }
+    const columns = new Map(laps.map(({ id, driverId, turn, start, seconds }) => {
+      const distance = new Float64Array(count), lateral = new Float32Array(count)
+      for (let i = 0; i < count; i++) {
+        if (!this.sample(driverId, start + i / this.rate, sample)) { distance[i] = distance[i - 1] ?? 0; lateral[i] = lateral[i - 1] ?? 0; continue }
+        distance[i] = sample.s - (turn - 1) * this.track.length_m
+        lateral[i] = sample.d
+      }
+      return [id, { active: [0, seconds] as [number, number], distance, lateral }]
+    }))
+    return new RaceMotion({ schema_version: 1, slug: this.slug, rate_hz: this.rate, samples: count, race_start_seconds: 0, track: this.track, drivers: [] }, columns)
+  }
+
   /** Cubic Hermite between samples: continuous position and speed at any frame rate. */
   sample(driverId: string, seconds: number, out: CarSample): boolean {
     const column = this.columns.get(driverId)
@@ -53,7 +73,10 @@ export class RaceMotion {
     const at = Math.min(Math.max(seconds * this.rate, 0), last)
     const i = Math.min(Math.floor(at), last - 1)
     const u = at - i
-    const p0 = distance[Math.max(0, i - 1)], p1 = distance[i], p2 = distance[i + 1], p3 = distance[Math.min(last, i + 2)]
+    // Past either end the car is assumed to hold its speed.
+    const edge = (k: number) => k < 0 ? distance[0] + k * (distance[1] - distance[0])
+      : k > last ? distance[last] + (k - last) * (distance[last] - distance[last - 1]) : distance[k]
+    const p0 = edge(i - 1), p1 = distance[i], p2 = distance[i + 1], p3 = edge(i + 2)
     // Slopes limited to three chords keep the curve monotone, so cars never roll backwards.
     const chord = p2 - p1
     const m1 = Math.min((p2 - p0) / 2, 3 * chord), m2 = Math.min((p3 - p1) / 2, 3 * chord)
@@ -61,7 +84,7 @@ export class RaceMotion {
     const b = -3 * p1 + 3 * p2 - 2 * m1 - m2
     out.s = ((a * u + b) * u + m1) * u + p1
     out.speedMps = Math.max(0, ((3 * a * u + 2 * b) * u + m1) * this.rate)
-    const before = distance[Math.max(0, i - 2)], after = distance[Math.min(last, i + 3)]
+    const before = edge(i - 2), after = edge(i + 3)
     out.accel = ((after - p2) / 2 - (p1 - before) / 2) / 3 * this.rate * this.rate
     const ease = u * u * (3 - 2 * u)
     out.d = lateral[i] + (lateral[i + 1] - lateral[i]) * ease
@@ -128,6 +151,19 @@ export class TrackPath {
     out.y = value(1) + out.tx * d
     out.z = value(2)
     return out
+  }
+
+  /** Bends found in the geometry, in lap order. These are guides, not official turn numbers. */
+  corners(): { s: number; k: number }[] {
+    const found: { s: number; k: number }[] = []
+    for (let s = 0; s < this.length; s += 6) {
+      const k = this.curvature(s, 12)
+      const last = found.at(-1)
+      if (Math.abs(k) < .0065) continue
+      if (last && s - last.s < 65 && Math.sign(last.k) === Math.sign(k)) { if (Math.abs(k) > Math.abs(last.k)) { last.k = k; last.s = s } }
+      else found.push({ s, k })
+    }
+    return found
   }
 
   /** Signed curvature (1/m), positive when turning left. */

@@ -42,6 +42,14 @@ An official static MP3 path is recognized only as a reference. No playback permi
 
 The browser validates the feed with Zod and requires an explicitly playable event plus a supported media URL. A recording reference appearing in the provider index does not change availability. Media integration remains covered by generated WAV fixtures while these races remain metadata-only.
 
+## Direct playback of the published clips
+
+Added 2026-12-31 at the owner's request. With `F1LAB_PROVIDER_RADIO=1` the API marks clips playable and passes on the address OpenF1 publishes. The listener's browser then plays the file from Formula 1's own server. F1LAB does not download, store, relay, transcribe or analyse the audio, and only addresses on `livetiming.formula1.com` with a verified metadata hash are accepted.
+
+The flag is **off by default**. Permission to use this audio in an app has not been established, so keep it to personal, local use and do not switch it on for a public deployment without rights. Clips can disappear, and the published set is a small selection of the race's radio. Lap and position shown beside a message come from the replay.
+
+Live radio offers Off, My driver and Everyone, and plays messages when the replay reaches them.
+
 ## Authorized media catalog
 
 Set `F1LAB_RADIO_MEDIA_CATALOG` to a local JSON catalog only when its playback rights cover every caller of the current API. The local replay endpoint has no per-viewer entitlement service. Each version-1 grant contains `slug`, `session_key`, `metadata_sha256` (the feed's `source_sha256`), `event_id`, `rights_reference`, `scope` set to `f1lab_browser_playback`, `expires_at` (timezone-aware), `recording_url` (HTTPS), and positive `duration_seconds`. The operator obtains and records the license separately. A catalog entry makes an authorization assertion, and the adapter validates its scope and identity before attaching playback metadata.

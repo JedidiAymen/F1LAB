@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import cast
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from starlette.responses import Response
 
 from f1_racelab.agents.forecast_debug import service as agent_service
@@ -25,6 +25,8 @@ from f1_racelab.ml.common import reliability
 from f1_racelab.ml.common.contracts import read_card
 from f1_racelab.ml.common.registry import ArtifactUnavailable
 from f1_racelab.ml.driver_dna import service as dna_service
+from f1_racelab.ml.forecast.forecast import REPORT as FORECAST_REPORT
+from f1_racelab.ml.forecast.live import LIVE, read_knowledge, tyre_evidence
 from f1_racelab.ml.overtake import benchmark as overtake_benchmark
 from f1_racelab.ml.pace import inference as pace_inference
 from f1_racelab.ml.pace import service as pace_service
@@ -47,14 +49,17 @@ from f1_racelab.session.motion import MOTION_ROOT, motion_path
 from f1_racelab.session.motion import decode as decode_motion
 from f1_racelab.session.radio_media import attach_authorized_media
 from f1_racelab.session.replay_source import ReplaySource
+from f1_racelab.session.story import race_story
 from f1_racelab.session.team_radio import (
     RADIO_ROOT,
     RadioManifest,
     RadioPlaybackManifest,
+    attach_provider_media,
     read_manifest,
 )
 from f1_racelab.session.timeline import MAX_STEP, MIN_STEP, build_timeline
-from f1_racelab.strategy import ml_overlay, race_engine, race_motion
+from f1_racelab.strategy import ml_overlay, pit_wall, race_engine, race_motion
+from f1_racelab.strategy.finder import find_strategies
 from f1_racelab.strategy.models import CIRCUIT_COMPOUNDS, RACE_SPECS, Compound
 from f1_racelab.strategy.monte_carlo import mc_compare
 from f1_racelab.strategy.optimizer import (
@@ -105,6 +110,10 @@ def _rainfall_changes(replay: ReplaySource) -> list[dict]:
     return changes
 
 
+class PitCall(BaseModel):
+    choice: str
+
+
 def create_app(
     pack_path: Path | None = None,
     *,
@@ -125,6 +134,7 @@ def create_app(
     """Create an API bound to a local replay pack, allowing isolated fixtures."""
     configured_media = os.getenv("F1LAB_RADIO_MEDIA_CATALOG")
     media_path = radio_media_catalog or (Path(configured_media) if configured_media else None)
+    provider_radio = os.getenv("F1LAB_PROVIDER_RADIO") == "1"
     paths = {slug: spec.pack_path for slug, spec in SESSIONS.items()}
     paths.update(pack_paths or {})
     telemetry_paths = {slug: comparison.path for slug, comparison in COMPARISONS.items()}
@@ -242,7 +252,13 @@ def create_app(
         if slug not in SESSIONS:
             raise HTTPException(status_code=404, detail="Unknown replay session")
         response.headers["Cache-Control"] = "no-store"
-        return attach_authorized_media(read_manifest(SESSIONS[slug], radio_root), media_path)
+        feed = attach_authorized_media(read_manifest(SESSIONS[slug], radio_root), media_path)
+        return attach_provider_media(feed) if provider_radio else feed
+
+    @lru_cache(maxsize=8)
+    def story(slug: str) -> list[dict]:
+        """Moments detected in the recorded race. Contains the result."""
+        return race_story(source(slug).pack)
 
     @app.get("/api/v1/replay/{slug}/manifest")
     def manifest(slug: str) -> dict:
@@ -264,6 +280,7 @@ def create_app(
             "coverage": pack["coverage"],
             "race_control": [event for event in pack["events"] if event["type"] == "race_control"],
             "weather_changes": _rainfall_changes(replay),
+            "story": story(slug),
             "strategy_fork_available": slug == FORK_SESSION,
             "pit_markers": [
                 {"event_id": event.event_id, "seconds": event.session_time_seconds,
@@ -795,7 +812,9 @@ def create_app(
     def race_model(slug: str) -> race_engine.RaceModel:
         pack = source(slug).pack
         try:
-            model = race_engine.calibrate(pack)
+            learned = read_knowledge(slug)
+            model = race_engine.calibrate(pack, assumptions=learned.get("rules"), compound_priors=learned.get("tyres"),
+                                          driver_prior_pct=learned.get("driver_pct"))
         except (ValueError, KeyError) as exc:
             raise HTTPException(status_code=503, detail=f"This race cannot be calibrated: {exc}") from exc
         try:
@@ -807,7 +826,7 @@ def create_app(
     @app.get("/api/v1/simulator/{slug}")
     def simulator_info(slug: str) -> dict:
         """Calibration, recorded grid and tyre plans for the full-grid simulator."""
-        return race_engine.describe(race_model(slug))
+        return race_engine.describe(race_model(slug)) | {"tyre_evidence": tyre_evidence(slug)}
 
     @app.post("/api/v1/simulator/{slug}/run")
     def simulator_run(slug: str, scenario: race_engine.Scenario) -> dict:
@@ -815,6 +834,64 @@ def create_app(
             return race_engine.run_scenario(race_model(slug), scenario)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/simulator/{slug}/strategies")
+    def simulator_strategies(slug: str, scenario: race_engine.Scenario) -> dict:
+        """Rank tyre plans for one driver against the full grid."""
+        try:
+            return find_strategies(race_model(slug), scenario)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @lru_cache(maxsize=3)
+    def wall_decisions(slug: str) -> tuple[dict, int, dict[str, pit_wall.Decision]]:
+        pack = source(slug).pack
+        laps = race_model(slug).laps
+        return pack, laps, {item.id: item for item in pit_wall.decisions(pack, laps)}
+
+    @app.get("/api/v1/pitwall/{slug}")
+    def pitwall_questions(slug: str) -> dict:
+        """Strategy questions with only what was known at the time. Answers are never included."""
+        pack, laps, items = wall_decisions(slug)
+        learned = read_knowledge(slug)
+        return {"slug": slug, "questions": [pit_wall.question(pack, item, laps, **learned) for item in items.values()]}
+
+    @app.post("/api/v1/pitwall/{slug}/{decision}")
+    def pitwall_answer(slug: str, decision: str, call: PitCall) -> dict:
+        pack, laps, items = wall_decisions(slug)
+        if decision not in items:
+            raise HTTPException(status_code=404, detail="Unknown decision")
+        try:
+            return pit_wall.answer(pack, items[decision], laps, call.choice, **read_knowledge(slug))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get("/api/v1/replay/{slug}/laps")
+    def replay_laps(slug: str) -> dict:
+        """Official lap times with the session time each lap ended."""
+        laps: dict[str, list[dict]] = {}
+        for event in source(slug).pack["events"]:
+            if event["type"] == "lap" and event["payload"]["lap_duration_seconds"]:
+                laps.setdefault(event["payload"]["driver_id"], []).append({
+                    "lap": event["payload"]["lap_number"], "end": event["session_time_seconds"],
+                    "seconds": event["payload"]["lap_duration_seconds"]})
+        return {"slug": slug, "laps": laps}
+
+    @app.get("/api/v1/replay/{slug}/win-odds")
+    def win_odds(slug: str) -> dict:
+        source(slug)
+        try:
+            return json.loads((LIVE / f"{slug}.json").read_bytes())
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=503, detail="Win odds have not been built for this race.") from exc
+
+    @app.get("/api/v1/forecast")
+    def forecast_report() -> dict:
+        """Walk-forward race forecasts scored against real results."""
+        try:
+            return json.loads(FORECAST_REPORT.read_bytes())
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=503, detail="The race forecast has not been built.") from exc
 
     @app.post("/api/v1/simulator/{slug}/motion")
     def simulator_motion(slug: str, scenario: race_engine.Scenario) -> Response:

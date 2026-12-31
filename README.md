@@ -25,7 +25,9 @@ git-ignored (OpenF1 terms are non-commercial, see
 | Neural qualifying | Evaluated exploratory variants | No reliable gain over existing ensemble; not served. |
 | Forecast Debug Agent | Local Ollama evaluations and paired read-only incident replay | [Frozen paired study](docs/research/AGENT_PAIRED_EVALUATION.md): **6/16 correct in both arms**, accuracy change 0 points, family-bootstrap interval [−37.5, +37.5]. Five supported explanations per arm under engineering review. Earlier **2/8** retained separately; scripted reference is not LLM accuracy. |
 | Research & reliability | Saved forecast comparisons, season bias, input drift, provenance and agent traces | Reuses inspected experiments; no fresh holdout or live drift claim. |
-| Radio Center | Historical metadata, source-aware filters, playback adapter | 288 markers across three races, zero authorized historical recordings. [Radio architecture](docs/TEAM_RADIO_ARCHITECTURE.md) |
+| Race forecast and live odds | Simulation with learned pace, passing, tyres and event rates | 66 walk-forward races. Better than grid order for top 10 (Brier 0.138 vs 0.148), **not proven for wins or podiums**. Half-distance win odds 0.019 vs 0.030 for position alone. [Method](docs/RACE_INTELLIGENCE.md) |
+| Pit wall game, strategy finder, ghost car, race stories | Interactive pages on three races | Decisions and plans are simulated; ghosts use official lap times. [Details](docs/RACE_INTELLIGENCE.md) |
+| Radio Center | Historical metadata, source-aware filters, playback adapter | 288 markers across three races. Published clips can play from Formula 1's server with `F1LAB_PROVIDER_RADIO=1`, off by default and for personal use only. [Radio architecture](docs/TEAM_RADIO_ARCHITECTURE.md) |
 | Historical data platform | Offline discovery, request planning, Parquet coverage QA | 495 cached OpenF1 sessions audited. Three replay packs available. [Data architecture](docs/DATA_PLATFORM_ARCHITECTURE.md) |
 | RaceVision and corner intelligence | Research and source audits | No production camera tracking or validated corner prediction. |
 

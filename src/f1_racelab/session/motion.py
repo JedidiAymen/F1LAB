@@ -174,6 +174,24 @@ def limit_steps(distance: np.ndarray, speed_mps: np.ndarray, dt: float) -> np.nd
     return result
 
 
+def repair_speed(location: np.ndarray, car: np.ndarray, window: int = 41, tolerance_mps: float = 15.0) -> np.ndarray:
+    """Replace a frozen or missing speed feed with speed measured from position.
+
+    Healthy feeds differ from position speed only for moments, so a rolling
+    median over about ten seconds singles out real sensor failures.
+    """
+    span = 3
+    if len(location) < 2 * span + 2 or len(car) < window:
+        return car
+    middle = location[span:-span]
+    elapsed = location[2 * span:, 0] - location[:-2 * span, 0]
+    moved = np.hypot(*(location[2 * span:, 1:3] - location[:-2 * span, 1:3]).T)
+    measured = np.clip(np.interp(car[:, 0], middle[:, 0], moved / np.maximum(elapsed, 0.1)), 0, 105)
+    error = np.pad(np.abs(car[:, 1] - measured), window // 2, mode="edge")
+    broken = np.median(np.lib.stride_tricks.sliding_window_view(error, window), axis=1) > tolerance_mps
+    return np.column_stack([car[:, 0], np.where(broken, measured, car[:, 1])])
+
+
 @dataclass(frozen=True)
 class DriverMotion:
     distance_m: np.ndarray
@@ -187,6 +205,7 @@ def fuse_driver(line: Line, location: np.ndarray, car: np.ndarray, grid: np.ndar
     empty = DriverMotion(np.zeros_like(grid), np.zeros_like(grid), None)
     if len(location) < 10 or len(car) < 10:
         return empty
+    car = repair_speed(location, car)
     times = location[:, 0] + lag_s
     travelled = integrate_speed(car[:, 0], car[:, 1], grid)
     distance, lateral = track_distance(line, times, location[:, 1:3], np.interp(times, grid, travelled))

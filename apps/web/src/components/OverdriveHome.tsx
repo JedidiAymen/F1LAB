@@ -95,6 +95,9 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
         <Link to="/grid" viewTransition>The grid</Link>
         <Link to="/constructors" viewTransition>Constructors</Link>
         <Link to="/simulator">Simulator</Link>
+        <Link to="/pitwall">Pit Wall</Link>
+        <Link to="/ghost">Ghost Car</Link>
+        <Link to="/forecast">Forecast</Link>
         <Link to="/race-control">Engineer <ArrowUpRight size={13} aria-hidden /></Link>
       </nav>
     </header>

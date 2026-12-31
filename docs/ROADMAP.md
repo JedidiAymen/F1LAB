@@ -5,6 +5,7 @@ is in `SOL61_MASTER_EXECUTION.md`; this page tracks execution.
 
 | Gate | State on 2026-10-16 | Proof needed next |
 |---|---|---|
+| Race intelligence | Working on real data: forecast, live odds, pit wall, strategies, ghosts, stories, opt-in radio audio | Practice pace, rain and wider wear ranges in the forecast; radio rights before any public use |
 | M1: reconcile repository and tools | Complete for this branch checkpoint | Scoped pytest, Ruff, session mypy and uv bootstrap pass; unrelated user files preserved |
 | M2: multi-season qualifying data | Complete for 2022–2025 conventional weekends | 71 weekends, 1,418 source rows, provider manifest and overlap audit |
 | M3: simple baselines | Complete as a research benchmark | Ridge selected on 2024; 2025 paired interval crosses zero |
