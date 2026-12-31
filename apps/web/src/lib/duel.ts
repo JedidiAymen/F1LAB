@@ -60,6 +60,21 @@ export function duelTrace(motion: RaceMotion, pair: [LapChoice, LapChoice], wind
   return rows
 }
 
+export type Section = { from: number; to: number; gained: number; winner: 0 | 1 | null }
+
+/** The lap in equal lengths. `gained` is the time the second lap lost there; under 5 ms counts as level. */
+export function sections(rows: DuelRow[], count: number): Section[] {
+  const length = rows.at(-1)?.s ?? 0
+  const gapAt = (s: number) => {
+    const next = Math.max(1, rows.findIndex((row) => row.s >= s)), a = rows[next - 1], b = rows[next]
+    return a.gap + (b.gap - a.gap) * (s - a.s) / (b.s - a.s || 1)
+  }
+  return Array.from({ length: count }, (_, i) => {
+    const from = length * i / count, to = length * (i + 1) / count, gained = gapAt(to) - gapAt(from)
+    return { from, to, gained, winner: Math.abs(gained) < .005 ? null : gained > 0 ? 0 : 1 }
+  })
+}
+
 const flatOut = 290
 
 /** Slowest point of each bend and the time the second lap loses from the previous bend to this one's exit. */

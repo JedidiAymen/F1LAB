@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Play, Star } from 'lucide-react'
+import { SiteHeader } from './SiteNav'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { z } from 'zod'
@@ -297,18 +298,7 @@ export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false, 
     : race && !race.available ? 'Drivers are unavailable because this replay pack is missing.'
       : drivers === null ? 'The race roster could not be loaded.' : null
   return <main className="overdrive-grid" data-constructors={constructors}>
-    <header className="overdrive-grid-nav">
-      <Link className="overdrive-grid-brand" to="/" aria-label="F1LAB home">F1LAB<span>.</span></Link>
-      <nav aria-label="Overdrive navigation">
-        <Link to="/archive">Grands Prix</Link>
-        <Link to={`/grid${race ? `/${race.slug}` : ''}`} aria-current={!constructors ? 'page' : undefined}>Drivers</Link>
-        <Link to={`/constructors${race ? `/${race.slug}` : ''}`} aria-current={constructors ? 'page' : undefined}>Constructors</Link>
-        <Link to={`/simulator${race ? `/${race.slug}` : ''}`}>Simulator</Link>
-        <Link to={`/pitwall${race ? `/${race.slug}` : ''}`}>Pit Wall</Link>
-        <Link to={`/ghost${race ? `/${race.slug}` : ''}`}>Ghost Car</Link>
-        <Link to="/race-control">Engineer mode <ArrowUpRight size={14} aria-hidden="true" /></Link>
-      </nav>
-    </header>
+    <SiteHeader />
     {race && selected && drivers ? <DriverProfile driver={selected} drivers={drivers} race={race} classification={classification}
       hideSpoilers={hideSpoilers} favorite={favorite === selected.driver_id} onFavorite={() => toggleFavorite(selected.driver_id)} />
       : <div className="overdrive-grid-content">

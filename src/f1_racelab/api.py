@@ -37,6 +37,7 @@ from f1_racelab.models.qualifying_phase_lab import (
 )
 from f1_racelab.models.walkforward_lab import load_walkforward_lab, walkforward_event
 from f1_racelab.operations import HttpTelemetry, RequestTelemetryMiddleware
+from f1_racelab.session import season as season_data
 from f1_racelab.session.catalog import DEFAULT_SESSION, SESSIONS
 from f1_racelab.session.classification import (
     CLASSIFICATION_ROOT,
@@ -892,6 +893,28 @@ def create_app(
             return json.loads(FORECAST_REPORT.read_bytes())
         except (OSError, ValueError) as exc:
             raise HTTPException(status_code=503, detail="The race forecast has not been built.") from exc
+
+    def season_file(name: str) -> dict:
+        try:
+            return season_data.read(name)
+        except FileNotFoundError as exc:
+            built = (season_data.ROOT / "index.json").exists()
+            raise HTTPException(status_code=404 if built else 503, detail="No results are stored for this." if built
+                                else "Season results have not been built.") from exc
+
+    @app.get("/api/v1/seasons")
+    def seasons() -> list[dict]:
+        """Every season and race with stored results, newest season first."""
+        return season_file("index")  # type: ignore[return-value]
+
+    @app.get("/api/v1/seasons/{year}")
+    def season_results(year: int) -> dict:
+        return season_file(str(year))
+
+    @app.get("/api/v1/results/{key}")
+    def race_report(key: int) -> dict:
+        """Result, lap chart, stints and F1LAB driver ratings for one race."""
+        return season_file(f"races/{key}")
 
     @app.post("/api/v1/simulator/{slug}/motion")
     def simulator_motion(slug: str, scenario: race_engine.Scenario) -> Response:

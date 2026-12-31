@@ -503,13 +503,14 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
           && (eventFilter === 'all' || Boolean(e.payload.flag) === (eventFilter === 'flags')),
       )
       .reverse() ?? []
-  const currentLap = Math.max(
-    0,
-    ...Object.values(state?.drivers ?? {}).map((d) => d.lap ?? 0),
-  )
   const raceStart = manifest?.race_control.find(
     (event) => event.payload.message === 'SESSION STARTED',
   )?.session_time_seconds
+  // No lap is recorded until a car first crosses the line, but a started race is on lap 1.
+  const currentLap = Math.max(
+    raceStart != null && requestTime >= raceStart ? 1 : 0,
+    ...Object.values(state?.drivers ?? {}).map((d) => d.lap ?? 0),
+  )
 
   const moments = useMemo(() => manifest ? raceMoments(slug, manifest) : [], [manifest, slug])
   const shownMoments = fan?.hideSpoilers ? moments.filter((moment) => isKnown(moment, committedTime)) : moments

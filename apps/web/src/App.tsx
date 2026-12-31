@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Route, Routes, useLocation, useParams, useSearchPa
 import { RaceStory, SeasonArchive, type RaceCatalogEntry as CatalogEntry } from '@/components/RaceStory'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { motion, MotionConfig, useReducedMotion } from 'motion/react'
+import { MenuButton, SiteChrome } from '@/components/SiteNav'
 import { ApexBrand } from '@/components/ApexBrand'
 import { apexMotion } from '@/lib/apex-motion'
 import { readBookmark } from '@/lib/apex-replay'
@@ -34,6 +35,16 @@ const PitWall = lazy(() => import('@/components/PitWall').then((module) => ({ de
 const GhostCar = lazy(() => import('@/components/GhostCar').then((module) => ({ default: module.GhostCar })))
 
 const ForecastPage = lazy(() => import('@/components/ForecastPage').then((module) => ({ default: module.ForecastPage })))
+
+const SeasonPage = lazy(() => import('@/components/SeasonPage').then((module) => ({ default: module.SeasonPage })))
+
+const RaceReport = lazy(() => import('@/components/RaceReport').then((module) => ({ default: module.RaceReport })))
+
+const PlayHub = lazy(() => import('@/components/Games').then((module) => ({ default: module.PlayHub })))
+
+const PredictGame = lazy(() => import('@/components/Games').then((module) => ({ default: module.PredictGame })))
+
+const LightsOut = lazy(() => import('@/components/Games').then((module) => ({ default: module.LightsOut })))
 
 const StrategyLab = lazy(() => import('@/components/StrategyLab'))
 
@@ -105,11 +116,9 @@ function AnalysisDesk({ spoilerFree, sessions }: { spoilerFree: boolean; session
         <button type="button" aria-current={workspace === 'replay' ? 'page' : undefined} onClick={back}>Race Control</button>
         <button type="button" aria-current={workspace === 'radio' ? 'page' : undefined} onClick={() => selectWorkspace('radio')}>Radio Center</button>
         <button type="button" aria-current={workspace === 'strategy'  ? 'page' : undefined} onClick={() => selectWorkspace('strategy')}>Strategy</button>
-        <Link to={`/simulator/${slug}`}>Simulator</Link>
-        <Link to={`/pitwall/${slug}`}>Pit Wall</Link>
-        <Link to={`/ghost/${slug}`}>Ghost Car</Link>
         <button type="button" aria-current={workspace === 'research' ? 'page' : undefined} onClick={() => selectWorkspace('research')}>Research</button>
       </nav>
+      <MenuButton />
     </header>
     <div hidden={workspace !== 'replay' && workspace !== 'radio'}>
       <Suspense fallback={<p className="apex-loading" role="status">Opening replay…</p>}>
@@ -176,7 +185,7 @@ function FanRoutes() {
   }
   return <Routes>
     <Route path="/" element={<Suspense fallback={<p className="apex-loading" role="status">Opening race library…</p>}>
-      <OverdriveHome sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} />
+      <OverdriveHome sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} onShow={toggleSpoilers} />
     </Suspense>} />
     <Route path="/grid/:slug?/:driver?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the grid…</p>}>
       <OverdriveGrid sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} />
@@ -199,6 +208,11 @@ function FanRoutes() {
     <Route path="/forecast" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the forecast…</p>}>
       <ForecastPage />
     </Suspense>} />
+    <Route path="/season/:year?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the season…</p>}><SeasonPage hideSpoilers={hideSpoilers} onShow={toggleSpoilers} /></Suspense>} />
+    <Route path="/results/:key" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the race report…</p>}><RaceReport hideSpoilers={hideSpoilers} onShow={toggleSpoilers} /></Suspense>} />
+    <Route path="/play" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the games…</p>}><PlayHub /></Suspense>} />
+    <Route path="/predict" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the game…</p>}><PredictGame /></Suspense>} />
+    <Route path="/lights" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the game…</p>}><LightsOut /></Suspense>} />
     <Route path="/race-control" element={<AnalysisDesk spoilerFree={hideSpoilers} sessions={sessions} />} />
     <Route path="*" element={<main className="fan-paper paper-section"><h1>Page unavailable</h1><Link to="/">Go to the race library</Link></main>} />
   </Routes>
@@ -227,7 +241,7 @@ function FanRaceRoute({ sessions, failed, hideSpoilers, toggleSpoilers, watch }:
     <header className="fan-watch-header">
       <Link to={`/race/${race.slug}`} aria-label="Back to race story"><ChevronLeft size={17} /> Race story</Link>
       <Link to="/" className="overdrive-wordmark fan-watch-brand" aria-label="F1LAB home">F1<span>LAB</span></Link>
-      <div className="apex-watch-actions"><Link to={`/grid/${race.slug}`}>The grid</Link><button type="button" aria-pressed={radioOpen} onClick={() => setRadioOpen(!radioOpen)}>{radioOpen ? 'Show circuit' : 'Radio Center'}</button>
+      <div className="apex-watch-actions"><MenuButton /><Link to={`/grid/${race.slug}`}>The grid</Link><button type="button" aria-pressed={radioOpen} onClick={() => setRadioOpen(!radioOpen)}>{radioOpen ? 'Show circuit' : 'Radio Center'}</button>
         <button type="button" aria-pressed={hideSpoilers} onClick={toggleSpoilers}>Hide spoilers</button></div>
     </header>
     <Suspense fallback={<p className="apex-loading" role="status">Opening replay…</p>}>
@@ -240,5 +254,5 @@ function FanRaceRoute({ sessions, failed, hideSpoilers, toggleSpoilers, watch }:
   </div>
 }
 export default function App() {
-  return <MotionConfig reducedMotion="user"><BrowserRouter><FanRoutes /></BrowserRouter></MotionConfig>
+  return <MotionConfig reducedMotion="user"><BrowserRouter><FanRoutes /><SiteChrome /></BrowserRouter></MotionConfig>
 }

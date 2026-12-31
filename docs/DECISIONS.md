@@ -430,3 +430,11 @@ Use Creative Commons editorial photos with per-asset attribution. Driver identit
 - Trust official lap times over motion for ghosts, and hide laps where they disagree.
 - Play radio from Formula 1's server in the listener's browser, behind a flag that is off by default. Do not store, relay, transcribe or analyse it, since permission is not established.
 - Give each story moment the time its outcome is known, so spoiler mode is exact.
+
+## Season hub and motion, 2026-12-31
+
+- Precompute season files, so pages load one small file and need no database.
+- Publish every part of the driver rating, because an unexplained score cannot be judged.
+- Fill missing provider points from the rules and label them, rather than show wrong championship totals.
+- One header and one search for every page. Race Control keeps its own workspace tabs.
+- Use motion to show change over time, always with pause and scrub, and turn it off for reduced motion.

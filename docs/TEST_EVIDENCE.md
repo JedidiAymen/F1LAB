@@ -725,3 +725,16 @@ See the [updated verification, radio coverage and running captures](OVERDRIVE_VI
 | `python -m f1_racelab.ml.forecast.forecast --final` | Real data. Figures in [race intelligence](RACE_INTELLIGENCE.md) |
 
 A real Monaco 2023 clip was also played in a browser from Formula 1's server with the flag on. Automatic live playback is tested with synthetic silent audio only. Synthetic races test the pit wall, story, live odds and learning code.
+
+## Season hub, games and motion, 2026-12-31
+
+| Command | Result |
+|---|---|
+| `.venv/bin/python -m pytest -q tests` | 330 passed, 11 skipped |
+| `ruff check src tests`, `mypy src` | clean, 122 source files |
+| `tsc -b`, `eslint .`, `npm run build` | clean |
+| `npm run test:unit` | 52 passed |
+| `playwright test` in 4 parts | 72 of 73 passed. The 3D loading check ran past its 5 s limit under load, passed 4 of 4 alone, and passed after its limit was set to 20 s like the other 3D checks |
+| `python -m f1_racelab.session.season` | Real data, 93 races. Leading totals match the known official points for 2023 to 2025 |
+
+Small phone header and test-limit edits followed the full browser run. The specs they touch were rerun: 41 passed.

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cornerTable, duelTrace, lapTime, lapWindows } from '../src/lib/duel.ts'
+import { cornerTable, duelTrace, lapTime, lapWindows, sections } from '../src/lib/duel.ts'
 import { RaceMotion } from '../src/lib/motion.ts'
 import { contenders, swings } from '../src/lib/win-odds.ts'
 import { highlights, isKnown, raceMoments } from '../src/lib/race-story.ts'
@@ -58,4 +58,12 @@ test('detected moments stay hidden until they are known, and a restart is not a 
   assert.deepEqual(highlights(moments).map((moment) => moment.id), ['s', 'story:u', 'f'])
   assert.equal(isKnown(moments[1], 300), false)
   assert.equal(isKnown(moments[1], 480), true)
+})
+
+test('track sections add up to the final gap and name the quicker lap', () => {
+  const rows = Array.from({ length: 11 }, (_, i) => ({ s: i * 100, gap: i <= 5 ? i * .1 : .5 - (i - 5) * .02, speeds: [200, 200] as [number, number] }))
+  const parts = sections(rows, 4)
+  assert.ok(Math.abs(parts.reduce((sum, part) => sum + part.gained, 0) - rows.at(-1)!.gap) < 1e-9)
+  assert.deepEqual(parts.map((part) => part.winner), [0, 0, 1, 1])
+  assert.equal(sections(rows.map((row) => ({ ...row, gap: 0 })), 4)[0].winner, null)
 })

@@ -1489,3 +1489,7 @@ Branch `feat/true-scale-motion` from `d21d366`; motion checkpoint `029d44a`. Own
 ## 2026-12-31 — race intelligence and real radio
 
 Branch `feat/true-scale-motion` from `ac5ffd0`. The owner asked for every proposed idea plus real radio voices. Fetched OpenF1 metadata for past races (358 requests filled, 99 unavailable), built the race collection, learned rules, forecast, live odds, pit wall, finder, ghost, story and engine extensions, and their pages. Screenshots exposed three data or model faults, all fixed: Albon's frozen speed feed, unpaid pit time in live odds, and an 11% win chance for a car that never started. Next: practice pace, wider wear ranges, rain. Two untracked files in `ml/features/` are the owner's and were left alone. Details: [race intelligence](RACE_INTELLIGENCE.md).
+
+## 2026-12-31 — season hub, race reports, games and motion
+
+Branch `feat/true-scale-motion` from `312883e`. Owner asked for more ideas, better UI inspired by other sites, and much more animation. Added season data for 93 races, animated season and race pages, two games, a section map, one shared navigation with search, and a rebuilt home page. Checking totals against known championships exposed missing provider points in two 2023 races, now filled and labelled. Next: driver career pages, more 3D replays. Details: [season and motion](SEASON_AND_MOTION.md).

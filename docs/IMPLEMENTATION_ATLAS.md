@@ -496,3 +496,9 @@ RaceStory and race-story.ts resolve authored copy against manifest events. App.t
 - `session/story.py` (`race_story`, sent in the replay manifest), `session/motion.py` (`repair_speed`), `session/team_radio.py` (`attach_provider_media`).
 - API: `/api/v1/forecast`, `/api/v1/pitwall/{slug}`, `/api/v1/simulator/{slug}/strategies`, `/api/v1/replay/{slug}/win-odds`, `/api/v1/replay/{slug}/laps`.
 - Web: `PitWall`, `GhostCar`, `ForecastPage`, `WinOdds`, `StrategyFinder`, `TraceChart`, `RacePage`; `lib/duel.ts`, `lib/win-odds.ts`, `lib/lab.ts`.
+
+## Season hub and motion, 2026-12-31
+
+- `session/season.py`: `line_times`, `lap_chart`, `pace_table`, `rate`, `fill_points`, `race_report`, `season`.
+- API: `/api/v1/seasons`, `/api/v1/seasons/{year}`, `/api/v1/results/{key}`.
+- Web: `SiteNav`, `SeasonPage`, `TitleRace`, `RaceReport`, `Podium`, `Games`, `Move`; `lib/season.ts` (`standings`, `placeAt`, `podiumScore`), `lib/playhead.ts`, `lib/use-data.ts`, `sections` in `lib/duel.ts`.

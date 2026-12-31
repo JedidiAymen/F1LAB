@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { LabHeader } from './RacePage'
+import { SiteHeader } from './SiteNav'
+import './RacePage.css'
 import { request } from '@/lib/lab'
 import { percent } from '@/lib/simulator'
 
@@ -50,7 +51,7 @@ export function ForecastPage() {
   }, [])
   const race = report?.races.find((entry) => entry.key === key) ?? report?.races.at(-1)
   const live = report?.live.win_50 as LiveScore
-  return <div className="simulator"><LabHeader current="forecast" /><main>
+  return <div className="simulator"><SiteHeader /><main>
     <div className="sim-title"><h1>Race forecast</h1>
       {race && <div><label>Race<select aria-label="Race" value={race.key} onChange={(event) => setKey(Number(event.target.value))}>
         {[...report!.races].reverse().map((entry) => <option key={entry.key} value={entry.key}>{entry.circuit} {entry.year}</option>)}</select></label></div>}</div>

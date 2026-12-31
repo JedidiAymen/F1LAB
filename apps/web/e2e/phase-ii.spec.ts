@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('season filter is keyboard accessible, shareable, and leads to a real race', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'Archive', exact: true }).click()
+  await page.getByRole('link', { name: 'Replays', exact: true }).click()
   const season = page.getByRole('combobox', { name: 'Season', exact: true })
   await expect(season.locator('option', { hasText: '2024' })).toHaveCount(1)
   await season.focus()

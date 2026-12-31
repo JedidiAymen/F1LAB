@@ -35,7 +35,7 @@ test('Three.js code loads only when the existing 3D view is requested', async ({
   await expect(page.getByRole('button', { name: /Open 3D view/ })).toBeVisible()
   expect(chunks).toHaveLength(0)
   await page.getByRole('button', { name: /Open 3D view/ }).click()
-  await expect(page.getByRole('button', { name: 'Orbit', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Orbit', exact: true })).toBeVisible({ timeout: 20_000 })
   expect(chunks.length).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Orbit', exact: true }).click()
 })

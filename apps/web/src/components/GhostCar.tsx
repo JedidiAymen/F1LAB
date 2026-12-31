@@ -4,18 +4,43 @@ import { Pause, Play, RotateCcw } from 'lucide-react'
 import { Circuit3DLoader } from './Circuit3DLoader'
 import { RacePage } from './RacePage'
 import type { RaceCatalogEntry } from './RaceStory'
+import './Season.css'
 import { TraceChart } from './TraceChart'
 import { TrackMap } from './TrackMap'
 import type { CircuitGeometry } from '@/lib/circuit-geometry'
-import { cornerTable, duelTrace, fastestLap, lapTime, lapWindows, type LapChoice, type LapWindow, type OfficialLap } from '@/lib/duel'
+import { cornerTable, duelTrace, sections, type DuelRow, fastestLap, lapTime, lapWindows, type LapChoice, type LapWindow, type OfficialLap } from '@/lib/duel'
 import { request, type Driver } from '@/lib/lab'
-import { loadMotion, type RaceMotion } from '@/lib/motion'
+import { TrackPath, loadMotion, type RaceMotion } from '@/lib/motion'
 import { PlaybackClock } from '@/lib/playback-clock'
 
 type Manifest = { circuit_name: string; drivers: Driver[]; geometry: CircuitGeometry }
 /** Fixed colours, because teammates share a team colour. Checked for colour-blind separation. */
 const colors = ['#e8433b', '#3d8fe0'] as const
 const signed = (value: number, digits = 2) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`
+
+/** The circuit in short sections, each in the colour of the lap that was quicker there. */
+function Dominance({ motion, rows, labels }: { motion: RaceMotion; rows: DuelRow[]; labels: [string, string] }) {
+  const { parts, box, width } = useMemo(() => {
+    const path = new TrackPath(motion.track), pose = { x: 0, y: 0, z: 0, tx: 0, ty: 0, slope: 0 }, spots = 14
+    const line = motion.track.line_xyz, span = (axis: 0 | 1) => Math.max(...line.map((point) => point[axis])) - Math.min(...line.map((point) => point[axis]))
+    // A tall circuit is turned a quarter so it fills the wide panel.
+    const turned = span(1) > span(0)
+    const onPage = (x: number, y: number) => turned ? [y, x] : [x, -y]
+    const parts = sections(rows, 25).map((section) => ({ ...section, d: Array.from({ length: spots + 1 }, (_, i) => {
+      path.at(section.from + (section.to - section.from) * i / spots, 0, pose)
+      return `${i ? 'L' : 'M'}${onPage(pose.x, pose.y).map((value) => value.toFixed(1)).join(' ')}`
+    }).join('') }))
+    const spots2d = line.map((point) => onPage(point[0], point[1])), xs = spots2d.map((point) => point[0]), ys = spots2d.map((point) => point[1])
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], pad = Math.max(x1 - x0, y1 - y0) * .06
+    return { parts, box: `${x0 - pad} ${y0 - pad} ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}`, width: Math.max(x1 - x0, y1 - y0) / 55 }
+  }, [motion, rows])
+  return <section aria-labelledby="ghost-dominance"><h2 id="ghost-dominance">Who was quicker where</h2>
+    <p>The lap in 25 equal sections. The thinner line marks sections won by {labels[1]}. Hover for the margin.</p>
+    <div className="dominance"><svg viewBox={box} role="img" aria-label={`${labels[0]} was quicker in ${parts.filter((part) => part.winner === 0).length} of 25 sections, ${labels[1]} in ${parts.filter((part) => part.winner === 1).length}`}>
+      {parts.map((part, i) => <path key={part.from} d={part.d} pathLength={1} stroke={part.winner === null ? '#8a8a99' : colors[part.winner]} strokeWidth={part.winner === 1 ? width * .6 : width} style={{ animationDelay: `${i * 70}ms` }}>
+        <title>{part.winner === null ? 'Level' : `${labels[part.winner]} quicker by ${Math.abs(part.gained).toFixed(3)} s`}</title></path>)}</svg>
+      <ul>{labels.map((label, i) => <li key={label}><strong><i style={{ background: colors[i], height: i ? 5 : 9 }} />{label}</strong><br /><b>{parts.filter((part) => part.winner === i).length}</b> sections won</li>)}</ul></div></section>
+}
 
 function Duel({ race, manifest, motion, pair, windows, labels }: {
   race: RaceCatalogEntry; manifest: Manifest; motion: RaceMotion; pair: [LapChoice, LapChoice]; windows: [LapWindow, LapWindow]; labels: [string, string]
@@ -86,6 +111,7 @@ function Duel({ race, manifest, motion, pair, windows, labels }: {
           {[.25, .5, 1, 2, 4].map((value) => <option key={value} value={value}>{value}×</option>)}</select></label>
       </div>
     </section>
+    <Dominance motion={motion} rows={rows} labels={labels} />
     <section aria-labelledby="ghost-gap-title"><h2 id="ghost-gap-title">Gap around the lap</h2>
       <p>Above zero, {labels[1]} is behind {labels[0]}. Click to jump there.</p>
       <TraceChart label={`Time gap from ${labels[0]} to ${labels[1]} around the lap`} traces={[{ id: 'gap', label: labels[1], color: colors[1], points: rows.map((row) => [row.s, row.gap]) }]}

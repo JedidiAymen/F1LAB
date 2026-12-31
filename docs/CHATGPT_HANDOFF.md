@@ -1,5 +1,19 @@
 # F1LAB handoff
 
+## Season hub, race reports, games and motion — 2026-12-31
+
+Branch `feat/true-scale-motion`, from `312883e`.
+
+**Done:** animated season standings with alternative points systems, race reports with a playing lap chart, tyres and driver ratings for 93 races, a podium game against the forecast, a reaction game, a who-was-quicker map for ghost laps, one navigation with search, a phone bar, and a home page built on results.
+
+**Proven:** rebuilt totals match the known official points of the leading drivers in 2023, 2024 and 2025.
+
+**Partial:** the driver rating is F1LAB's own formula and is not validated. 2026 totals have no second source. 3D replays exist for three races.
+
+**Notable failure fixed:** the provider has no points for some finishers in two 2023 races. They are filled from the rules and labelled.
+
+**Run:** `.venv/bin/python -m f1_racelab.ml.forecast.fetch`, then `.venv/bin/python -m f1_racelab.session.season`, then start the API and Vite and open `/season`. Details: [season and motion](SEASON_AND_MOTION.md).
+
 ## Race intelligence and real radio — 2026-12-31
 
 Branch `feat/true-scale-motion`, from `ac5ffd0`.

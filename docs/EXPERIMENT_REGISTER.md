@@ -545,3 +545,7 @@ Real data, three races, seed 7, 400 worlds. Within-race later-lap pace error and
 ## Race forecast, live odds and learned rules, 2026-12-31
 
 Real OpenF1 data, 91 races. Walk-forward from race 21, five latest races reserved, race-level bootstrap with seed 42. Positive: top 10, half-distance win odds, passing. Inconclusive: win and podium against grid order. Miss: wear range coverage 71% against 80%. All tables: [race intelligence](RACE_INTELLIGENCE.md).
+
+## Season totals check, 2026-12-31
+
+Real data. Standings rebuilt from results and sprints match the known official totals for the leading drivers of 2023, 2024 and 2025. The driver rating is descriptive and has no accuracy claim.

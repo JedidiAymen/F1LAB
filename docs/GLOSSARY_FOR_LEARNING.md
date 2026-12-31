@@ -375,3 +375,7 @@ A battle gap is the difference between two drivers’ source gaps to the leader,
 - **Shrinkage**: pulling an estimate from few examples towards the overall average.
 - **Bootstrap interval**: re-drawing the races many times to see how much a score could vary by luck.
 - **Undercut**: stopping before a rival to use fresh tyres and come out ahead.
+- **Lap chart**: every car's position at the line after each lap.
+- **Countback**: splitting equal points by most wins, then most second places, and so on.
+- **Playhead**: the current moment of an animation that can be played, paused and dragged.
+- **Median**: the middle value, which a few odd laps cannot pull away.

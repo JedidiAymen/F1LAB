@@ -8,6 +8,15 @@ import { driverPortraits } from '@/lib/overdrive-portraits'
 import type { RaceCatalogEntry } from './RaceStory'
 import { openingPhoto, racePhotos } from '@/lib/overdrive-race-photos'
 import { RacePhotoCredit } from './RacePhotoCredit'
+import { GameTiles } from './Games'
+import { Count, Reveal } from './Move'
+import { Podium } from './Podium'
+import { SpoilerGate } from './SeasonPage'
+import { useData } from '@/lib/use-data'
+import { SiteHeader } from './SiteNav'
+import { TitleRace } from './TitleRace'
+import { tint } from '@/lib/lab'
+import { properName, short, type Report, type Season as SeasonData, type SeasonIndex } from '@/lib/season'
 import { useOverdriveOpening } from './useOverdriveOpening'
 
 const art: Record<string, { country: string; line: string; color: string }> = {
@@ -67,7 +76,39 @@ function BookmarkTime({ seconds }: { seconds: number }) {
   return <span>{parts.map(part => String(part).padStart(2, '0')).join(':')}</span>
 }
 
-export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: RaceCatalogEntry[]; failed: boolean; hideSpoilers: boolean }) {
+/** Five lights come on, then go out as the page gets moving. */
+function StartLights() {
+  return <div className="od-lights" aria-hidden>{[0, 1, 2, 3, 4].map((n) => <i key={n} style={{ '--n': n } as CSSProperties} />)}</div>
+}
+
+/** Latest race, title fight and games: the part of the home page made of results. */
+function Season({ hidden, onShow }: { hidden: boolean; onShow: () => void }) {
+  const index = useData<SeasonIndex>(hidden ? undefined : '/api/v1/seasons')?.data
+  const newest = index?.[0], last = newest?.races.at(-1)
+  const report = useData<Report>(last ? `/api/v1/results/${last.key}` : undefined)?.data
+  const season = useData<SeasonData>(newest ? `/api/v1/seasons/${newest.year}` : undefined)?.data
+  const finished = report?.results.filter((row) => row.status === 'finished') ?? []
+  return <>
+    {hidden && <section className="od-results"><SpoilerGate onShow={onShow} /></section>}
+    {report && finished.length > 2 && <>
+      <div className="od-ticker" role="region" aria-label={`${report.name} ${report.year} result`}><div>{[0, 1].map((copy) => <ol key={copy} aria-hidden={copy === 1 || undefined}>
+        <li><b>{short(report.name)} {report.year}</b></li>{finished.map((row) => <li key={row.number} style={{ '--team': tint({ team_color: row.color }) } as CSSProperties}><span>{row.position}</span><strong>{row.acronym}</strong>{row.points > 0 && <small>+{row.points}</small>}</li>)}</ol>)}</div></div>
+      <section className="od-results" aria-labelledby="od-latest">
+        <div className="od-section-head"><h2 id="od-latest">LATEST RACE</h2><Link to={`/results/${report.key}`}>Full report <ArrowUpRight aria-hidden size={17} /></Link></div>
+        <div className="od-latest"><Podium people={finished.slice(0, 3)} />
+          <Reveal className="od-latest-copy" from="left"><p>{report.circuit}, {report.country}</p><h3>{properName(finished[0].name)} wins the {report.name}</h3>
+            <dl><div><dt>Lead changes</dt><dd><Count value={report.facts.lead_changes} /></dd></div><div><dt>Laps</dt><dd><Count value={report.laps} /></dd></div>
+              {finished[0].rating !== null && <div><dt>Winner&apos;s rating</dt><dd><Count value={finished[0].rating} digits={1} /></dd></div>}</dl>
+            <Link className="od-action" to={`/results/${report.key}`}>Watch it unfold <ArrowRight size={18} aria-hidden /></Link></Reveal></div>
+      </section></>}
+    {season && <section className="od-results" aria-labelledby="od-title-fight">
+      <div className="od-section-head"><h2 id="od-title-fight">{season.year} TITLE FIGHT</h2><Link to={`/season/${season.year}`}>Full season <ArrowUpRight aria-hidden size={17} /></Link></div>
+      <TitleRace season={season} rows={8} /></section>}
+    <section className="od-results" aria-labelledby="od-games"><div className="od-section-head"><h2 id="od-games">YOUR TURN</h2></div><GameTiles /></section>
+  </>
+}
+
+export function OverdriveHome({ sessions, failed, hideSpoilers, onShow }: { sessions: RaceCatalogEntry[]; failed: boolean; hideSpoilers: boolean; onShow: () => void }) {
   const scope = useRef<HTMLDivElement>(null)
   useOverdriveOpening(scope)
   const reduced = useReducedMotion()
@@ -82,29 +123,17 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
   const manifest = usePreview(preview?.available ? preview.slug : undefined)
   const projection = manifest ? projectCircuit(manifest.geometry, 240, 135) : null
   const roster = manifest?.drivers.slice(0, 6)
-  const constructors = [...new Map(manifest?.drivers.map(driver => [driver.team, driver]) ?? []).values()]
   const results = useRaceResults(!hideSpoilers && preview?.available ? preview.slug : undefined)
   const bookmark = readBookmark()
   const resume = races.find(race => race.slug === bookmark?.slug && race.available)
 
   return <div ref={scope} className="overdrive-home">
-    <header className="overdrive-nav">
-      <Link className="overdrive-wordmark" to="/" aria-label="F1LAB home">F1<span>LAB</span></Link>
-      <nav aria-label="Overdrive navigation">
-        <Link to="/archive">Archive</Link>
-        <Link to="/grid" viewTransition>The grid</Link>
-        <Link to="/constructors" viewTransition>Constructors</Link>
-        <Link to="/simulator">Simulator</Link>
-        <Link to="/pitwall">Pit Wall</Link>
-        <Link to="/ghost">Ghost Car</Link>
-        <Link to="/forecast">Forecast</Link>
-        <Link to="/race-control">Engineer <ArrowUpRight size={13} aria-hidden /></Link>
-      </nav>
-    </header>
+    <SiteHeader />
     <main>
       <section className="od-opening" aria-labelledby="od-title">
         <div className="od-opening-image"><img src={openingPhoto.image} alt={openingPhoto.caption} fetchPriority="high" /></div>
         <div className="od-hero-stripe" aria-hidden="true" />
+        <StartLights />
         <div className="od-opening-copy">
           <p className="od-kicker">F1LAB / Race replay</p>
           <h1 id="od-title"><span className="od-title-line"><b>OUT IN</b></span>{' '}<span className="od-title-line"><b>FRONT<span>.</span></b></span></h1>
@@ -121,6 +150,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
         <span>Continue watching</span><strong>{resume.title}</strong><BookmarkTime seconds={bookmark.seconds} />
         <Link to={`/race/${resume.slug}/watch?resume=1`} aria-label={`Resume ${resume.display_name}`}>Resume <Play size={14} fill="currentColor" aria-hidden /></Link>
       </aside>}
+      <Season hidden={hideSpoilers} onShow={onShow} />
       <section className="od-discover" id="grand-prix" aria-labelledby="od-discover-title">
         <div className="od-section-head">
           <h2 id="od-discover-title">GRAND PRIX</h2>
@@ -183,18 +213,6 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
           </motion.li>
         })}</ul>}
         {roster && <Link className="od-credit-link" to={`/grid/${preview.slug}#portrait-credits`}>Driver photo credits</Link>}
-      </section>}
-      {preview?.available && constructors.length > 0 && <section className="od-constructors" aria-labelledby="od-constructors-title">
-        <div className="od-section-head">
-          <h2 id="od-constructors-title">CONSTRUCTORS</h2>
-          <Link to={`/constructors/${preview.slug}`} viewTransition>View all <ArrowUpRight aria-hidden size={17} /></Link>
-        </div>
-        <ul>{constructors.map(driver => <li key={driver.team}>
-          <Link to={`/constructors/${preview.slug}?team=${encodeURIComponent(driver.team)}`} viewTransition
-            style={{ '--team-tone': /^[0-9a-f]{6}$/i.test(driver.team_color) ? `#${driver.team_color}` : '#73848c' } as CSSProperties}>
-            <span>{driver.team}</span><ArrowUpRight aria-hidden size={17} />
-          </Link>
-        </li>)}</ul>
       </section>}
     </main>
     <footer className="od-footer"><Link to="/" className="overdrive-wordmark">F1<span>LAB</span></Link><Link to="/race-control">Open Engineer mode <ArrowUpRight size={17} aria-hidden /></Link></footer>

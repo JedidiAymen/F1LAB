@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Flag, Headphones, Play } from 'lucide-react'
 import { RaceClassification } from '@/components/RaceClassification'
+import { SiteHeader } from './SiteNav'
 import { Link, useSearchParams } from 'react-router-dom'
 import { projectCircuit, type CircuitGeometry } from '@/lib/circuit-geometry'
 import { highlights, raceMoments, type RaceMoment } from '@/lib/race-story'
@@ -109,21 +110,6 @@ function MomentLink({ slug, moment }: { slug: string; moment: RaceMoment }) {
   </Link>
 }
 
-function LibraryHeader({ archive = false }: { archive?: boolean }) {
-  return <header className="od-race-header">
-    <Link className="overdrive-wordmark" to="/" aria-label="F1LAB home">F1<span>LAB</span></Link>
-    <nav aria-label="Explore F1LAB">
-      <Link to="/archive" aria-current={archive ? 'page' : undefined}>Archive</Link>
-      <Link to="/grid">Drivers</Link>
-      <Link to="/constructors">Constructors</Link>
-      <Link to="/simulator">Simulator</Link>
-      <Link to="/pitwall">Pit Wall</Link>
-      <Link to="/ghost">Ghost Car</Link>
-      <Link to="/race-control">Race Control</Link>
-    </nav>
-  </header>
-}
-
 function RaceLedger({ sessions }: { sessions: RaceCatalogEntry[] }) {
   return <ul className="od-archive-races">
     {sessions.map((race) => {
@@ -157,7 +143,7 @@ export function SeasonArchive({ sessions, failed }: { sessions: RaceCatalogEntry
     .sort((a, b) => b.season - a.season || a.round - b.round)
 
   return <main className="od-race-page od-archive">
-    <LibraryHeader archive />
+    <SiteHeader />
     <section className="od-archive-content">
       <div className="od-archive-heading">
         <h1>Grand Prix archive</h1>

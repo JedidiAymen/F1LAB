@@ -5,6 +5,7 @@ is in `SOL61_MASTER_EXECUTION.md`; this page tracks execution.
 
 | Gate | State on 2026-10-16 | Proof needed next |
 |---|---|---|
+| Season hub and race reports | Working for 93 races, 2023 to 2026 | Driver career pages; more 3D replays; second source for 2026 |
 | Race intelligence | Working on real data: forecast, live odds, pit wall, strategies, ghosts, stories, opt-in radio audio | Practice pace, rain and wider wear ranges in the forecast; radio rights before any public use |
 | M1: reconcile repository and tools | Complete for this branch checkpoint | Scoped pytest, Ruff, session mypy and uv bootstrap pass; unrelated user files preserved |
 | M2: multi-season qualifying data | Complete for 2022–2025 conventional weekends | 71 weekends, 1,418 source rows, provider manifest and overlap audit |

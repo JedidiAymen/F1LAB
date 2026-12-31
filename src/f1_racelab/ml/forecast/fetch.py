@@ -14,6 +14,7 @@ from f1_racelab.data.openf1_qualifying import RAW_ROOT, OpenF1Client, cache_addr
 
 RACE = ("session_result", "drivers", "starting_grid", "laps", "stints", "pit", "race_control", "weather", "intervals")
 QUALIFYING = ("session_result", "drivers", "starting_grid")
+SPRINT = ("session_result", "drivers")  # Championship points only.
 
 
 def known_sessions() -> list[dict]:
@@ -31,7 +32,7 @@ def main() -> None:
     fetched = missing = 0
     with OpenF1Client() as client:
         for session in known_sessions():
-            endpoints = {"Race": RACE, "Qualifying": QUALIFYING}.get(session["session_name"], ())
+            endpoints = {"Race": RACE, "Qualifying": QUALIFYING, "Sprint": SPRINT}.get(session["session_name"], ())
             for endpoint in endpoints:
                 key = session["session_key"]
                 if (RAW_ROOT / endpoint / cache_address(endpoint, {"session_key": key})[1]).exists():

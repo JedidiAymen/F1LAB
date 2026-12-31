@@ -13,7 +13,7 @@ test('Overdrive discovers a recorded weekend and links the driver to the same re
   await page.getByRole('heading', { level: 1 }).hover()
   await expect(races.getByRole('button', { name: /Monaco/i })).toHaveAttribute('aria-pressed', 'true')
 
-  await page.getByRole('link', { name: 'The grid', exact: true }).click()
+  await page.getByRole('link', { name: 'Drivers', exact: true }).click()
   await page.getByRole('link', { name: /View Lando Norris/i }).click()
   await expect(page).toHaveURL(/grid\/monza-2025\/4$/)
   const favorite = page.getByRole('button', { name: /favorite lando norris/i })
