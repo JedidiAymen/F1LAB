@@ -24,4 +24,9 @@ export default defineConfig([
     // shadcn exports component variants alongside components by design.
     rules: { 'react-refresh/only-export-components': 'off' },
   },
+  {
+    files: ['src/components/Circuit3D.tsx', 'src/components/overdrive/CircuitWorld.tsx'],
+    // Three.js objects are mutated once per frame outside React state.
+    rules: { 'react-hooks/immutability': 'off' },
+  },
 ])

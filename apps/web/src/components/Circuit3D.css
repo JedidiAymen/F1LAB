@@ -97,3 +97,21 @@
 @media (prefers-reduced-motion: reduce) {
   .circuit3d-btn { transition: none; }
 }
+.circuit3d-tags { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.circuit3d-tag {
+  position: absolute; top: 0; left: 0; visibility: hidden; display: inline-flex; gap: 4px; align-items: center;
+  padding: 2px 5px; border-left: 3px solid; background: #15151ed9; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 1.2;
+}
+.circuit3d-tag i { font-style: normal; color: #b6b6c0; }
+.circuit3d-readout {
+  position: absolute; z-index: 2; right: 17px; bottom: 58px; width: 176px; padding: 10px 12px; pointer-events: none;
+  background: linear-gradient(90deg, #15151ef2, #15151ebf); border-left: 3px solid #e10600; color: #fff; font-variant-numeric: tabular-nums;
+}
+.circuit3d-readout[data-available='false'], .circuit3d[data-wide='true'] .circuit3d-readout { visibility: hidden; }
+.circuit3d-readout p { margin: 0; display: flex; align-items: baseline; gap: 6px; }
+.circuit3d-readout p::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--speed, 0) * 100%); background: #e10600; }
+.circuit3d-readout strong { font-size: 34px; line-height: 1; font-weight: 800; min-width: 3ch; text-align: right; }
+.circuit3d-readout span, .circuit3d-readout dt { color: #b6b6c0; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
+.circuit3d-readout dl { margin: 7px 0 2px; display: flex; justify-content: space-between; }
+.circuit3d-readout dd { margin: 0; font-size: 12px; font-weight: 700; }
+@media (max-width: 640px) { .circuit3d-readout { display: none; } }

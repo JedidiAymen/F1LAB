@@ -42,6 +42,7 @@ import { TrackMap } from '@/components/TrackMap'
 import { PositionChart } from '@/components/PositionChart'
 import { Circuit3DLoader as Circuit3D } from '@/components/Circuit3DLoader'
 import type { CircuitGeometry, LocationContext } from '@/lib/circuit-geometry'
+import { loadMotion, type RaceMotion } from '@/lib/motion'
 import type { LapComparison } from '@/lib/telemetry-comparison'
 import {
   formatSessionTime as secondsLabel,
@@ -157,8 +158,8 @@ type FanPlayer = {
 }
 
 const theaterModes = [
-  { key: 'broadcast', name: 'Broadcast', icon: Clapperboard, camera: 'overview' },
-  { key: 'focus', name: 'Driver focus', icon: Crosshair, camera: 'follow' },
+  { key: 'broadcast', name: 'Broadcast', icon: Clapperboard, camera: 'tv' },
+  { key: 'focus', name: 'Driver focus', icon: Crosshair, camera: 'chase' },
   { key: 'battle', name: 'Battle', icon: Swords, camera: 'battle' },
 ] as const
 type TheaterMode = (typeof theaterModes)[number]['key']
@@ -216,6 +217,14 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
   const [telemetryRequest, setTelemetryRequest] = useState<{ selection: TelemetrySelectionValue | null; revision: number }>({ selection: null, revision: 0 })
   const telemetryController = useRef<AbortController | null>(null)
   const clock = useRef(new PlaybackClock(0))
+  const getSeconds = useCallback(() => clock.current.sample(performance.now()).seconds, [])
+  const [motionTrack, setMotionTrack] = useState<{ data: RaceMotion | null; ready: boolean }>({ data: null, ready: false })
+  useEffect(() => {
+    let current = true
+    loadMotion(`${base}/motion`).then((data) => { if (current) setMotionTrack({ data, ready: true }) })
+      .catch(() => { if (current) setMotionTrack({ data: null, ready: true }) })
+    return () => { current = false }
+  }, [base])
   const requestId = useRef(0)
   const resumeOnLoad = useRef(resume)
   const replaySnapshot = useRef({ seconds: 0, driverId: null as string | null })
@@ -745,12 +754,15 @@ export function ReplayWorkspace({ slug, title, active, fan, resume = false, radi
                     aria-pressed={threeDimensional} onClick={() => { setThreeDFailure(false); setThreeDimensional((value) => !value) }}>
                     {threeDimensional ? 'Show 2D map' : 'Open 3D view'}
                   </Button>
-                  {threeDFailure && <p role="status" className="fan-3d-notice">3D is unavailable on this device. The replay is showing the 2D circuit.</p>}
-                  {threeDimensional ? <Circuit3D geometry={manifest.geometry} drivers={manifest.drivers}
-                    driverStates={state?.drivers ?? {}} selectedId={selectedId} radioDriverId={radioDriverId} playing={playing}
-                    seconds={committedTime} seekRevision={frame?.revision ?? 0} onUnavailable={fallback3D}
-                    requestedCamera={spectator ? camera : undefined} battlePair={spectator ? pair : undefined} onSelectDriver={selectFanDriver} />
-                    : <TrackMap manifest={manifest} state={state} seekRevision={frame?.revision ?? 0} playing={playing} selectedId={selectedId} onSelect={selectFanDriver} radioDriverId={radioDriverId} />}
+                  {(threeDFailure || (threeDimensional && motionTrack.ready && !motionTrack.data)) && <p role="status" className="fan-3d-notice">3D is unavailable on this device. The replay is showing the 2D circuit.</p>}
+                  {threeDimensional && !motionTrack.ready ? <p className="circuit3d-loading" role="status">Loading race motion…</p>
+                    : threeDimensional && motionTrack.data ? <Circuit3D motion={motionTrack.data} drivers={manifest.drivers} season={manifest.session.season}
+                      driverStates={state?.drivers ?? {}} selectedId={selectedId} radioDriverId={radioDriverId} playing={playing && active}
+                      getSeconds={getSeconds} seconds={time} seekRevision={seekRevision} onUnavailable={fallback3D}
+                      trackStatus={state?.track_status?.signal.status} wet={state?.weather?.values.rainfall ?? false}
+                      requestedCamera={spectator ? camera : undefined} battlePair={spectator ? pair : undefined} onSelectDriver={selectFanDriver} />
+                    : <TrackMap manifest={manifest} state={state} motion={motionTrack.data} getSeconds={getSeconds} seekRevision={frame?.revision ?? 0}
+                      playing={playing && active} selectedId={selectedId} onSelect={selectFanDriver} radioDriverId={radioDriverId} />}
                   {spectator && <>
                     <div className="overdrive-stage-cut" ref={stageRef} aria-hidden="true" />
                     {sessionSummary('desk-session-status overdrive-scorebug')}

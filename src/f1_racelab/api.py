@@ -42,6 +42,7 @@ from f1_racelab.session.classification import (
 )
 from f1_racelab.session.contracts import PitStopPayload, Quality, WeatherPayload
 from f1_racelab.session.location_history import build_location_context
+from f1_racelab.session.motion import MOTION_ROOT, motion_path
 from f1_racelab.session.radio_media import attach_authorized_media
 from f1_racelab.session.replay_source import ReplaySource
 from f1_racelab.session.team_radio import (
@@ -110,6 +111,7 @@ def create_app(
     radio_root: Path = RADIO_ROOT,
     classification_root: Path = CLASSIFICATION_ROOT,
     radio_media_catalog: Path | None = None,
+    motion_root: Path | None = None,
     telemetry_library_roots: dict[str, Path] | None = None,
     qualifying_prediction_path: Path | None = None,
     qualifying_phase_prediction_path: Path | None = None,
@@ -274,6 +276,18 @@ def create_app(
                 "quality": "estimated",
             }] if slug in COMPARISONS and slug in telemetry_paths else []),
         }
+
+    @app.get("/api/v1/replay/{slug}/motion")
+    def replay_motion(slug: str) -> Response:
+        """True-scale circuit and fused car motion, sampled by the browser on the replay clock."""
+        if slug not in SESSIONS:
+            raise HTTPException(status_code=404, detail="Unknown replay session")
+        path = motion_path(slug, motion_root or MOTION_ROOT)
+        if not path.is_file():
+            raise HTTPException(status_code=503, detail="Motion artifact unavailable. "
+                                f"Run python -m f1_racelab.session.motion --session {slug}.")
+        return Response(path.read_bytes(), media_type="application/octet-stream",
+                        headers={"Content-Encoding": "gzip", "Cache-Control": "no-cache"})
 
     @app.get("/api/v1/replay/{slug}/state")
     def state(slug: str, seconds: float = Query(ge=0),

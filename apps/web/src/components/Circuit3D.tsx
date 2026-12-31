@@ -1,23 +1,33 @@
-import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { CircuitLandscape } from './overdrive/CircuitLandscape'
-import { landscapeTheme, makeCarModel, roadHeight } from './overdrive/sceneGeometry'
-import type { CircuitGeometry } from '@/lib/circuit-geometry'
+import { CircuitWorld } from './overdrive/CircuitWorld'
+import { FRONT_AXLE, makeCarParts, makeCompoundBand, makeLiveryTexture, makeWheel, REAR_AXLE, TYRE_RADIUS, type CarParts } from './overdrive/carModel'
+import { buildLayout, placeCameras, toScene, type Layout } from './overdrive/trackScene'
+import { compoundColors, liveryFor } from '@/lib/liveries'
+import { TrackPath, type CarSample, type RaceMotion, type TrackPose } from '@/lib/motion'
 import './Circuit3D.css'
 
-type Driver = { driver_id: string; acronym: string; team_color: string }
-type DriverState = { track_x: number | null; track_y: number | null; location_quality?: 'measured' | 'estimated' | null }
+type Driver = { driver_id: string; number: number; acronym: string; team: string; team_color: string }
+type DriverState = { position: number | null; tyre_compound: string | null; retired: boolean }
+export type CircuitCameraMode = 'tv' | 'overview' | 'top' | 'follow' | 'chase' | 'onboard' | 'battle' | 'orbit'
 export type Circuit3DProps = {
-  geometry: CircuitGeometry
+  motion: RaceMotion
   drivers: Driver[]
-  driverStates: Record<string, DriverState>
+  season?: number
+  driverStates: Record<string, DriverState | undefined>
   selectedId: string | null
   radioDriverId?: string | null
   playing: boolean
+  /** Reads the one replay clock at render time. */
+  getSeconds: () => number
+  /** Committed clock time; a change redraws a paused scene. */
   seconds: number
   seekRevision?: number
+  trackStatus?: string
+  wet?: boolean
+  simulated?: boolean
   requestedCamera?: CircuitCameraMode
   battlePair?: readonly [string, string]
   onCameraChange?: (mode: CircuitCameraMode) => void
@@ -26,219 +36,326 @@ export type Circuit3DProps = {
 }
 
 const query = '(prefers-reduced-motion: reduce)'
-const prefersReducedMotion = () => matchMedia(query).matches
 function subscribe(callback: () => void) {
   const media = matchMedia(query)
   media.addEventListener('change', callback)
   return () => media.removeEventListener('change', callback)
 }
+const reducedMotion = () => matchMedia(query).matches
 
-export type CircuitCameraMode = 'overview' | 'top' | 'follow' | 'chase' | 'battle' | 'orbit'
-type CarTarget = { position: THREE.Vector3; heading: number }
-type CarModel = ReturnType<typeof makeCarModel>
+type LiveCar = CarSample & { visible: boolean; position: THREE.Vector3; heading: number; pitch: number; scale: number; wheel: number; steer: number }
+type Live = Record<string, LiveCar>
+const newCar = (): LiveCar => ({ s: 0, d: 0, speedMps: 0, accel: 0, visible: false, position: new THREE.Vector3(), heading: 0, pitch: 0, scale: 1, wheel: 0, steer: 0 })
+const wide = (view: CircuitCameraMode) => view === 'overview' || view === 'top' || view === 'orbit'
 
-function hasPosition(state: DriverState | undefined): state is DriverState & { track_x: number; track_y: number } {
-  return state?.track_x != null && state.track_y != null
-    && Number.isFinite(state.track_x) && Number.isFinite(state.track_y)
-}
-
-function teamColor(color: string) {
-  return /^[a-f\d]{6}$/i.test(color) ? `#${color}` : '#b1c4cb'
-}
-
-function circuitModel(geometry: CircuitGeometry) {
-  const points = geometry.centerline_xy
-  if (points.length < 3 || points.some((point) => point.length !== 2 || !point.every(Number.isFinite))) return null
-  const minX = Math.min(...points.map((p) => p[0])), maxX = Math.max(...points.map((p) => p[0]))
-  const minY = Math.min(...points.map((p) => p[1])), maxY = Math.max(...points.map((p) => p[1]))
-  const extent = Math.max(maxX - minX, maxY - minY)
-  if (!extent) return null
-  const project = (x: number, y: number) => new THREE.Vector3(
-    (x - (minX + maxX) / 2) * 10 / extent, 0, ((minY + maxY) / 2 - y) * 10 / extent,
-  )
-  const closed = geometry.closed !== false
-  const knots = points.map(([x, y]) => project(x, y)).filter((point, i, projected) => !i || !point.equals(projected[i - 1]))
-  if (closed && knots[0].equals(knots[knots.length - 1])) knots.pop()
-  if (knots.length < 3) return null
-  const spline = new THREE.CatmullRomCurve3(knots, closed, 'centripetal')
-  const samples = spline.getSpacedPoints(384)
-  function onTrack(x: number, y: number) {
-    const point = project(x, y)
-    let bestX = samples[0].x
-    let bestZ = samples[0].z
-    let heading = 0
-    let distance = Infinity
-    for (let i = 1; i < samples.length; i++) {
-      const a = samples[i - 1], b = samples[i], dx = b.x - a.x, dz = b.z - a.z
-      const length = dx * dx + dz * dz
-      if (length === 0) continue
-      const t = THREE.MathUtils.clamp(((point.x - a.x) * dx + (point.z - a.z) * dz) / length, 0, 1)
-      const px = a.x + t * dx, pz = a.z + t * dz
-      const squared = (point.x - px) ** 2 + (point.z - pz) ** 2
-      if (squared >= distance) continue
-      bestX = px
-      bestZ = pz
-      heading = Math.atan2(dx, dz)
-      distance = squared
-    }
-    return { position: new THREE.Vector3(bestX, .15, bestZ), heading }
-  }
-  function locate(x: number, y: number): CarTarget {
-    const position = project(x, y)
-    position.y = roadHeight + .003
-    return { position, heading: onTrack(x, y).heading }
-  }
-  const origin = geometry.start_line?.xy
-  return { samples, closed, locate, origin: origin?.length === 2 && origin.every(Number.isFinite) ? onTrack(origin[0], origin[1]) : null }
-}
-
-function Car({ target, model, focusRef, selected, color, radioActive, smooth, seconds, seekRevision, onSelect }: {
-  target: CarTarget; model: CarModel
-  focusRef?: RefObject<THREE.Group | null>
-  color: string; radioActive: boolean; selected: boolean
-  smooth: boolean; seconds: number; seekRevision: number
-  onSelect?: () => void
+/** Samples every car once per frame before cameras and labels read the result. */
+function Director({ motion, layout, drivers, live, getSeconds, view, focusId }: {
+  focusId: string | null; motion: RaceMotion; layout: Layout; drivers: Driver[]; live: Live; getSeconds: () => number; view: CircuitCameraMode
 }) {
-  const mesh = useRef<THREE.Group>(null)
-  useLayoutEffect(() => {
-    if (!focusRef) return
-    const car = mesh.current
-    focusRef.current = car
-    return () => {
-      if (focusRef.current === car) focusRef.current = null
+  const pose = useMemo<TrackPose>(() => ({ x: 0, y: 0, z: 0, tx: 0, ty: 0, slope: 0 }), [])
+  useFrame(({ camera }) => {
+    const seconds = getSeconds()
+    const { path, count, step, left, right, pit } = layout
+    const shown: LiveCar[] = []
+    for (const driver of drivers) {
+      const car = live[driver.driver_id]
+      car.visible = motion.sample(driver.driver_id, seconds, car)
+      if (!car.visible) continue
+      const i = Math.round(((car.s % path.length) + path.length) % path.length / step) % count
+      // Position noise can exceed the road, so keep cars on asphalt unless they are in the pit lane.
+      const lane = pit ? ((i - pit.start) % count + count) % count : Infinity
+      const inLane = pit !== null && lane < pit.offsets.length && car.d * pit.side > 6 && car.speedMps < 26
+      car.d = inLane ? pit!.offsets[lane] : THREE.MathUtils.clamp(car.d, right[i] + 1.15, left[i] - 1.15)
+      shown.push(car)
     }
-  }, [focusRef])
-  const invalidate = useThree((state) => state.invalidate)
-  const previous = useRef<{ seconds: number; seekRevision: number } | undefined>(undefined)
-  useLayoutEffect(() => {
-    if (!mesh.current) return
-    const prior = previous.current
-    if (!smooth || !prior || seekRevision !== prior.seekRevision || seconds < prior.seconds || seconds - prior.seconds > 4) {
-      mesh.current.position.copy(target.position)
-      mesh.current.rotation.y = target.heading
-      invalidate()
+    // Cars closer than a length are drawn side by side instead of overlapping.
+    shown.sort((a, b) => a.s % path.length - b.s % path.length)
+    for (let k = 1; k < shown.length; k++) {
+      const a = shown[k - 1], b = shown[k]
+      const gap = b.s % path.length - a.s % path.length
+      if (gap < 6.4 && Math.abs(a.d - b.d) < 2.2) {
+        const push = (2.2 - Math.abs(a.d - b.d)) / 2 * THREE.MathUtils.smoothstep(6.4 - gap, 0, 1.4)
+        const direction = a.d >= b.d ? 1 : -1
+        a.d += push * direction
+        b.d -= push * direction
+      }
     }
-    previous.current = { seconds, seekRevision }
-  }, [invalidate, seconds, seekRevision, smooth, target])
-  useFrame((_, delta) => {
-    const car = mesh.current
-    if (!car || !smooth) return
-    const alpha = 1 - Math.exp(-delta * 20)
-    car.position.lerp(target.position, alpha)
-    const difference = Math.atan2(Math.sin(target.heading - car.rotation.y), Math.cos(target.heading - car.rotation.y))
-    car.rotation.y += difference * alpha
+    for (const [driverId, car] of Object.entries(live)) {
+      if (!car.visible) continue
+      path.at(car.s, car.d, pose)
+      toScene(pose, car.position)
+      car.heading = Math.atan2(pose.tx, -pose.ty)
+      car.pitch = -Math.atan(pose.slope)
+      car.wheel = car.s / TYRE_RADIUS
+      car.steer = THREE.MathUtils.clamp(path.curvature(car.s + 3, 6) * 3.6 * 1.3, -.34, .34)
+      // Wide views enlarge cars so they stay readable. Close views are always 1:1.
+      const distance = camera.position.distanceTo(car.position)
+      if (wide(view)) car.position.y += 3
+      // A following car must not fill the lens of the chase camera.
+      if (view === 'chase' && driverId !== focusId && distance < 4.6) car.visible = false
+      car.scale = wide(view) ? Math.max(1, distance * (view === 'top' ? .0052 : .0058)) : 1
+    }
+  }, -3)
+  return null
+}
+
+type Shared = { frontWheel: THREE.BufferGeometry; rearWheel: THREE.BufferGeometry; frontBand: THREE.BufferGeometry; rearBand: THREE.BufferGeometry; shadow: THREE.Texture }
+const corners = [[.82, FRONT_AXLE, true], [-.82, FRONT_AXLE, true], [.785, REAR_AXLE, false], [-.785, REAR_AXLE, false]] as const
+
+function Car({ live, driver, parts, texture, shared, compound, selected, radioActive, hidden, onSelect }: {
+  live: LiveCar; driver: Driver; parts: CarParts; texture: THREE.Texture; shared: Shared
+  compound: string | null; selected: boolean; radioActive: boolean; hidden: boolean; onSelect?: () => void
+}) {
+  const root = useRef<THREE.Group>(null)
+  const chassis = useRef<THREE.Group>(null)
+  const wheels = useRef<(THREE.Group | null)[]>([])
+  const light = useRef<THREE.MeshStandardMaterial>(null)
+  useFrame(() => {
+    const group = root.current
+    if (!group) return
+    group.visible = live.visible && !hidden
+    if (!group.visible) return
+    group.position.copy(live.position)
+    group.rotation.set(live.pitch, live.heading, 0, 'YXZ')
+    group.scale.setScalar(live.scale)
+    if (chassis.current) chassis.current.rotation.x = THREE.MathUtils.clamp(-live.accel * .00035, -.012, .018)
+    wheels.current.forEach((wheel, i) => {
+      if (!wheel) return
+      wheel.rotation.set(live.wheel % (Math.PI * 2), corners[i][2] ? live.steer : 0, 0, 'YXZ')
+    })
+    if (light.current) light.current.emissiveIntensity = live.accel < -8 ? 4 : .6
   }, -2)
-  return <group ref={mesh} onClick={onSelect ? event => {
+  return <group ref={root} visible={false} name={driver.acronym} onClick={onSelect ? (event) => {
     if (event.delta > 4) return
     event.stopPropagation()
     onSelect()
   } : undefined}>
-    {selected && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .003, 0]}>
-      <ringGeometry args={[.255, .263, 36]} /><meshBasicMaterial color="#dfff45" />
-    </mesh>}
-    {radioActive && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .004, 0]}>
-      <ringGeometry args={[.281, .292, 30]} /><meshBasicMaterial color="#ebb55d" />
-    </mesh>}
-    <mesh geometry={model.rubber} castShadow={selected}><meshStandardMaterial color="#1e2123" roughness={.88} /></mesh>
-    <mesh geometry={model.carbon}><meshStandardMaterial color="#18212a" roughness={.47} metalness={.32} /></mesh>
-    <mesh geometry={model.shell} castShadow={selected}><meshStandardMaterial color={color} roughness={.34} metalness={.22} /></mesh>
-    {model.rims && <mesh geometry={model.rims}><meshStandardMaterial color="#757a80" roughness={.43} metalness={.60} /></mesh>}
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .03, 0]} renderOrder={1}>
+      <planeGeometry args={[2.9, 6.5]} />
+      <meshBasicMaterial map={shared.shadow} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+    </mesh>
+    <group ref={chassis}>
+      <mesh geometry={parts.body} castShadow><meshPhysicalMaterial map={texture} roughness={.32} metalness={.15} clearcoat={.8} clearcoatRoughness={.12} /></mesh>
+      <mesh geometry={parts.panels} castShadow><meshPhysicalMaterial vertexColors roughness={.34} metalness={.15} clearcoat={.7} clearcoatRoughness={.15} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={parts.carbon} castShadow><meshStandardMaterial vertexColors roughness={.5} metalness={.35} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={parts.light}><meshStandardMaterial ref={light} color="#400" emissive="#ff1010" /></mesh>
+    </group>
+    {corners.map(([x, z, front], i) => <group key={i} ref={(node) => { wheels.current[i] = node }} position={[x, TYRE_RADIUS, z]}>
+      <mesh geometry={front ? shared.frontWheel : shared.rearWheel} castShadow><meshStandardMaterial vertexColors roughness={.82} /></mesh>
+      <mesh geometry={front ? shared.frontBand : shared.rearBand}><meshStandardMaterial color={compoundColors[compound ?? ''] ?? '#6b7077'} roughness={.7} side={THREE.DoubleSide} /></mesh>
+    </group>)}
+    {(selected || radioActive) && <SelectionRing live={live} color={radioActive ? '#ffb020' : '#ff1e1e'} />}
   </group>
 }
 
-function Camera({ view, reduce, model, focusRef, battleRef, seekRevision }: {
-  view: CircuitCameraMode; reduce: boolean; model: NonNullable<ReturnType<typeof circuitModel>>
-  focusRef: RefObject<THREE.Group | null>; battleRef: RefObject<THREE.Group | null>; seekRevision: number
-}) {
-  const { camera, size, invalidate } = useThree()
-  const points = useRef({
-    eye: new THREE.Vector3(),
-    look: new THREE.Vector3(),
-    aim: new THREE.Vector3(),
-    previousView: null as CircuitCameraMode | null,
-    previousSeek: seekRevision,
-    heading: new THREE.Vector3(),
-    side: new THREE.Vector3(),
-  })
-  const overview = useMemo(() => {
-    const normal = new THREE.Vector3(5.2, 10.5, 9.5).normalize()
-    const right = new THREE.Vector3(0, 1, 0).cross(normal).normalize()
-    const up = normal.clone().cross(right)
-    const spanX = Math.max(...model.samples.map((point) => Math.abs(point.dot(right))))
-    const spanY = Math.max(...model.samples.map((point) => Math.abs(point.dot(up))))
-    const aspect = size.width / Math.max(1, size.height)
-    const distance = Math.max(spanY + 1, (spanX + .7) / aspect) / Math.tan(THREE.MathUtils.degToRad(40 / 2))
-    return normal.multiplyScalar(distance + 3)
-  }, [model, size.height, size.width])
-  useLayoutEffect(() => {
-    if (view === 'orbit') {
-      camera.position.copy(overview)
-      camera.lookAt(0, 0, 0)
-      camera.updateMatrixWorld()
-    }
-    invalidate()
-  }, [camera, invalidate, overview, reduce, seekRevision, view])
-  useFrame((_, dt) => {
-    const { eye, look, aim, heading, side } = points.current
-    const initial = !points.current.previousView
-    const moved = seekRevision !== points.current.previousSeek
-    points.current.previousView = view
-    points.current.previousSeek = seekRevision
-    if (view === 'orbit') return
-    eye.copy(overview)
-    look.set(0, 0, 0)
-    const car = focusRef.current
-    if (view === 'top') {
-      const aspect = size.width / Math.max(1, size.height)
-      eye.set(0, Math.max(15, 15.8 / aspect), .01)
-    } else if (car) {
-      const { x, y, z } = car.position
-      if (view === 'follow') {
-        look.set(x, y + .08, z)
-        eye.set(x + .77, y + 1.35, z + 1.02)
-      } else if (view === 'chase') {
-        heading.set(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
-        side.set(heading.z, 0, -heading.x)
-        eye.copy(car.position).addScaledVector(heading, -1.03).addScaledVector(side, .14).setY(y + .50)
-        look.copy(car.position).addScaledVector(heading, .09).setY(y + .08)
-      } else if (view === 'battle' && battleRef.current) {
-        const opponent = battleRef.current.position
-        const distance = THREE.MathUtils.clamp(car.position.distanceTo(opponent), .1, 6)
-        look.copy(car.position).lerp(opponent, .5).setY(y + .08)
-        eye.copy(look).addScaledVector(new THREE.Vector3(.52, .94, .79), 1.28 + distance * .95)
-      }
-    }
-    const weight = initial || moved || reduce ? 1 : 1 - Math.exp(-Math.min(dt, .1) * 8)
-    camera.position.lerp(eye, weight)
-    aim.lerp(look, weight)
-    camera.lookAt(aim)
-    camera.updateMatrixWorld()
-    if (camera.position.distanceToSquared(eye) + aim.distanceToSquared(look) > .000004) invalidate()
-  }, -1)
-  return view === 'orbit' ? <OrbitControls enablePan={false} enableDamping={!reduce} maxPolarAngle={Math.PI * .46} minDistance={2} maxDistance={Math.max(35, overview.length() + 5)} /> : null
+/** Marks the followed car in wide views only, so it never covers the car up close. */
+function SelectionRing({ live, color }: { live: LiveCar; color: string }) {
+  const ring = useRef<THREE.Mesh>(null)
+  useFrame(() => { if (ring.current) ring.current.visible = live.scale > 1.5 }, -1)
+  return <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, .12, 0]}>
+    <ringGeometry args={[3.5, 4, 48]} /><meshBasicMaterial color={color} toneMapped={false} />
+  </mesh>
 }
 
-function SelectedLabel({ carRef, labelRef }: {
-  carRef: RefObject<THREE.Group | null>; labelRef: RefObject<HTMLSpanElement | null>
+function shadowTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 64; canvas.height = 128
+  const g = canvas.getContext('2d')!
+  g.filter = 'blur(7px)'
+  g.fillStyle = 'rgba(0,0,0,.8)'
+  g.fillRect(12, 12, 40, 104)
+  return new THREE.CanvasTexture(canvas)
+}
+
+function Cars({ drivers, season, driverStates, live, selectedId, radioDriverId, hiddenId, onSelectDriver }: {
+  drivers: Driver[]; season?: number; driverStates: Circuit3DProps['driverStates']; live: Live
+  selectedId: string | null; radioDriverId?: string | null; hiddenId: string | null; onSelectDriver?: (id: string) => void
+}) {
+  const shared = useMemo<Shared>(() => ({
+    frontWheel: makeWheel(.32), rearWheel: makeWheel(.42), frontBand: makeCompoundBand(.32), rearBand: makeCompoundBand(.42), shadow: shadowTexture(),
+  }), [])
+  const models = useMemo(() => {
+    const seen = new Set<string>()
+    return drivers.map((driver) => {
+      const livery = liveryFor(driver.team, driver.team_color, season)
+      const second = seen.has(driver.team)
+      seen.add(driver.team)
+      return { driver, parts: makeCarParts(livery, second ? 'yellow' : 'black'), texture: makeLiveryTexture(livery, driver.number) }
+    })
+  }, [drivers, season])
+  useEffect(() => () => Object.values(shared).forEach((item) => item.dispose()), [shared])
+  useEffect(() => () => models.forEach(({ parts, texture }) => {
+    texture.dispose()
+    Object.values(parts).forEach((shape) => shape.dispose())
+  }), [models])
+  return models.map(({ driver, parts, texture }) => {
+    const id = driver.driver_id
+    return <Car key={id} live={live[id]} driver={driver} parts={parts} texture={texture} shared={shared}
+      compound={driverStates[id]?.tyre_compound ?? null} selected={selectedId === id} radioActive={radioDriverId === id}
+      hidden={hiddenId === id} onSelect={onSelectDriver ? () => onSelectDriver(id) : undefined} />
+  })
+}
+
+function CameraRig({ view, reduce, layout, live, focusId, secondId, seekRevision, sun }: {
+  view: CircuitCameraMode; reduce: boolean; layout: Layout; live: Live
+  focusId: string | null; secondId?: string; seekRevision: number; sun: RefObject<THREE.DirectionalLight | null>
+}) {
+  const { camera, size, invalidate } = useThree()
+  const lens = camera as THREE.PerspectiveCamera
+  const cameras = useMemo(() => placeCameras(layout), [layout])
+  const bounds = useMemo(() => {
+    const pose = { x: 0, y: 0, z: 0, tx: 0, ty: 0, slope: 0 }
+    const points = Array.from({ length: 160 }, (_, i) => toScene(layout.path.at(i / 160 * layout.path.length, 0, pose), new THREE.Vector3()))
+    const box = new THREE.Box3().setFromPoints(points)
+    return { points, centre: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) }
+  }, [layout])
+  /** Closest viewpoint along a direction that fits the whole circuit. */
+  const fit = useMemo(() => (direction: THREE.Vector3, up: THREE.Vector3, fov: number) => {
+    const forward = direction.clone().normalize(), side = up.clone().cross(forward).normalize(), top = forward.clone().cross(side)
+    const tan = Math.tan(THREE.MathUtils.degToRad(fov / 2)), aspect = size.width / Math.max(1, size.height)
+    let distance = 0
+    for (const point of bounds.points) {
+      const p = point.clone().sub(bounds.centre)
+      distance = Math.max(distance, p.dot(forward) + Math.max(Math.abs(p.dot(top)) / tan, Math.abs(p.dot(side)) / (tan * aspect)))
+    }
+    return bounds.centre.clone().addScaledVector(forward, distance * 1.3)
+  }, [bounds, size.height, size.width])
+  // Turn the wide view so the longest side of the circuit fills the screen.
+  const wideDirection = useMemo(() => bounds.size.x >= bounds.size.z ? new THREE.Vector3(.12, .82, 1) : new THREE.Vector3(1, .82, .12), [bounds])
+  const state = useRef({ view: null as CircuitCameraMode | null, focus: null as string | null, seek: seekRevision, tv: -1,
+    eye: new THREE.Vector3(), aim: new THREE.Vector3(), look: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 40 })
+  const orbitStart = useMemo(() => fit(wideDirection, new THREE.Vector3(0, 1, 0), 38), [fit, wideDirection])
+  useLayoutEffect(() => {
+    if (view !== 'orbit') return
+    lens.up.set(0, 1, 0)
+    lens.position.copy(orbitStart)
+    lens.fov = 38
+    lens.near = 5
+    lens.updateProjectionMatrix()
+    lens.lookAt(bounds.centre)
+    state.current.view = 'orbit'
+    invalidate()
+  }, [bounds, invalidate, lens, orbitStart, view])
+  useFrame((_, delta) => {
+    const rig = state.current
+    const car = focusId ? live[focusId] : undefined
+    const lamp = sun.current
+    if (lamp) {
+      const centre = car?.visible && !wide(view) ? car.position : bounds.centre
+      lamp.position.copy(centre).add(new THREE.Vector3(-46, 78, 40))
+      lamp.target.position.copy(centre)
+      lamp.target.updateMatrixWorld()
+      lamp.castShadow = !wide(view)
+    }
+    if (view === 'orbit') return
+    const { eye, look } = rig
+    let fov: number, cut = rig.view !== view || rig.focus !== focusId || rig.seek !== seekRevision || reduce, ease = 9
+    rig.up.set(0, 1, 0)
+    const forward = car ? new THREE.Vector3(Math.sin(car.heading), Math.tan(-car.pitch), Math.cos(car.heading)) : new THREE.Vector3(0, 0, 1)
+    if (view === 'top') {
+      const flat = bounds.size.z > bounds.size.x
+      rig.up.set(flat ? -1 : 0, 0, flat ? 0 : -1)
+      eye.copy(fit(new THREE.Vector3(0, 1, 0), rig.up, 34)); look.copy(bounds.centre); fov = 34
+    } else if (!car?.visible || view === 'overview') {
+      eye.copy(fit(wideDirection, rig.up, 34)); look.copy(bounds.centre); fov = 34
+    } else if (view === 'chase') {
+      eye.copy(car.position).addScaledVector(forward, -7.4 - car.speedMps * .018); eye.y += 2.15
+      look.copy(car.position).addScaledVector(forward, 7); look.y += .75
+      fov = 50 + car.speedMps * .16; ease = 11
+    } else if (view === 'onboard') {
+      eye.copy(car.position).addScaledVector(forward, -.95); eye.y += 1.42
+      look.copy(car.position).addScaledVector(forward, 13); look.y += .1
+      fov = 66 + car.speedMps * .08; cut = true
+    } else if (view === 'follow') {
+      look.copy(car.position); look.y += .6
+      eye.copy(car.position).addScaledVector(forward, -17); eye.y += 11.5
+      eye.x += forward.z * 7; eye.z -= forward.x * 7
+      fov = 34; ease = 5
+    } else if (view === 'battle' && secondId && live[secondId]?.visible) {
+      const other = live[secondId].position
+      const between = Math.min(car.position.distanceTo(other), 260)
+      look.copy(car.position).lerp(other, between < 240 ? .5 : 0); look.y += .5
+      eye.copy(look).addScaledVector(forward, -(9 + between * .75)); eye.y += 4.5 + between * .38
+      eye.x += forward.z * (6 + between * .3); eye.z -= forward.x * (6 + between * .3)
+      fov = 42; ease = 5
+    } else {
+      // Trackside: keep a camera until the car has clearly passed, then cut to the next.
+      const lap = ((car.s % layout.path.length) + layout.path.length) % layout.path.length
+      const ahead = (index: number) => (cameras[index].s - lap + layout.path.length * 1.5) % layout.path.length - layout.path.length / 2
+      if (rig.tv < 0 || cut || ahead(rig.tv) < -95 || ahead(rig.tv) > 420) {
+        let best = 0, score = Infinity
+        cameras.forEach((_, index) => {
+          const value = ahead(index)
+          const rank = value < -30 ? 1e4 - value : value
+          if (rank < score) { score = rank; best = index }
+        })
+        if (best !== rig.tv) cut = true
+        rig.tv = best
+      }
+      eye.copy(cameras[rig.tv].position)
+      look.copy(car.position).addScaledVector(forward, 1.5); look.y += .5
+      const distance = eye.distanceTo(car.position)
+      fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(9.5 / Math.max(distance, 1))), 4.5, 62)
+      ease = 14
+    }
+    rig.view = view; rig.focus = focusId; rig.seek = seekRevision
+    const weight = cut ? 1 : 1 - Math.exp(-Math.min(delta, .1) * ease)
+    // Moving cameras ride with the car, so only the change in framing is smoothed.
+    lens.position.lerp(eye, weight)
+    rig.aim.lerp(look, view === 'tv' ? 1 : weight)
+    rig.fov += (fov - rig.fov) * weight
+    lens.up.copy(rig.up)
+    lens.fov = rig.fov
+    const distance = lens.position.distanceTo(rig.aim)
+    lens.near = view === 'onboard' ? .12 : THREE.MathUtils.clamp(distance * .02, .3, 20)
+    lens.lookAt(rig.aim)
+    lens.updateProjectionMatrix()
+    lens.updateMatrixWorld()
+    if (weight < 1 && lens.position.distanceToSquared(eye) > .0004) invalidate()
+  }, -1.5)
+  return view === 'orbit' ? <OrbitControls target={bounds.centre} enableDamping={!reduce} maxPolarAngle={Math.PI * .47} minDistance={60} maxDistance={orbitStart.length() * 2 + 2000} /> : null
+}
+
+/** Moves driver tags and the live readout in the DOM without re-rendering React. */
+function Overlay({ live, drivers, tags, focusId, readout, layout }: {
+  live: Live; drivers: Driver[]; tags: MutableRefObject<Record<string, HTMLSpanElement | null>>; focusId: string | null
+  readout: RefObject<HTMLDivElement | null>; layout: Layout
 }) {
   const point = useMemo(() => new THREE.Vector3(), [])
+  const frame = useRef(0)
   useFrame(({ camera, size }) => {
-    const label = labelRef.current
-    const car = carRef.current
-    if (!label || !car) return
-    camera.updateMatrixWorld()
-    const { x: carX, y: carY, z: carZ } = car.position
-    point.set(carX, carY + .18, carZ).project(camera)
-    const x = (point.x + 1) * size.width / 2
-    const y = (1 - point.y) * size.height / 2
-    label.style.visibility = 'visible'
-    label.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`
+    for (const driver of drivers) {
+      const tag = tags.current[driver.driver_id], car = live[driver.driver_id]
+      if (!tag) continue
+      const distance = camera.position.distanceTo(car.position)
+      point.copy(car.position)
+      point.y += 1.5 * car.scale
+      point.project(camera)
+      const show = car.visible && point.z < 1 && Math.abs(point.x) < 1.05 && Math.abs(point.y) < 1.05
+        && (car.scale > 1 || distance < 420 || driver.driver_id === focusId)
+      tag.style.visibility = show ? 'visible' : 'hidden'
+      if (show) tag.style.transform = `translate3d(${((point.x + 1) * size.width / 2).toFixed(1)}px, ${((1 - point.y) * size.height / 2).toFixed(1)}px, 0) translate(-50%, -100%)`
+    }
+    const panel = readout.current, car = focusId ? live[focusId] : undefined
+    if (!panel || frame.current++ % 5) return
+    panel.dataset.available = String(Boolean(car?.visible))
+    if (!car?.visible) return
+    const lap = ((car.s % layout.path.length) + layout.path.length) % layout.path.length
+    const lateral = car.speedMps ** 2 * layout.path.curvature(car.s, 14) / 9.81
+    const set = (name: string, value: string) => { const node = panel.querySelector(`[data-value="${name}"]`); if (node) node.textContent = value }
+    set('speed', String(Math.round(car.speedMps * 3.6)))
+    set('lap', `${Math.round(lap)} m`)
+    set('long', `${(car.accel / 9.81).toFixed(1)} g`)
+    set('lat', `${Math.abs(lateral).toFixed(1)} g`)
+    panel.style.setProperty('--speed', String(Math.min(1, car.speedMps * 3.6 / 350)))
   })
   return null
 }
 
-function ContextMonitor({ onUnavailable }: { onUnavailable: () => void }) {
-  const { gl } = useThree()
+function ContextMonitor({ onUnavailable, seconds }: { onUnavailable: () => void; seconds: number }) {
+  const { gl, invalidate } = useThree()
+  useEffect(() => { invalidate() })
+  useEffect(() => { invalidate() }, [invalidate, seconds])
   useEffect(() => {
     const canvas = gl.domElement
     canvas.addEventListener('webglcontextlost', onUnavailable)
@@ -247,69 +364,36 @@ function ContextMonitor({ onUnavailable }: { onUnavailable: () => void }) {
   return null
 }
 
-function CanvasUnavailable({ onUnavailable }: { onUnavailable: () => void }) {
-  useEffect(() => { onUnavailable() }, [onUnavailable])
-  return null
-}
-
-function SceneCars({ model, drivers, driverStates, selectedId, focusId, secondId, focusRef, battleRef, radioDriverId, smooth, seconds, seekRevision, onSelectDriver }: {
-  model: NonNullable<ReturnType<typeof circuitModel>>; drivers: Driver[]; driverStates: Record<string, DriverState>
-  selectedId: string | null; focusId: string | null; secondId?: string
-  focusRef: RefObject<THREE.Group | null>; battleRef: RefObject<THREE.Group | null>; radioDriverId?: string | null
-  smooth: boolean; seconds: number; seekRevision: number
-  onSelectDriver?: (id: string) => void
-}) {
-  const [detail, simple] = useMemo(() => [makeCarModel(true), makeCarModel(false)], [])
-  useEffect(() => () => {
-    for (const model of [detail, simple]) Object.values(model).forEach((geometry) => geometry?.dispose())
-  }, [detail, simple])
-  return drivers.map((driver) => {
-    const id = driver.driver_id
-    const state = driverStates[id]
-    if (!hasPosition(state)) return null
-    return <Car key={id} target={model.locate(state.track_x, state.track_y)}
-      model={id === focusId || id === secondId ? detail : simple}
-      color={teamColor(driver.team_color)} selected={selectedId === id}
-      focusRef={focusId === id ? focusRef : secondId === id ? battleRef : undefined}
-      radioActive={radioDriverId === id} seconds={seconds} seekRevision={seekRevision} smooth={smooth}
-      onSelect={onSelectDriver ? () => onSelectDriver(id) : undefined} />
-  })
-}
-
-const modes: Array<[CircuitCameraMode, string]> = [
-  ['overview', 'Overview'], ['top', 'Top'], ['follow', 'Follow'], ['chase', 'Chase'], ['battle', 'Battle'], ['orbit', 'Orbit'],
+const modes: [CircuitCameraMode, string][] = [
+  ['tv', 'TV'], ['overview', 'Overview'], ['top', 'Top'], ['follow', 'Follow'], ['chase', 'Chase'], ['onboard', 'Onboard'], ['battle', 'Battle'], ['orbit', 'Orbit'],
 ]
 
 export function Circuit3D({
-  geometry, drivers, driverStates, selectedId, radioDriverId, playing, seconds, seekRevision = 0,
-  requestedCamera, battlePair, onCameraChange, onSelectDriver, onUnavailable,
+  motion, drivers, season, driverStates, selectedId, radioDriverId, playing, getSeconds, seconds, seekRevision = 0, trackStatus,
+  wet = false, simulated = false, requestedCamera, battlePair, onCameraChange, onSelectDriver, onUnavailable,
 }: Circuit3DProps) {
   const [choice, setChoice] = useState<{ request: CircuitCameraMode | undefined; mode: CircuitCameraMode }>(
-    { request: requestedCamera, mode: requestedCamera ?? 'orbit' },
+    { request: requestedCamera, mode: requestedCamera ?? 'overview' },
   )
   if (choice.request !== requestedCamera) setChoice({ request: requestedCamera, mode: requestedCamera ?? 'overview' })
-  const focusRef = useRef<THREE.Group>(null)
-  const battleRef = useRef<THREE.Group>(null)
-  const labelRef = useRef<HTMLSpanElement>(null)
-  const reduce = useSyncExternalStore(subscribe, prefersReducedMotion)
-  const model = useMemo(() => circuitModel(geometry), [geometry])
-  const layout = (geometry as CircuitGeometry & { layout_id?: string }).layout_id
-  const theme = useMemo(() => landscapeTheme(layout), [layout])
-  if (!model) return <CanvasUnavailable onUnavailable={onUnavailable} />
-  const effectivePair = battlePair ?? undefined
-  const selection = selectedId ? driverStates[selectedId] : undefined
-  const canFollow = hasPosition(selection)
-  const canBattle = effectivePair && effectivePair[0] !== effectivePair[1]
-    && effectivePair.every((id) => hasPosition(driverStates[id]))
-  const unavailable = (mode: CircuitCameraMode) => (mode === 'battle' && !canBattle)
-    || ((mode === 'follow' || mode === 'chase') && !canFollow)
+  const reduce = useSyncExternalStore(subscribe, reducedMotion)
+  const layout = useMemo(() => buildLayout(motion.track, new TrackPath(motion.track), motion.slug), [motion])
+  const live = useMemo<Live>(() => Object.fromEntries(drivers.map(({ driver_id }) => [driver_id, newCar()])), [drivers])
+  const tags = useRef<Record<string, HTMLSpanElement | null>>({})
+  const readout = useRef<HTMLDivElement>(null)
+  const sun = useRef<THREE.DirectionalLight>(null)
+
+  const probe = { s: 0, d: 0, speedMps: 0, accel: 0 }
+  const located = (id: string | null | undefined) => Boolean(id && motion.sample(id, seconds, probe))
+  const canBattle = Boolean(battlePair && battlePair[0] !== battlePair[1] && battlePair.every(located))
+  const canFollow = located(selectedId)
+  const unavailable = (mode: CircuitCameraMode) => mode === 'battle' ? !canBattle
+    : !canFollow && (mode === 'follow' || mode === 'chase' || mode === 'onboard' || mode === 'tv')
   const view = unavailable(choice.mode) ? 'overview' : choice.mode
-  const focusId = view === 'battle' && effectivePair ? effectivePair[0] : selectedId
-  const secondId = view === 'battle' ? effectivePair?.[1] : undefined
+  const focusId = view === 'battle' && battlePair ? battlePair[0] : selectedId
+  const secondId = view === 'battle' ? battlePair?.[1] : undefined
   const selected = drivers.find(({ driver_id }) => driver_id === focusId)
-  const focusedLocation = focusId ? driverStates[focusId] : undefined
-  const hasFocus = hasPosition(focusedLocation)
-  return <div className="circuit3d" aria-label="3D circuit view" data-camera={view}>
+  return <div className="circuit3d" aria-label="3D circuit view" data-camera={view} data-wide={wide(view)}>
     <div className="circuit3d-toolbar" role="group" aria-label="Camera">
       {modes.map(([mode, label]) => <button key={mode} type="button" className="circuit3d-btn"
         title={mode === 'battle' ? 'Frame the two drivers selected in Battle mode' : undefined}
@@ -318,34 +402,40 @@ export function Circuit3D({
           onCameraChange?.(mode)
         }}>{label}</button>)}
     </div>
-    <Canvas className="circuit3d-canvas" frameloop={playing ? 'always' : 'demand'} dpr={[1, 1.3]} shadows="percentage"
-      camera={{ position: [7, 11, 11], fov: 40, near: .04, far: 120 }}
+    <Canvas className="circuit3d-canvas" frameloop={playing ? 'always' : 'demand'} dpr={[1, 1.5]} shadows="percentage"
+      camera={{ position: [0, 900, 1200], fov: 40, near: 1, far: 9000 }}
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: wet ? .9 : 1 }}
       fallback={<p className="circuit3d-loading">3D requires canvas support.</p>}>
-      <color attach="background" args={[theme.sky]} />
-      <fog attach="fog" args={[theme.sky, 15, 42]} />
-      <hemisphereLight args={['#e8f1f7', '#596948', 1.55]} />
-      <directionalLight color="#fff1c2" position={[-7, 6, 5]} intensity={2.35} castShadow
-        shadow-mapSize-width={1024} shadow-mapSize-height={1024}
-        shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} shadow-normalBias={.013} />
-      <directionalLight color="#aac4ff" position={[3, 3, -6]} intensity={.53} />
-      <Camera view={view} reduce={reduce} model={model} focusRef={focusRef} battleRef={battleRef} seekRevision={seekRevision} />
-      <SelectedLabel carRef={focusRef} labelRef={labelRef} />
-      <ContextMonitor onUnavailable={onUnavailable} />
-      <CircuitLandscape track={model} theme={theme} />
-      <SceneCars model={model} drivers={drivers} driverStates={driverStates} selectedId={selectedId} focusId={focusId}
-        secondId={secondId} focusRef={focusRef} battleRef={battleRef} radioDriverId={radioDriverId} smooth={playing && !reduce}
-        seconds={seconds} seekRevision={seekRevision} onSelectDriver={onSelectDriver} />
+      <Director motion={motion} layout={layout} drivers={drivers} live={live} getSeconds={getSeconds} view={view} focusId={focusId} />
+      <CameraRig view={view} reduce={reduce} layout={layout} live={live} focusId={focusId} secondId={secondId} seekRevision={seekRevision} sun={sun} />
+      <Overlay live={live} drivers={drivers} tags={tags} focusId={focusId} readout={readout} layout={layout} />
+      <ContextMonitor onUnavailable={onUnavailable} seconds={seconds} />
+      <hemisphereLight args={wet ? ['#c4ccd3', '#4d5148', 1.5] : ['#d5e6f7', '#6a6b50', 1.15]} />
+      <directionalLight ref={sun} color={wet ? '#dfe6ec' : '#fff0d6'} intensity={wet ? .9 : 2.5} shadow-mapSize-width={2048} shadow-mapSize-height={2048}
+        shadow-camera-left={-55} shadow-camera-right={55} shadow-camera-top={55} shadow-camera-bottom={-55} shadow-camera-near={1} shadow-camera-far={260}
+        shadow-normalBias={.04} shadow-bias={-.0004} />
+      <CircuitWorld layout={layout} wet={wet} trackStatus={trackStatus} raining={wet && playing && !reduce && !wide(view)} wideView={wide(view)} />
+      <Cars drivers={drivers} season={season} driverStates={driverStates} live={live} selectedId={selectedId} radioDriverId={radioDriverId}
+        hiddenId={null} onSelectDriver={onSelectDriver} />
     </Canvas>
-    {hasFocus && selected && <span ref={labelRef} className="circuit3d-car-label"
-      style={{ borderColor: teamColor(selected.team_color) }} aria-hidden="true">{selected.acronym}</span>}
+    <div className="circuit3d-tags" aria-hidden="true">{drivers.map((driver) => {
+      const focused = driver.driver_id === focusId
+      const position = driverStates[driver.driver_id]?.position
+      return <span key={driver.driver_id} ref={(node) => { tags.current[driver.driver_id] = node }}
+        className={focused ? 'circuit3d-car-label' : 'circuit3d-tag'} data-second={driver.driver_id === secondId}
+        style={{ borderColor: /^[a-f\d]{6}$/i.test(driver.team_color) ? `#${driver.team_color}` : '#b1c4cb' }}>
+        {!focused && position ? <i>{position}</i> : null}{driver.acronym}
+      </span>
+    })}</div>
+    <div className="circuit3d-readout" ref={readout} data-available="false" aria-hidden="true">
+      <p><strong data-value="speed">0</strong><span>km/h</span></p>
+      <dl><div><dt>Long.</dt><dd data-value="long">—</dd></div><div><dt>Lat.</dt><dd data-value="lat">—</dd></div><div><dt>Lap pos.</dt><dd data-value="lap">—</dd></div></dl>
+    </div>
     <div className="circuit3d-hud">
-      <p className="circuit3d-caption" title={geometry.source}>Schematic width and elevation</p>
-      <p className="circuit3d-disclosure">Stylized reconstruction</p>
+      <p className="circuit3d-disclosure">{simulated ? 'Simulated race' : 'Reconstruction'}</p>
+      <p className="circuit3d-caption" title="Circuit path and elevation from OpenF1 position data. Road width, kerbs and scenery are illustrative.">Real path and elevation · illustrative scenery</p>
       {selected && <p className="circuit3d-focus"><span className="circuit3d-driver-label">{selected.acronym}</span>
-        <span>{!hasFocus ? 'Location unavailable'
-          : focusedLocation.location_quality === 'measured' ? 'Measured XY'
-          : focusedLocation.location_quality === 'estimated' ? 'Estimated XY' : 'Source XY'}</span>
-      </p>}
+        <span>{!located(focusId) ? 'Location unavailable' : simulated ? 'Simulated position' : 'Estimated position'}</span></p>}
     </div>
   </div>
 }
