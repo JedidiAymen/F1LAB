@@ -19,10 +19,10 @@ test('the 3D follow camera uses the selected car and the committed replay clock'
     if (!viewport || !marker) return false
     const x = marker.x + marker.width / 2 - viewport.x
     const y = marker.y + marker.height / 2 - viewport.y
-    return Math.abs(x - viewport.width / 2) < 20 && Math.abs(y - viewport.height / 2) < 50
+    return Math.abs(x - viewport.width / 2) < 20 && Math.abs(y - viewport.height / 2) < 80 // The tag floats above the car.
   }).toBe(true)
-  await expect(circuit.locator('.circuit3d-focus')).toContainText(/Measured XY|Estimated XY/)
-  await expect(circuit.getByText('Schematic width and elevation')).toBeVisible()
+  await expect(circuit.locator('.circuit3d-focus')).toContainText(/Estimated position/)
+  await expect(circuit.getByText('Real path and elevation · illustrative scenery')).toBeVisible()
   await circuit.screenshot({ path: info.outputPath('monza-follow.png') })
 
   await page.getByRole('combobox', { name: 'Follow driver' }).selectOption('81')

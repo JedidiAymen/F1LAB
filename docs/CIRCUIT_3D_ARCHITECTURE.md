@@ -1,5 +1,7 @@
 # Replay 3D circuit
 
+> **2026-12-31:** The scene was rebuilt at true metric scale on fused motion. The text below describes the earlier version. See [Motion pipeline and race simulator](MOTION_PIPELINE.md).
+
 ## Data and time
 
 The lazy 3D scene uses the replay manifest's `CircuitGeometry` and the same committed driver states, driver selection and session seconds as the 2D circuit. `seekRevision` identifies the committed seek. A car snaps to the supplied position on a revision change, on pause, under reduced motion, and on clock discontinuities. During ordinary playback, the presentation smooths its position and yaw using `1 − exp(−20 Δt)`, with frame delta `Δt` in wall-clock seconds. This smoothing changes the display pose only. It has no effect on session time or recorded state. A paused canvas redraws on demand.

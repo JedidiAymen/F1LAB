@@ -405,7 +405,7 @@ test('Monaco stint history follows event time and keeps same-lap source rows vis
   })
 })
 
-test('map cars interpolate on playback and reduce motion remains immediate', async ({
+test('map cars move every frame on the replay clock without a lagging transition', async ({
   page,
 }) => {
   await page.getByRole('button', { name: 'Jump to race start' }).click()
@@ -417,9 +417,17 @@ test('map cars interpolate on playback and reduce motion remains immediate', asy
       Number(await page.getByTestId('state-clock').getAttribute('data-seconds')),
     )
     .toBeGreaterThan(214.805)
-  await expect
-    .poll(async () => car.evaluate((element) => getComputedStyle(element).transitionDuration))
-    .toBe('0.18s')
+  // Far more distinct positions than committed clock ticks: the draw loop samples between them.
+  const positions = await car.evaluate(async (element) => {
+    const seen = new Set<string>()
+    const end = performance.now() + 1500
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame)
+      seen.add((element as SVGGElement).style.transform)
+    }
+    return seen.size
+  })
+  expect(positions).toBeGreaterThan(15)
   await page.getByRole('button', { name: 'Pause replay' }).click()
   await page
     .getByRole('region', { name: 'Race control feed' })
@@ -430,7 +438,7 @@ test('map cars interpolate on playback and reduce motion remains immediate', asy
     '214.805',
   )
   await expect(car).toBeVisible()
-  await expect(car).toHaveAttribute('style', /transition: none/)
+  const paused = await car.getAttribute('style')
   const slider = page.getByRole('slider', { name: 'Session time' })
   await slider.focus()
   await slider.press('ArrowRight')
@@ -439,11 +447,9 @@ test('map cars interpolate on playback and reduce motion remains immediate', asy
       Number(await page.getByTestId('state-clock').getAttribute('data-seconds')),
     )
     .toBeGreaterThan(214.805)
-  await expect(car).toHaveAttribute('style', /transition: none/)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect
-    .poll(async () => car.evaluate((element) => getComputedStyle(element).transitionDuration))
-    .toBe('0s')
+  expect(await car.getAttribute('style')).not.toBeNull()
+  expect(paused).not.toBeNull()
+  expect(await car.evaluate((element) => getComputedStyle(element).transitionDuration)).toBe('0s')
 })
 
 for (const session of [

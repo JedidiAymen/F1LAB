@@ -3,6 +3,8 @@ import gzip
 
 import numpy as np
 import pytest
+from fastapi.testclient import TestClient
+
 from f1_racelab.api import create_app
 from f1_racelab.session.motion import (
     Line,
@@ -12,7 +14,6 @@ from f1_racelab.session.motion import (
     refine_line,
     resample_closed,
 )
-from fastapi.testclient import TestClient
 
 RADIUS = 500.0
 
@@ -84,3 +85,15 @@ def test_motion_endpoint(tmp_path):
     response = client.get("/api/v1/replay/monza-2025/motion")
     assert response.status_code == 200
     assert decode(response.content)[0]["samples"] == 3
+
+
+def test_position_jumps_are_absorbed_without_teleporting():
+    from f1_racelab.session.motion import limit_steps
+
+    speed = np.full(400, 50.0)
+    truth = np.arange(400) * 12.5
+    jumped = truth.copy()
+    jumped[100:] += 90
+    limited = limit_steps(jumped, speed, .25)
+    assert np.diff(limited).max() * 4 < 60
+    assert limited[-1] == pytest.approx(jumped[-1])

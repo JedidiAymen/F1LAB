@@ -703,3 +703,12 @@ See the [updated verification, radio coverage and running captures](OVERDRIVE_VI
 ### Event photography and motion revision
 
 58 Chromium browser tests and 33 web unit tests passed. Build and lint passed. The [photography and motion evidence](OVERDRIVE_VISUAL_REVIEW.md#event-photography-and-motion-revision) includes normal-motion recordings, site captures, and source attributions.
+
+## True-scale motion, simulator and theme, 2026-12-31
+
+- `.venv/bin/python -m pytest -q`: 310 passed, 11 skipped. Engine tests use a synthetic race with known pace.
+- `.venv/bin/mypy src`, `.venv/bin/ruff check src tests`: clean.
+- In `apps/web`: `npx tsc -b`, `npx eslint .`, `npx vite build` clean; `npm run test:unit` 42 passed.
+- `npx playwright test --fully-parallel --shard=N/4`: 60 passed over four shards, on real replay packs. After that run, one unused constant was removed from `carModel.ts` and the 3D and simulator specs were repeated.
+- Three older assertions changed with the design: the 3D tag offset, the Driver focus camera (now Chase), and the map car transition (now a per-frame movement check).
+- 3D frame rate was 57 to 59 fps at 1440 x 900 on an Intel integrated GPU, sampled before the theme change. Phones were checked by emulation only.

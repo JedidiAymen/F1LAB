@@ -235,3 +235,11 @@ The focused branch adds an archive, shared-clock fan and engineer replay, Radio 
 ## Project Overdrive creative checkpoint
 
 A separate milestone from Phase II work, based on `cf29edd`. It covers homepage, drivers and teams, Race Theater and the circuit scene. The [visual review](OVERDRIVE_VISUAL_REVIEW.md) records the delivered coverage and remaining verification gaps.
+
+## True-scale motion, simulator and F1 theme, 2026-12-31
+
+- [x] Fused motion and true-scale 2D/3D for three races.
+- [x] Full-grid seeded race simulator with API, page and playable race.
+- [x] Red, carbon and white theme with one masthead on the fan pages.
+- [ ] Calibrate win probabilities on many held-out races.
+- [ ] Model red flags and the two-compound rule in the full-grid simulator.

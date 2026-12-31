@@ -144,7 +144,7 @@ test('broadcast, timing, driver focus and Engineer mode preserve the same commit
   await page.getByRole('button', { name: 'Timing', exact: true }).click()
   await expect(timing).toBeHidden()
   await page.getByRole('button', { name: 'Driver focus', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Follow', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Chase', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(clock).toHaveAttribute('data-seconds', '4055.629')
   await page.getByRole('button', { name: 'Engineer mode' }).click()
   await expect(timing).toBeVisible()

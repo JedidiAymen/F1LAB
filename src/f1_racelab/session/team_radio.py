@@ -107,7 +107,7 @@ def _reference(url: str | None) -> str:
 
 def _cues(events: list[dict]):
     previous_rain = None
-    previous_position = {}
+    previous_position: dict[str, int] = {}
     for event in sorted(
         events, key=lambda e: (e["session_time_seconds"], e["sequence"])
     ):

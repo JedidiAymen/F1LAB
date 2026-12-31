@@ -480,3 +480,11 @@ RaceStory and race-story.ts resolve authored copy against manifest events. App.t
 ### Overdrive owner feedback revision
 
 `RaceStory.tsx` and `OverdriveRace.css` provide the event guide and archive. `OverdriveGrid.tsx` adds event constructor routes, sums complete race-points observations per team, and links to the same driver profiles. The public portrait manifest contains local WebP filenames and source credits. `ReplayEventMarkers.tsx` uses available lane width to avoid overlapping event targets and passes each existing timestamp to the replay controller. The 3D scene's pointer path selects a driver at the committed state and retains the accessible driver selector. `RadioCenter.tsx` derives its listening queue from authorized clips and keeps external podcast links outside that media queue.
+
+## True-scale motion and simulator
+
+- `session/motion.py`: `build_motion`, `fuse_driver`, `limit_steps`, `encode`/`decode`.
+- `strategy/race_engine.py`: `calibrate` → `RaceModel`, `run_worlds` → `RaceWorlds`, `run_scenario` → API result.
+- `strategy/race_motion.py`: `lap_shape`, `simulate_motion`.
+- `apps/web/src/lib/motion.ts` samples cars, `lib/simulator.ts` holds simulator logic, `components/RaceSimulator.tsx` is the page.
+- `components/Circuit3D.tsx`, `overdrive/carModel.ts`, `overdrive/trackScene.ts`, `overdrive/CircuitWorld.tsx` form the 3D scene. They replace `CircuitLandscape.tsx` and `sceneGeometry.ts`.

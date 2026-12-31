@@ -1,6 +1,6 @@
 /* Race library and editorial story */
 .fan-paper {
-  --paper: #f2efe9; --ink: #222226; --asphalt: #202126; --rule: #c7c0b7; --race-red: #a72d27; --track-ink: #f3e7d7;
+  --paper: #f4f4f7; --ink: #1e1e2a; --asphalt: #1d1d29; --rule: #bbbbc3; --race-red: #a72d27; --track-ink: #e4e4ea;
   min-height: 100dvh; max-width: none; padding: 0 0 64px; background: var(--paper); color: var(--ink);
   font-family: 'Geist Variable', sans-serif; color-scheme: light;
 }
@@ -29,14 +29,14 @@
 .paper-primary:hover { background: #85241f; }
 .paper-down { padding: 6px 0; margin-inline-start: 20px; }
 .circuit-cover {
-  margin: 0; background: #202126; color: var(--paper); overflow: hidden; position: relative;
+  margin: 0; background: #1d1d29; color: var(--paper); overflow: hidden; position: relative;
   min-height: clamp(285px, 35vw, 525px); display: flex; flex-direction: column; justify-content: space-between;
-  background-image: linear-gradient(#a9a9b31f 1px, transparent 1px), linear-gradient(90deg, #a9a9b31f 1px, transparent 1px);
+  background-image: linear-gradient(#a8a8b41f 1px, transparent 1px), linear-gradient(90deg, #a8a8b41f 1px, transparent 1px);
   background-size: 32px 32px;
 }
-.circuit-cover-top, .circuit-cover figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 16px; font-size: 12px; background: #202126; }
-.circuit-cover-top { border-bottom: 1px solid #a9a9b34a; }
-.circuit-cover figcaption { border-top: 1px solid #a9a9b34a; }
+.circuit-cover-top, .circuit-cover figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 16px; font-size: 12px; background: #1d1d29; }
+.circuit-cover-top { border-bottom: 1px solid #a8a8b44a; }
+.circuit-cover figcaption { border-top: 1px solid #a8a8b44a; }
 .circuit-cover figcaption strong { font-size: 17px; }
 .circuit-cover-art { width: 100%; height: clamp(223px, 30vw, 445px); }
 .cover-outline, .cover-line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -57,7 +57,7 @@
 .race-index-row > strong { font-weight: 710; font-size: clamp(17px, 2.2vw, 25px); letter-spacing: -.035em; }
 
 /* Fan replay */
-.fan-player-shell { --desk-bg: #17181c; --desk-surface: #212228; --desk-rule: #41424d; --desk-text: #f3eee7; --desk-muted: #c0bbc0; --desk-focus: #ff9f8f; }
+.fan-player-shell { --desk-bg: #15151e; --desk-surface: #1f1f2a; --desk-rule: #42424c; --desk-text: #f4f4f7; --desk-muted: #b9b9c2; --desk-focus: #ff9f8f; }
 .fan-watch-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; min-height: 59px; padding: 6px 4vw; border-bottom: 1px solid var(--desk-rule); }
 .fan-watch-header a, .fan-watch-header button { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; min-height: 38px; }
 .fan-watch-header .fan-watch-brand { font-size: 22px; font-weight: 800; letter-spacing: -.07em; }
@@ -88,7 +88,7 @@
 .fan-player-moments { max-height: 350px; overflow-y: auto; }
 .fan-player-moments h2 { margin: 0 0 7px; font-size: 18px; font-weight: 720; letter-spacing: -.02em; }
 .fan-player-moments button { min-height: 49px; display: grid; grid-template-columns: 49px minmax(0, 1fr) 16px; align-items: center; width: 100%; gap: 6px; text-align: left; border: 0; border-top: 1px solid var(--desk-rule); color: inherit; background: transparent; padding: 5px 1px; cursor: pointer; font-size: 13px; }
-.fan-player-moments button:hover { background: #34343b; }
+.fan-player-moments button:hover { background: #2f2f40; }
 .fan-player-moments button span { color: var(--desk-focus); font-size: 11px; }
 .fan-data-panels { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; margin-top: 15px; }
 .fan-battle { min-width: 0; padding: 14px; background: var(--desk-surface); border: 1px solid var(--desk-rule); }
@@ -102,8 +102,8 @@
 .battle-svg { width: 100%; height: clamp(144px, 24vw, 215px); display: block; touch-action: pan-y; cursor: crosshair; }
 .battle-svg text { fill: var(--desk-muted); font-size: 13px; }
 .battle-rule { stroke: var(--desk-rule); }
-.battle-zero { stroke: #bdc5b7; stroke-width: 1.3; }
-.battle-trace { fill: none; stroke: #f1e4d5; stroke-width: 2.5; }
+.battle-zero { stroke: #b9b9c3; stroke-width: 1.3; }
+.battle-trace { fill: none; stroke: #e4e4ea; stroke-width: 2.5; }
 .battle-playhead { stroke: #ff9f8f; stroke-width: 1.5; }
 .battle-stop { stroke: var(--desk-focus); stroke-dasharray: 3 4; }
 .battle-stop-dot { fill: var(--desk-focus); }
@@ -114,9 +114,9 @@
 .fan-stint-row { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 5px; align-items: center; margin-block: 10px; font-size: 12px; }
 .fan-stint-track { position: relative; height: 27px; background: repeating-linear-gradient(90deg, var(--desk-bg) 0 19.7%, var(--desk-rule) 19.8% 20%); }
 .fan-stint-empty { display: block; color: var(--desk-muted); padding: 5px; font-size: 11px; }
-.fan-stint { position: absolute; top: 0; height: 100%; display: grid; place-items: center; border: 0; border-right: 1px solid #14232a; background: #adc4c9; color: #172228; overflow: hidden; font-size: 12px; font-weight: 720; }
+.fan-stint { position: absolute; top: 0; height: 100%; display: grid; place-items: center; border: 0; border-right: 1px solid #1a1a24; background: #b6b6c0; color: #1a1a25; overflow: hidden; font-size: 12px; font-weight: 720; }
 button.fan-stint { cursor: pointer; }
-.fan-stint.soft { background: #f19588; }.fan-stint.medium { background: #f3d174; }.fan-stint.hard { background: #efece2; }
+.fan-stint.soft { background: #f19588; }.fan-stint.medium { background: #f3d174; }.fan-stint.hard { background: #f4f4f7; }
 .fan-stint.intermediate { background: #a0d3ae; }.fan-stint.wet { background: #92bbe2; }
 .fan-stint-axis { display: flex; justify-content: space-between; padding-inline-start: 43px; color: var(--desk-muted); font-size: 11px; }
 .fan-3d-notice { padding: 8px 12px; margin: 0; font-size: 12px; color: var(--desk-muted); }

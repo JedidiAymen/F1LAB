@@ -58,7 +58,7 @@
 }
 
 .whatif-controls input[type='number'] {
-  background: var(--input-bg, #1a1a1a);
+  background: var(--input-bg, #16161e);
   border: 1px solid var(--border, #333);
   border-radius: 4px;
   color: var(--text, #eee);
@@ -84,7 +84,7 @@
 }
 
 .whatif-strategy-editor {
-  background: var(--panel-inner-bg, #161616);
+  background: var(--panel-inner-bg, #12121a);
   border: 1px solid var(--border, #333);
   border-radius: 6px;
   padding: 12px;
@@ -109,7 +109,7 @@
 
 .whatif-strategy-editor select,
 .whatif-strategy-editor input[type='number'] {
-  background: var(--input-bg, #1a1a1a);
+  background: var(--input-bg, #16161e);
   border: 1px solid var(--border, #333);
   border-radius: 4px;
   color: var(--text, #eee);
@@ -124,12 +124,12 @@
   gap: 6px;
   align-items: end;
   padding: 6px;
-  background: var(--input-bg, #1a1a1a);
+  background: var(--input-bg, #16161e);
   border-radius: 4px;
 }
 
 .whatif-remove {
-  background: #2a1010;
+  background: #181822;
   border: 1px solid #5a2020;
   border-radius: 4px;
   color: #f55;
@@ -184,7 +184,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  background: var(--panel-inner-bg, #161616);
+  background: var(--panel-inner-bg, #12121a);
   border: 1px solid var(--border, #333);
   border-radius: 8px;
   padding: 16px 20px;

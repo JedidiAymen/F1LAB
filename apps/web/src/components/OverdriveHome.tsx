@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowDown, ArrowRight, ArrowUpRight, Play, Radio } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, Gauge, Play, Radio } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { projectCircuit, type CircuitGeometry } from '@/lib/circuit-geometry'
@@ -11,11 +11,11 @@ import { RacePhotoCredit } from './RacePhotoCredit'
 import { useOverdriveOpening } from './useOverdriveOpening'
 
 const art: Record<string, { country: string; line: string; color: string }> = {
-  'monza-2025': { country: 'Italy', line: 'The long way down.', color: '#dfff45' },
-  'monaco-2023': { country: 'Monaco', line: 'Inches from the wall.', color: '#b4c7ff' },
-  'brazil-2024': { country: 'Brazil', line: 'On the edge of grip.', color: '#ffc389' },
+  'monza-2025': { country: 'Italy', line: 'The long way down.', color: '#e10600' },
+  'monaco-2023': { country: 'Monaco', line: 'Inches from the wall.', color: '#e10600' },
+  'brazil-2024': { country: 'Brazil', line: 'On the edge of grip.', color: '#e10600' },
 }
-const fallbackArt = { country: '', line: 'Race weekend', color: '#dfff45' }
+const fallbackArt = { country: '', line: 'Race weekend', color: '#e10600' }
 
 type Driver = { driver_id: string; number: number; acronym: string; name: string; team: string; team_color: string }
 type Manifest = { geometry: CircuitGeometry; drivers: Driver[]; scheduled_laps: number }
@@ -94,6 +94,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
         <Link to="/archive">Archive</Link>
         <Link to="/grid" viewTransition>The grid</Link>
         <Link to="/constructors" viewTransition>Constructors</Link>
+        <Link to="/simulator">Simulator</Link>
         <Link to="/race-control">Engineer <ArrowUpRight size={13} aria-hidden /></Link>
       </nav>
     </header>
@@ -107,6 +108,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
           <p className="od-intro">Relive the Grand Prix through the field, the drivers and the battles that shaped it.</p>
           {feature && <div className="od-hero-actions"><Link className="od-action" to={`/race/${feature.slug}`} viewTransition>Explore {feature.display_name} {feature.season} <ArrowUpRight aria-hidden size={19} /></Link>
             <Link className="od-hero-radio" to={`/race/${feature.slug}/watch?radio=1`}><Radio size={18} aria-hidden /> Team radio</Link>
+            <Link className="od-hero-radio" to={`/simulator/${feature.slug}`}><Gauge size={18} aria-hidden /> Simulate a race</Link>
           </div>}
         </div>
         <RacePhotoCredit className="od-image-credit" photo={openingPhoto} />
@@ -143,7 +145,7 @@ export function OverdriveHome({ sessions, failed, hideSpoilers }: { sessions: Ra
                 exit={reduced ? { opacity: 0 } : { x: '-6%', scale: 1.04, opacity: 0 }}
                 transition={{ duration: reduced ? 0 : .5, ease: [.22, 1, .36, 1] }} />}
             </AnimatePresence>
-            {projection && <svg key={preview.slug} viewBox="0 0 240 135" role="img" aria-label={`${preview.display_name} circuit outline`}><path pathLength="1" d={projection.path} /></svg>}
+            {projection && <svg key={`outline-${preview.slug}`} viewBox="0 0 240 135" role="img" aria-label={`${preview.display_name} circuit outline`}><path pathLength="1" d={projection.path} /></svg>}
             <motion.div key={preview.slug} className="od-race-copy"
               initial={reduced ? false : { y: 20, opacity: .45 }} animate={{ y: 0, opacity: 1 }}
               transition={{ duration: reduced ? 0 : .43, ease: [.22, 1, .36, 1] }}>

@@ -1,7 +1,7 @@
 .workstation {
   min-height: 100vh;
-  background: #0d1114;
-  color: #e9edef;
+  background: #0e0e13;
+  color: #ebebed;
   font-family: 'Geist Variable', sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -14,7 +14,7 @@ main {
   font-size: 10px;
   font-weight: 750;
   letter-spacing: 0.16em;
-  color: #8d9aa3;
+  color: #91919f;
 }
 .status-value[data-status='red'] {
   color: #ff847c;
@@ -23,7 +23,7 @@ main {
   color: #84d8bb;
 }
 .status-value[data-status='chequered'] {
-  color: #e9edef;
+  color: #ebebed;
 }
 .weather-panel {
   display: grid;
@@ -35,19 +35,19 @@ main {
   gap: 10px;
   padding: 14px 17px;
   align-items: center;
-  border-right: 1px solid #2a343b;
-  color: #a4b4be;
+  border-right: 1px solid #2a2a3b;
+  color: #acacb6;
 }
 .weather-heading h2 {
   font-size: 12px;
-  color: #e4eaed;
+  color: #e7e7ea;
   margin: 0 0 4px;
   font-weight: 600;
 }
 .weather-heading p,
 .weather-heading small {
   font-size: 10px;
-  color: #81929d;
+  color: #878797;
   margin: 0;
 }
 .weather-readings {
@@ -57,14 +57,14 @@ main {
 }
 .weather-readings > div {
   padding: 14px 14px 12px;
-  border-right: 1px solid #27323a;
+  border-right: 1px solid #292938;
 }
 .weather-readings > div:last-child {
   border-right: 0;
 }
 .weather-readings dt {
   font-size: 10px;
-  color: #82939e;
+  color: #888898;
   margin-bottom: 6px;
 }
 .weather-readings dd {
@@ -91,17 +91,17 @@ main {
   padding: 6px 14px;
   grid-column: 1/-1;
   overflow-x: auto;
-  border-top: 1px solid #2a343b;
+  border-top: 1px solid #2a2a3b;
 }
 .weather-changes > span {
   flex-shrink: 0;
   font-size: 10px;
-  color: #8c9fa9;
+  color: #9393a2;
   margin-right: 8px;
 }
 .panel {
-  background: #151c21;
-  border: 1px solid #2a343b;
+  background: #17171f;
+  border: 1px solid #2a2a3b;
   min-width: 0;
 }
 .panel-heading {
@@ -110,7 +110,7 @@ main {
   align-items: center;
   justify-content: space-between;
   padding: 12px 17px;
-  border-bottom: 1px solid #2a343b;
+  border-bottom: 1px solid #2a2a3b;
   gap: 10px;
 }
 .panel-heading h2 {
@@ -127,14 +127,14 @@ main {
   align-items: center;
   gap: 5px;
   font-size: 9px;
-  color: #9ba8b1;
+  color: #a0a0ac;
   letter-spacing: 0.09em;
   white-space: nowrap;
 }
 .panel-note {
   font-size: 10px;
-  color: #78858f;
-  border-top: 1px solid #283138;
+  color: #7b7b8c;
+  border-top: 1px solid #282838;
   padding: 11px 15px;
   line-height: 1.4;
 }
@@ -152,8 +152,8 @@ main {
 }
 .timing-head {
   height: 28px;
-  background: #11171b;
-  color: #71808b;
+  background: #12121a;
+  color: #757587;
   padding: 0 14px;
   font-size: 9px;
   font-weight: 700;
@@ -169,23 +169,23 @@ main {
   padding: 0 14px;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid #222b31;
+  border-bottom: 1px solid #232330;
   background: transparent;
-  color: #e9edef;
+  color: #ebebed;
   border-left: 3px solid transparent;
   cursor: pointer;
   font: inherit;
 }
 .timing-row:hover {
-  background: #1e282e;
+  background: #20202c;
 }
 .timing-row.active {
-  background: #252d32;
+  background: #252532;
   border-left-color: var(--driver-color);
 }
 .pos {
   font-size: 12px;
-  color: #a5b0b7;
+  color: #a8a8b4;
 }
 .driver-cell {
   display: flex;
@@ -199,7 +199,7 @@ main {
 }
 .driver-cell small {
   font-size: 9px;
-  color: #75828b;
+  color: #777789;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -207,7 +207,7 @@ main {
 .gap {
   font-size: 10px;
   text-align: right;
-  color: #b5c0c6;
+  color: #b9b9c2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -218,11 +218,11 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #c6ccd0;
+  border: 1px solid #c7c7cf;
   border-radius: 50%;
   font-size: 10px;
   font-weight: 800;
-  color: #e7e9eb;
+  color: #e7e7eb;
 }
 .tyre.soft {
   border-color: #eb4a49;
@@ -233,8 +233,8 @@ main {
   color: #f1c642;
 }
 .tyre.hard {
-  border-color: #eceff0;
-  color: #eceff0;
+  border-color: #ededef;
+  color: #ededef;
 }
 .tyre.intermediate {
   border-color: #65ba74;
@@ -254,7 +254,7 @@ main {
   flex: 1;
   min-height: 510px;
   overflow: hidden;
-  background: radial-gradient(ellipse at center, #1c252a 0, #141b20 72%);
+  background: radial-gradient(ellipse at center, #1d1d29 0, #16161e 72%);
 }
 .track-svg {
   height: 100%;
@@ -267,20 +267,19 @@ main {
   cursor: pointer;
   transform-box: view-box;
   transform-origin: 0 0;
-  transition: transform 180ms ease-out;
 }
 .map-car:focus-visible {
   outline: 2px solid #fff;
 }
 .map-unavailable { position: absolute; inset: 46% 15% auto; z-index: 1; color: #d9b878; text-align: center; }
 .track-footer {
-  border-top: 1px solid #2a343b;
+  border-top: 1px solid #2a2a3b;
   display: flex;
   justify-content: space-between;
   gap: 10px;
   padding: 12px 17px;
   font-size: 10px;
-  color: #9aa7af;
+  color: #9e9eab;
   text-transform: uppercase;
 }
 .dot {
@@ -321,13 +320,13 @@ main {
   height: 12px;
   overflow: hidden;
   border-radius: 3px;
-  background: #273139;
+  background: #282838;
 }
 .stint-segment {
   position: absolute;
   top: 0;
   height: 100%;
-  border-right: 2px solid #11171b;
+  border-right: 2px solid #12121a;
 }
 .stint-segment.soft,
 .stint-swatch.soft {
@@ -339,7 +338,7 @@ main {
 }
 .stint-segment.hard,
 .stint-swatch.hard {
-  background: #dfe4e6;
+  background: #e1e1e4;
 }
 .stint-segment.intermediate,
 .stint-swatch.intermediate {
@@ -351,13 +350,13 @@ main {
 }
 .stint-segment.unknown,
 .stint-swatch.unknown {
-  background: #85929a;
+  background: #888897;
 }
 .stint-axis {
   display: flex;
   justify-content: space-between;
   margin-top: 5px;
-  color: #74838d;
+  color: #787889;
   font-size: 8px;
   letter-spacing: 0.09em;
 }
@@ -379,11 +378,11 @@ main {
   grid-template-columns: 8px 50px minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
-  color: #bac5cb;
+  color: #bebec7;
   font-size: 9px;
 }
 .stint-list li b {
-  color: #e3e9ec;
+  color: #e6e6e9;
   font-size: 8px;
   letter-spacing: 0.08em;
 }
@@ -405,35 +404,35 @@ main {
 }
 .stint-empty {
   padding: 0 16px 14px;
-  color: #8998a1;
+  color: #8e8e9c;
   font-size: 11px;
 }
 .car-number {
   font-size: 23px;
   font-weight: 700;
-  color: #a1abb2;
+  color: #a4a4af;
 }
 .driver-team {
   margin: 13px 16px;
   padding-left: 9px;
   border-left: 3px solid;
   font-size: 11px;
-  color: #a7b4bc;
+  color: #acacb7;
 }
 .driver-metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0;
-  border-top: 1px solid #27323a;
+  border-top: 1px solid #292938;
 }
 .driver-metrics > div {
   padding: 12px 16px;
-  border-right: 1px solid #27323a;
-  border-bottom: 1px solid #27323a;
+  border-right: 1px solid #292938;
+  border-bottom: 1px solid #292938;
 }
 .driver-metrics span {
   display: block;
-  color: #7d8c95;
+  color: #818191;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.11em;
@@ -445,12 +444,12 @@ main {
 }
 .driver-foot {
   padding: 10px 16px;
-  color: #87949d;
+  color: #8a8a9a;
   font-size: 9px;
   letter-spacing: 0.06em;
 }
 .driver-foot b {
-  color: #d8e0e4;
+  color: #dcdce0;
 }
 .driver-foot > span {
   margin: 0 5px;
@@ -473,19 +472,19 @@ main {
   width: 100%;
   text-align: left;
   background: transparent;
-  color: #dde3e6;
+  color: #dfdfe4;
   border: 0;
-  border-bottom: 1px solid #253039;
+  border-bottom: 1px solid #272737;
   padding: 11px 15px;
   cursor: pointer;
   font: inherit;
 }
 .control-row:hover {
-  background: #202a30;
+  background: #22222e;
 }
 .control-row time {
   font-size: 10px;
-  color: #95a3ab;
+  color: #9999a7;
 }
 .control-row span {
   font-size: 9px;
@@ -497,11 +496,11 @@ main {
   font-size: 11px;
   line-height: 1.4;
   margin: 4px 0 0;
-  color: #c2ccd1;
+  color: #c6c6cd;
 }
 .no-messages {
   padding: 15px;
-  color: #8e9ca4;
+  color: #9292a0;
   font-size: 12px;
 }
 .telemetry-panel {
@@ -520,7 +519,7 @@ main {
   padding: 10px 16px;
 }
 .telemetry-channel-controls > span {
-  color: #91a0a9;
+  color: #9696a4;
   font-size: 9px;
   letter-spacing: 0.04em;
 }
@@ -534,12 +533,12 @@ main {
 .telemetry-channel-unavailable {
   margin: 0;
   padding: 10px 17px;
-  color: #a1afb7;
+  color: #a6a6b2;
   font-size: 12px;
 }
 .telemetry-channel-readouts {
   overflow-x: auto;
-  border-top: 1px solid #2a343b;
+  border-top: 1px solid #2a2a3b;
 }
 .telemetry-channel-readouts table {
   width: 100%;
@@ -551,14 +550,14 @@ main {
 .telemetry-channel-readouts td {
   padding: 7px 17px;
   text-align: right;
-  border-bottom: 1px solid #263139;
+  border-bottom: 1px solid #282837;
   white-space: nowrap;
 }
 .telemetry-channel-readouts th:first-child {
   text-align: left;
 }
 .telemetry-channel-readouts thead {
-  color: #91a0a9;
+  color: #9696a4;
   font-size: 9px;
 }
 .telemetry-channel-readouts tbody th {
@@ -566,7 +565,7 @@ main {
 }
 .telemetry-chart-wrap {
   overflow-x: auto;
-  background: #151c21;
+  background: #17171f;
 }
 .telemetry-chart {
   display: block;
@@ -575,7 +574,7 @@ main {
   height: auto;
 }
 .telemetry-grid-line {
-  stroke: #425059;
+  stroke: #484853;
   stroke-width: 0.8;
   opacity: 0.55;
 }
@@ -584,12 +583,12 @@ main {
   opacity: 0.35;
 }
 .telemetry-axis-label {
-  fill: #91a0a9;
+  fill: #9696a4;
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
 .telemetry-axis-title {
-  fill: #8b9ba4;
+  fill: #90909f;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -609,7 +608,7 @@ main {
   stroke: #d8b65c;
 }
 .telemetry-cursor {
-  stroke: #f4f6f7;
+  stroke: #f5f5f6;
   stroke-width: 1.3;
   stroke-dasharray: 4 4;
   vector-effect: non-scaling-stroke;
@@ -619,7 +618,7 @@ main {
   justify-content: flex-end;
   gap: 20px;
   padding: 0 18px 13px;
-  color: #aab6bc;
+  color: #aeaeb8;
   font-size: 10px;
 }
 .telemetry-legend span {
@@ -645,24 +644,24 @@ main {
   display: flex;
   align-items: center;
   gap: 0;
-  border-top: 1px solid #2a343b;
+  border-top: 1px solid #2a2a3b;
 }
 .telemetry-readout > div {
   flex: 1;
   min-width: 0;
   padding: 12px 17px;
-  border-right: 1px solid #2a343b;
+  border-right: 1px solid #2a2a3b;
 }
 .telemetry-readout span {
   display: block;
   margin-bottom: 5px;
-  color: #82929b;
+  color: #878796;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.09em;
 }
 .telemetry-readout strong {
-  color: #e4eaed;
+  color: #e7e7ea;
   font-size: 15px;
   font-weight: 620;
 }
@@ -677,7 +676,7 @@ main {
 .telemetry-empty {
   margin: 0;
   padding: 22px 17px;
-  color: #a1afb7;
+  color: #a6a6b2;
   font-size: 12px;
 }
 .transport {
@@ -712,13 +711,13 @@ main {
   background: #e84947;
 }
 .scrubber [data-slot='slider-thumb'] {
-  background: #f4f4f4;
+  background: #f3f3f5;
 }
 .error-banner {
   display: flex;
   gap: 10px;
   align-items: center;
-  background: #33231f;
+  background: #222230;
   border: 1px solid #874b3b;
   color: #f0bdaf;
   padding: 12px 15px;
@@ -728,7 +727,7 @@ main {
 .loading {
   padding: 80px 20px;
   text-align: center;
-  color: #829099;
+  color: #868695;
   font-size: 12px;
   letter-spacing: 0.18em;
 }
@@ -747,7 +746,7 @@ button:focus-visible {
   }
   .weather-heading {
     border-right: 0;
-    border-bottom: 1px solid #2a343b;
+    border-bottom: 1px solid #2a2a3b;
     padding: 10px 14px;
   }
   .weather-readings {
@@ -755,7 +754,7 @@ button:focus-visible {
   }
   .weather-readings > div {
     padding: 10px 12px;
-    border-bottom: 1px solid #27323a;
+    border-bottom: 1px solid #292938;
   }
   main {
     padding: 22px 12px 190px;
@@ -815,7 +814,7 @@ button:focus-visible {
     bottom: 10px;
     z-index: 5;
     margin: 0;
-    background: #151c21;
+    background: #17171f;
     box-shadow: 0 -8px 28px #0006;
     padding: 9px 12px;
   }
@@ -836,7 +835,7 @@ button:focus-visible {
   padding: 10px 15px;
   margin-bottom: 12px;
   border-left: 3px solid #e5b968;
-  background: #25251f;
+  background: #1d1d27;
   color: #d6c59d;
   font-size: 12px;
 }
@@ -867,11 +866,11 @@ button:focus-visible {
 /* The replay desk fits one viewport. Scrolling belongs to the active display or rail. */
 .desk-shell,
 .desk-fork-sheet {
-  --desk-bg: #171d23;
-  --desk-surface: #202830;
-  --desk-rule: #3a4650;
-  --desk-text: #ecf1f3;
-  --desk-muted: #a7b4be;
+  --desk-bg: #181822;
+  --desk-surface: #22222e;
+  --desk-rule: #40404a;
+  --desk-text: #eeeef1;
+  --desk-muted: #adadb8;
   --desk-focus: #88dde5;
   --background: var(--desk-bg);
   --foreground: var(--desk-text);
@@ -907,7 +906,8 @@ button:focus-visible {
 .desk-header .desk-session-select { min-width: 0; max-width: min(270px, 60vw); }
 .desk-navigation, .desk-subnav { display: flex; align-items: stretch; gap: 18px; }
 .desk-navigation { height: 100%; margin-left: auto; }
-.desk-navigation button, .desk-subnav button, .desk-mobile-detail button {
+.desk-navigation :is(button, a), .desk-subnav button, .desk-mobile-detail button {
+  display: inline-flex; align-items: center; text-decoration: none;
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -976,7 +976,7 @@ button:focus-visible {
 .desk-grid .timing-head { height: 31px; color: var(--desk-muted); background: var(--desk-bg); font-size: 11px; letter-spacing: 0; padding-inline: 13px; }
 .desk-grid .timing-head span:nth-child(3) { text-align: right; }
 .desk-grid .timing-row { height: 29px; color: var(--desk-text); padding-inline: 10px 13px; }
-.desk-grid .timing-row.active { background: #313e47; border-left-color: var(--desk-focus); }
+.desk-grid .timing-row.active { background: #323246; border-left-color: var(--desk-focus); }
 .desk-grid .timing-row .gap, .desk-grid .timing-row b, .desk-grid .driver-cell small { font-size: 11px; color: inherit; }
 .desk-grid .driver-cell small { color: var(--desk-muted); font-size: 10px; }
 
@@ -1150,3 +1150,14 @@ button:focus-visible {
   color: var(--desk-bg);
   border-radius: 5px;
 }
+
+/* 2D circuit */
+.track-wrap { background: #101016; }
+.map-grid-line { stroke: #ffffff0a; }
+.map-road-edge { stroke: #ffffffd9; }
+.map-road { stroke: #3a3a46; }
+.map-pit { stroke: #6d6d7c; }
+.map-corner text { fill: #a9a9b8; font: 600 11px 'Titillium Web', sans-serif; }
+.map-car-focus { fill: #ffffff24; stroke: #fff; stroke-width: 1.5; }
+.map-car-label rect:first-child { fill: #15151ef2; stroke: #ffffff30; stroke-width: .6; }
+.map-car-label text { fill: #fff; font: 700 10.5px 'Titillium Web', sans-serif; letter-spacing: .03em; }

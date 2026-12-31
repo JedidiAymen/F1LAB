@@ -6,6 +6,7 @@ browser owns the playback clock; every visible panel consumes that response.
 
 from __future__ import annotations
 
+import gzip
 import json
 import math
 import os
@@ -43,6 +44,7 @@ from f1_racelab.session.classification import (
 from f1_racelab.session.contracts import PitStopPayload, Quality, WeatherPayload
 from f1_racelab.session.location_history import build_location_context
 from f1_racelab.session.motion import MOTION_ROOT, motion_path
+from f1_racelab.session.motion import decode as decode_motion
 from f1_racelab.session.radio_media import attach_authorized_media
 from f1_racelab.session.replay_source import ReplaySource
 from f1_racelab.session.team_radio import (
@@ -52,7 +54,7 @@ from f1_racelab.session.team_radio import (
     read_manifest,
 )
 from f1_racelab.session.timeline import MAX_STEP, MIN_STEP, build_timeline
-from f1_racelab.strategy import ml_overlay
+from f1_racelab.strategy import ml_overlay, race_engine, race_motion
 from f1_racelab.strategy.models import CIRCUIT_COMPOUNDS, RACE_SPECS, Compound
 from f1_racelab.strategy.monte_carlo import mc_compare
 from f1_racelab.strategy.optimizer import (
@@ -775,6 +777,56 @@ def create_app(
                 for i, r in enumerate(results)
             ],
         }
+
+    # ------------------------------------------------------------------ #
+    # Full-grid race simulator                                            #
+    # ------------------------------------------------------------------ #
+
+    @lru_cache(maxsize=3)
+    def recorded_motion(slug: str):
+        path = motion_path(slug, motion_root or MOTION_ROOT)
+        try:
+            return decode_motion(gzip.decompress(path.read_bytes()))
+        except (OSError, ValueError, KeyError) as exc:
+            raise HTTPException(status_code=503, detail="Motion artifact unavailable. "
+                                f"Run python -m f1_racelab.session.motion --session {slug}.") from exc
+
+    @lru_cache(maxsize=3)
+    def race_model(slug: str) -> race_engine.RaceModel:
+        pack = source(slug).pack
+        try:
+            model = race_engine.calibrate(pack)
+        except (ValueError, KeyError) as exc:
+            raise HTTPException(status_code=503, detail=f"This race cannot be calibrated: {exc}") from exc
+        try:
+            model.in_lap_share = race_motion.in_lap_share(race_motion.lap_shape(*recorded_motion(slug)), model)
+        except (HTTPException, ValueError):
+            pass  # Results still work without motion; only the pit-loss split uses its default.
+        return model
+
+    @app.get("/api/v1/simulator/{slug}")
+    def simulator_info(slug: str) -> dict:
+        """Calibration, recorded grid and tyre plans for the full-grid simulator."""
+        return race_engine.describe(race_model(slug))
+
+    @app.post("/api/v1/simulator/{slug}/run")
+    def simulator_run(slug: str, scenario: race_engine.Scenario) -> dict:
+        try:
+            return race_engine.run_scenario(race_model(slug), scenario)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/simulator/{slug}/motion")
+    def simulator_motion(slug: str, scenario: race_engine.Scenario) -> Response:
+        """Watchable motion for the featured race of the same scenario and seed."""
+        model = race_model(slug)
+        try:
+            header, cars = recorded_motion(slug)
+            payload = race_motion.simulate_motion(header, cars, model, race_engine.run_worlds(model, scenario))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return Response(gzip.compress(payload, 3), media_type="application/octet-stream",
+                        headers={"Content-Encoding": "gzip", "Cache-Control": "no-store"})
 
     # ------------------------------------------------------------------ #
     # P6 What-if / counterfactual branch endpoint                         #

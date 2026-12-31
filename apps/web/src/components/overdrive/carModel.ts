@@ -153,7 +153,7 @@ export function makeCarParts(livery: Livery, camera: 'black' | 'yellow'): CarPar
 
   for (const side of [-1, 1]) {
     const pod = loft(sidepod, podOffset, 36, 24, 3)
-    panels.push(paint(side < 0 ? pod : pod.applyMatrix4(new THREE.Matrix4()), livery.base))
+    panels.push(paint(pod, livery.base))
     if (side < 0) {
       const mirrored = panels[panels.length - 1]
       mirrored.scale(-1, 1, 1)
@@ -197,13 +197,11 @@ export function makeCarParts(livery: Livery, camera: 'black' | 'yellow'): CarPar
 
   // Four-element front wing: a low central plane that rises and sweeps back to the endplates.
   for (let element = 0; element < 4; element++) {
-    const inner = element ? .14 : 0
     const geometry = aerofoil(.98, (x) => {
       const out = Math.abs(x) / .98
       const rise = .012 * Math.sin(out * Math.PI) + element * .047 * (.55 + .45 * Math.min(1, out / .4))
       return [.085 + rise, 2.52 - element * .115 - out * out * .1, .155 - element * .008, .1 + element * .12 * (.5 + .5 * out)]
     })
-    if (inner) { /* Upper flaps meet the nose, matching the regulation layout. */ }
     panels.push(paint(geometry, element === 0 ? '#15161a' : element === 3 ? livery.accent : livery.wing))
   }
   // Rear wing: mainplane, DRS flap and beam wings.

@@ -537,3 +537,7 @@ Metadata-only scores on real published selections for Monza 2025, Monaco 2023 an
 ## Overdrive visual and rendering evaluation
 
 Three rendered concepts were compared on image composition, personalized driver identity and continuity with a spectator replay. Tracklight was selected. Browser animation-frame callback intervals are sampled at the same Monza lap 46 bookmark across 2D, 3D Orbit and 3D Follow. The measurement environment and interpretation are in the [visual review](OVERDRIVE_VISUAL_REVIEW.md).
+
+## Full-grid race engine, 2026-12-31
+
+Real data, three races, seed 7, 400 worlds. Within-race later-lap pace error and in-sample finishing agreement are tabled in [Motion pipeline](MOTION_PIPELINE.md#evidence). Improvement over grid order is small at Monaco. No calibration claim.

@@ -359,3 +359,12 @@ A battle gap is the difference between two drivers’ source gaps to the leader,
 - **Committed frame** is the historical replay state accepted by the existing controller. Camera movement reads that state independently of the replay transport.
 - **Schematic width** is the illustrative distance between the road edges in the normalized scene.
 - **Level of detail** is the choice between detailed and simplified meshes. Selected drivers receive detailed geometry, while the remaining moving field shares the simplified geometry.
+
+## Motion and race simulation
+
+- **Sensor fusion**: combining a smooth but drifting signal (integrated speed) with a noisy but unbiased one (position).
+- **World**: one complete simulated race with its own luck. Odds are shares of worlds.
+- **Common random numbers**: reusing the same luck for two strategies, so the difference comes from the strategy.
+- **Ridge fit**: regression that pulls uncertain values towards a prior.
+- **Dirty air**: time lost per lap when following closely.
+- **In-sample**: tested on data also used for fitting, so it overstates forecasting ability.

@@ -147,7 +147,7 @@ export function RadioCenter({ radio, sessionSlug, duration, onSeek, onInspectDri
         <div className="radio-listening-layout">
           <section className="radio-listening-deck" aria-labelledby="radio-listening-title">
             <div className="radio-cover-art" aria-hidden="true"
-              style={{ '--radio-team': activeClip ? radioColor(activeClip.team_color) : '#bce74c' } as CSSProperties}>
+              style={{ '--radio-team': activeClip ? radioColor(activeClip.team_color) : '#ff5a50' } as CSSProperties}>
               <Radio size={76} strokeWidth={1.35} />
             </div>
             <div className="radio-listening-content">

@@ -165,6 +165,15 @@ def track_distance(line: Line, times: np.ndarray, xy: np.ndarray, travelled: np.
     return distance, lateral
 
 
+def limit_steps(distance: np.ndarray, speed_mps: np.ndarray, dt: float) -> np.ndarray:
+    """Forward-only motion that may catch up with a position jump only slightly faster than the car drives."""
+    steps = np.maximum(speed_mps, np.r_[speed_mps[1:], speed_mps[-1]]) * 1.12 + 2.5
+    result = distance.copy()
+    for i in range(1, len(result)):
+        result[i] = min(max(distance[i], result[i - 1]), result[i - 1] + steps[i - 1] * dt)
+    return result
+
+
 @dataclass(frozen=True)
 class DriverMotion:
     distance_m: np.ndarray
@@ -182,7 +191,8 @@ def fuse_driver(line: Line, location: np.ndarray, car: np.ndarray, grid: np.ndar
     travelled = integrate_speed(car[:, 0], car[:, 1], grid)
     distance, lateral = track_distance(line, times, location[:, 1:3], np.interp(times, grid, travelled))
     drift = _smooth_samples(times, distance - np.interp(times, grid, travelled), grid, DRIFT_SIGMA_S)
-    fused = np.maximum.accumulate(travelled + drift)  # A race car never runs backwards along the lap.
+    sensor = np.interp(grid, car[:, 0], car[:, 1], left=0.0, right=0.0)
+    fused = limit_steps(travelled + drift, sensor, grid[1] - grid[0])
     offset = _smooth_samples(times, np.clip(lateral, -60, 60), grid, LATERAL_SIGMA_S)
     moving = np.flatnonzero(np.interp(grid, car[:, 0], car[:, 1], left=0, right=0) > 1.0)
     if not len(moving):

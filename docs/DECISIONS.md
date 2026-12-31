@@ -412,3 +412,12 @@ Choose Tracklight and preserve the separate Engineer mode. Use original editoria
 ### Overdrive owner feedback revision
 
 Use Creative Commons editorial photos with per-asset attribution. Driver identity comes from the event manifest and photographic dates remain separate from race dates. Present constructor results for the current race. Resolve nearby markers with a list of source events rather than offsetting their times. Keep the Radio Center open state in the URL while excluding it from the replay instance key. Link public debriefs on their publisher's site and respect the spoiler preference.
+
+## True-scale motion and simulator, 2026-12-31
+
+- Integrate speed and correct with position, because position samples alone jitter by 2.5 to 3.5 m.
+- Precompute motion and interpolate in the browser, so frame rate does not depend on the API.
+- Use original procedural cars with team colours and no marks. No licensed model of the real cars was searched for or used.
+- Fit pace to the chosen race and call results a what-if, since three races cannot support a forecast.
+- Reuse the replay motion format for simulated races, so both use the same views and clock contract.
+- Drop the CSS transition on map cars, which made them lag the clock.

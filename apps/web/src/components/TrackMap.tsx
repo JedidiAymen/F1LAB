@@ -42,7 +42,7 @@ function useFusedTrack(motion: RaceMotion | null | undefined) {
       return [(pose.x + ox) * UNITS, (pose.y + oy) * UNITS]
     }
     const line = motion.track.line_xyz.map(([x, y]) => [(x + ox) * UNITS, (y + oy) * UNITS])
-    // Colour the outline by the corner speed the geometry allows, as a guide to fast and slow sections.
+    // Number the bends found in the geometry. These are guides, not official turn numbers.
     const corners: { s: number; k: number }[] = []
     for (let s = 0; s < path.length; s += 6) {
       const k = path.curvature(s, 12)
@@ -90,7 +90,8 @@ const CircuitTrace = memo(function CircuitTrace({ projection, fused, scale }: {
   </>
 })
 
-export function TrackMap({ manifest, state, motion, getSeconds, seekRevision, playing, selectedId, onSelect, radioDriverId }: {
+export function TrackMap({ manifest, state, motion, getSeconds, seekRevision, playing, selectedId, onSelect, radioDriverId, simulated }: {
+  simulated?: boolean
   /** Fused motion drives every frame; without it the map shows committed provider samples. */
   motion?: RaceMotion | null
   getSeconds?: () => number
@@ -257,17 +258,17 @@ export function TrackMap({ manifest, state, motion, getSeconds, seekRevision, pl
             </g>
           })}
         </svg>
-        <div className="desk-map-coverage" title={`${geometry.source}. Approximate driving line. Pit lane unavailable.`}>
+        <div className="desk-map-coverage" title={`${geometry.source}. Approximate driving line.`}>
           {visible.length} / {manifest.drivers.length} cars located
         </div>
       </div>
       <div className="track-footer">
         <div className="track-footer-quality">
-          <div>{fused ? 'Position fused from OpenF1 location and speed' : 'OpenF1 position samples'}</div>
-          <div>{selected ? `${selected.acronym} · ${fused ? 'estimated' : selectedState?.location_quality ?? 'no location'}${trailEnabled ? ' · 12 s trail' : ''}` : 'Select a driver'}</div>
+          <div>{simulated ? 'Simulated race' : fused ? 'Position fused from OpenF1 location and speed' : 'OpenF1 position samples'}</div>
+          <div>{selected ? `${selected.acronym} · ${simulated ? 'simulated' : fused ? 'estimated' : selectedState?.location_quality ?? 'no location'}${trailEnabled && !simulated ? ' · 12 s trail' : ''}` : 'Select a driver'}</div>
         </div>
         {projection && <div className="apex-map-tools" role="group" aria-label="Map controls">
-          <button type="button" aria-label="Show driver trail" aria-pressed={trailEnabled} onClick={() => setTrailEnabled(!trailEnabled)}><Route size={15} /></button>
+          {!simulated && <button type="button" aria-label="Show driver trail" aria-pressed={trailEnabled} onClick={() => setTrailEnabled(!trailEnabled)}><Route size={15} /></button>}
           <button type="button" aria-label="Show driver labels" aria-pressed={labels} onClick={() => setLabels(!labels)}><Tags size={15} /></button>
           <button type="button" aria-label="Zoom out map" disabled={zoom === 1} onClick={() => changeZoom(-.5)}><Minus size={15} /></button>
           <button type="button" aria-label="Zoom in map" disabled={zoom === 3} onClick={() => changeZoom(.5)}><Plus size={15} /></button>

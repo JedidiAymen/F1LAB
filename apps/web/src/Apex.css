@@ -1,11 +1,11 @@
 /* APEX tokens shared by replay, discovery, strategy, radio and research. */
 :root {
-  --apex-bg: #090b0e;
-  --apex-surface: #15181e;
-  --apex-surface-raised: #1d222b;
-  --apex-rule: #343b47;
-  --apex-text: #f4f5f7;
-  --apex-muted: #b0b8c5;
+  --apex-bg: #0a0a0d;
+  --apex-surface: #15151e;
+  --apex-surface-raised: #1e1e2a;
+  --apex-rule: #343447;
+  --apex-text: #f5f5f6;
+  --apex-muted: #b6b6bf;
   --apex-accent: #ff3434;
   --apex-accent-text: #ff8181;
   --apex-sector: #f4c430;
@@ -37,12 +37,12 @@ body { color-scheme: dark; }
 .desk-session-status,.timing-row .gap,.timing-row .pos,.driver-metrics strong,.desk-clock-labels,.car-number,.control-row time,.fan-follow > div,.battle-reading strong { font-family: var(--apex-mono); font-variant-numeric: tabular-nums; }
 .desk-session { border-top: 1px solid var(--apex-rule); }
 .apex-transport-label { font-size: 10px; color: var(--apex-muted); }
-.desk-transport .play-button { background: var(--apex-accent); color: #090b0e; }
+.desk-transport .play-button { background: var(--apex-accent); color: #0a0a0d; }
 .desk-transport .scrubber [data-slot='slider-range'] { background: var(--apex-accent); }
-.desk-grid .track-wrap { background: #0d1117; }
+.desk-grid .track-wrap { background: #0f0f15; }
 .desk-grid .track-panel .panel-heading h2 { color: var(--apex-text); }
 .desk-grid .panel-heading h2 { font-family: var(--apex-display); font-size: 21px; letter-spacing: .015em; }
-.desk-grid .timing-row.active { background: #382529; border-left-color: var(--apex-accent); }
+.desk-grid .timing-row.active { background: #272736; border-left-color: var(--apex-accent); }
 .timing-row { position: relative; }
 .timing-pos-change { display: inline-block; margin-inline-start: 3px; font-size: 9px; color: var(--apex-green); }
 .timing-pos-change[data-direction='down'] { color: var(--apex-accent-text); }
@@ -58,19 +58,19 @@ body { color-scheme: dark; }
 .apex-mode button { min-height: 36px; }
 .apex-discovery.fan-paper,.apex-story.fan-paper { --paper: var(--apex-bg); --ink: var(--apex-text); --rule: var(--apex-rule); --asphalt: var(--apex-surface); --race-red: var(--apex-accent-text); --track-ink: var(--apex-text); color-scheme: dark; }
 .apex-discovery .paper-header,.apex-story .paper-header { padding-inline: max(4vw,18px); }
-.apex-story .paper-primary,.apex-discovery .paper-primary { background: var(--apex-accent); color: #090b0e; border-radius: var(--apex-radius); }
+.apex-story .paper-primary,.apex-discovery .paper-primary { background: var(--apex-accent); color: #0a0a0d; border-radius: var(--apex-radius); }
 .apex-story .paper-primary:hover,.apex-discovery .paper-primary:hover { background: #fb7771; }
 .apex-discovery .paper-hero { position: relative; display: grid; grid-template-columns: 1fr minmax(230px,27%); padding: clamp(24px,6vw,96px) max(4vw,18px); min-height: clamp(470px,49vw,710px); max-width: none; isolation: isolate; border-bottom: 1px solid var(--apex-rule); overflow: hidden; }
 .apex-discovery .paper-hero-copy { position: relative; z-index: 1; max-width: 720px; }
 .apex-cover-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 63% center; z-index: -2; }
-.apex-discovery .paper-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#090b0ef7 0%,#090b0edb 30%,#090b0e48 73%,#090b0e28); }
+.apex-discovery .paper-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#0a0a0df7 0%,#0a0a0ddb 30%,#0a0a0d48 73%,#0a0a0d28); }
 .apex-discovery .paper-hero h1,.apex-story .paper-hero h1 { font: 700 clamp(64px,10vw,154px)/.84 var(--apex-display); text-transform: uppercase; letter-spacing: -.023em; }
 .apex-story .paper-hero { max-width: 1340px; }
 .apex-story .paper-hero h1 { font-size: clamp(58px,8vw,118px); }
 .apex-story .paper-section h2,.apex-discovery .paper-section h2 { font-family: var(--apex-display); font-weight: 700; text-transform: uppercase; letter-spacing: .016em; }
 .apex-library-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.apex-resume { color: var(--apex-text); display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 13px; border: 1px solid #b0b8c5; border-radius: var(--apex-radius); font-size: 13px; font-weight: 650; }
-.apex-discovery .circuit-cover,.apex-story .circuit-cover { background-color: #101318; min-height: 0; border: 1px solid var(--apex-rule); color: var(--apex-text); }
+.apex-resume { color: var(--apex-text); display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 13px; border: 1px solid #b6b6bf; border-radius: var(--apex-radius); font-size: 13px; font-weight: 650; }
+.apex-discovery .circuit-cover,.apex-story .circuit-cover { background-color: #111117; min-height: 0; border: 1px solid var(--apex-rule); color: var(--apex-text); }
 .apex-discovery .circuit-cover { max-width: 336px; width: 100%; justify-self: end; }
 .apex-discovery .circuit-cover-art { height: clamp(180px,20vw,310px); }
 .apex-discovery .circuit-cover-top,.apex-story .circuit-cover-top,.apex-discovery .circuit-cover figcaption,.apex-story .circuit-cover figcaption { background: var(--apex-surface); }
@@ -88,7 +88,7 @@ body { color-scheme: dark; }
 .apex-race-cards :is(a,button),.apex-resume,.apex-event-filters button { transition: border-color var(--apex-feedback) var(--apex-ease), background-color var(--apex-feedback) var(--apex-ease); }
 @media (max-width: 800px) {
   .apex-discovery .paper-hero { grid-template-columns: 1fr; gap: 23px; padding: 32px 18px; }
-  .apex-discovery .paper-hero::after { background: linear-gradient(90deg,#090b0eea,#090b0e75),linear-gradient(0deg,#090b0e 0%,transparent 60%); }
+  .apex-discovery .paper-hero::after { background: linear-gradient(90deg,#0a0a0dea,#0a0a0d75),linear-gradient(0deg,#0a0a0d 0%,transparent 60%); }
   .apex-discovery .circuit-cover { justify-self: start; max-width: 260px; }
   .apex-discovery .circuit-cover-art { height: 150px; }
   .apex-race-cards { grid-template-columns: 1fr; }
@@ -135,7 +135,11 @@ body { color-scheme: dark; }
 .desk-grid .driver-cell .lucide-radio { color: var(--apex-sector); }
 @media (max-width: 800px) {
   .desk-navigation { justify-content: space-between; gap: 10px; }
-  .desk-navigation button { font-size: 12px; }
+  .desk-navigation :is(button, a) { font-size: 12px; }
+}
+@media (max-width: 400px) {
+  .desk-navigation { gap: 6px; }
+  .desk-navigation :is(button, a) { font-size: 11px; letter-spacing: 0; }
 }
 .desk-markers .apex-control-marker { background: var(--apex-muted); height: 5px; }
 .fan-player .desk-grid[hidden] { display: none; }
@@ -181,7 +185,7 @@ body { color-scheme: dark; }
 .apex-radio-overlay-driver > strong > span { display: block; font-size: 9px; }
 .apex-radio-overlay-driver time { margin-inline-start: 4px; }
 .apex-radio-clip-context { padding-block-end: 4px; }
-.desk-track-view .circuit3d { background: #10151d; }
+.desk-track-view .circuit3d { background: #13131a; }
 .desk-track-view .circuit3d-canvas { position: absolute !important; inset: 0; }
 .desk-track-view .circuit3d-caption,.desk-track-view .circuit3d-focus { z-index: 1; }
 .apex-radio-threshold { margin-block-start: 8px; }

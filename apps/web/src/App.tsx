@@ -27,6 +27,8 @@ const DriverDnaLab = lazy(() => import('@/components/DriverDnaLab').then((module
 
 const RacePaceLab = lazy(() => import('@/components/RacePaceLab').then((module) => ({ default: module.RacePaceLab })))
 
+const RaceSimulator = lazy(() => import('@/components/RaceSimulator').then((module) => ({ default: module.RaceSimulator })))
+
 const StrategyLab = lazy(() => import('@/components/StrategyLab'))
 
 const WhatIfLab = lazy(() => import('@/components/WhatIfLab'))
@@ -97,6 +99,7 @@ function AnalysisDesk({ spoilerFree, sessions }: { spoilerFree: boolean; session
         <button type="button" aria-current={workspace === 'replay' ? 'page' : undefined} onClick={back}>Race Control</button>
         <button type="button" aria-current={workspace === 'radio' ? 'page' : undefined} onClick={() => selectWorkspace('radio')}>Radio Center</button>
         <button type="button" aria-current={workspace === 'strategy'  ? 'page' : undefined} onClick={() => selectWorkspace('strategy')}>Strategy</button>
+        <Link to={`/simulator/${slug}`}>Simulator</Link>
         <button type="button" aria-current={workspace === 'research' ? 'page' : undefined} onClick={() => selectWorkspace('research')}>Research</button>
       </nav>
     </header>
@@ -176,6 +179,9 @@ function FanRoutes() {
     <Route path="/archive" element={<SeasonArchive sessions={sessions} failed={failed} />} />
     <Route path="/race/:slug" element={<FanRaceRoute sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
     <Route path="/race/:slug/watch" element={<FanRaceRoute watch sessions={sessions} failed={failed} hideSpoilers={hideSpoilers} toggleSpoilers={toggleSpoilers} />} />
+    <Route path="/simulator/:slug?" element={<Suspense fallback={<p className="apex-loading" role="status">Opening the simulator…</p>}>
+      <RaceSimulator sessions={sessions} failed={failed} />
+    </Suspense>} />
     <Route path="/race-control" element={<AnalysisDesk spoilerFree={hideSpoilers} sessions={sessions} />} />
     <Route path="*" element={<main className="fan-paper paper-section"><h1>Page unavailable</h1><Link to="/">Go to the race library</Link></main>} />
   </Routes>

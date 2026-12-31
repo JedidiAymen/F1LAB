@@ -1,4 +1,20 @@
-# F1LAB handoff — APEX checkpoint, 2026-11-30
+# F1LAB handoff
+
+## True-scale motion, race simulator and F1 theme — 2026-12-31
+
+Branch `feat/true-scale-motion`, from `d21d366`.
+
+**Done:** cars move at true scale on every frame in 2D and 3D, from fused OpenF1 speed and position. The 3D circuit has real elevation, eight cameras and a speed readout. A full-grid simulator at `/simulator` changes a driver's grid slot, pace, tyre plan and safety car, then shows odds, a lap chart and a playable race. The app uses a red, carbon and white theme.
+
+**Partial:** simulator odds are fitted to the same race and are not calibrated. Scenery is illustrative. Cars are original models without team marks.
+
+**Not done:** red flags, penalties and damage in the simulator; live timing; calibration on held-out races.
+
+**Run:** `.venv/bin/python -m f1_racelab.session.motion --session all`, start the API and Vite, then open `/simulator/monza-2025`.
+
+Method, metrics, failures and limits: [Motion pipeline and race simulator](MOTION_PIPELINE.md). Checks: [Test evidence](TEST_EVIDENCE.md).
+
+## APEX checkpoint, 2026-11-30
 
 ## APEX experience and Team Radio
 

@@ -116,6 +116,7 @@ function LibraryHeader({ archive = false }: { archive?: boolean }) {
       <Link to="/archive" aria-current={archive ? 'page' : undefined}>Archive</Link>
       <Link to="/grid">Drivers</Link>
       <Link to="/constructors">Constructors</Link>
+      <Link to="/simulator">Simulator</Link>
       <Link to="/race-control">Race Control</Link>
     </nav>
   </header>
@@ -214,6 +215,7 @@ export function RaceStory({ race, hideSpoilers, toggleSpoilers }: {
       {!hideSpoilers && <><a href="#race-moments">Key moments <ArrowDownRight size={15} aria-hidden="true" /></a><a href="#race-classification-title">Results <ArrowDownRight size={15} aria-hidden="true" /></a></>}
       {data?.manifest?.drivers.length ? <a href="#race-field">Race grid <ArrowDownRight size={15} aria-hidden="true" /></a> : null}
       <Link to={`/constructors/${race.slug}`} viewTransition>Constructors <ArrowUpRight size={15} aria-hidden="true" /></Link>
+      <Link to={`/simulator/${race.slug}`}>Simulate this race <ArrowUpRight size={15} aria-hidden="true" /></Link>
       <Link to={`${watchPath}?radio=1`}><Headphones size={16} aria-hidden="true" /> Radio Center</Link>
     </nav>}
     <div className="od-race-article">

@@ -303,6 +303,7 @@ export function OverdriveGrid({ sessions, failed = false, hideSpoilers = false, 
         <Link to="/archive">Grands Prix</Link>
         <Link to={`/grid${race ? `/${race.slug}` : ''}`} aria-current={!constructors ? 'page' : undefined}>Drivers</Link>
         <Link to={`/constructors${race ? `/${race.slug}` : ''}`} aria-current={constructors ? 'page' : undefined}>Constructors</Link>
+        <Link to={`/simulator${race ? `/${race.slug}` : ''}`}>Simulator</Link>
         <Link to="/race-control">Engineer mode <ArrowUpRight size={14} aria-hidden="true" /></Link>
       </nav>
     </header>

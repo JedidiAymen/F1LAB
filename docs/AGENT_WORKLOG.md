@@ -1481,3 +1481,7 @@ Source `72379e5`. Portraits sourced, optimized and verified 26 Creative Commons 
 ### Event photography and motion revision
 
 Source `1c0ce0c`. Verified four source pages and reuse terms, replaced the generated event covers, and added per-placement photo credits. Implemented the GSAP homepage sequence, Motion selection and a distinct driver spotlight plus constructor detail layout. Captured desktop and mobile with normal motion. [Sources and design](OVERDRIVE_CREATIVE_DIRECTION.md#event-photography-and-motion-revision) · [Running evidence](OVERDRIVE_VISUAL_REVIEW.md#event-photography-and-motion-revision)
+
+## 2026-12-31 — true-scale motion, race simulator and F1 theme
+
+Branch `feat/true-scale-motion` from `d21d366`; motion checkpoint `029d44a`. Owner feedback: point map, 3D, simulation, functions and theme were poor. Rebuilt motion from speed and position, rewrote the 3D scene and 2D map, added `strategy/race_engine.py`, `strategy/race_motion.py`, `/simulator` and the theme. Bugs found by use and fixed: position jumps up to 1165 km/h in the motion, simulated grid taken from lap 1 order, lap chart ignoring an edited grid, leaders ignoring safety car stops, sideways overflow on phones. Added the OFL Titillium Web font. Details: [Motion pipeline](MOTION_PIPELINE.md).

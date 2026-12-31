@@ -1,5 +1,7 @@
 # Strategy model contract (planned)
 
+> **2026-12-31:** A full-grid simulator now exists. See [Motion pipeline and race simulator](MOTION_PIPELINE.md).
+
 The current replay-led Monza strategy comparison, formula, evidence and limitations are documented in [Race engineering workstation](RACE_ENGINEERING_WORKSTATION.md). The text below is the original simulator design brief.
 
 At the time of the original design, the simulator and probability calibration were planned. This is

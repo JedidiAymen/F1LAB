@@ -57,14 +57,14 @@
 }
 
 .strategy-lab-tab:hover {
-  background: var(--hover-bg, #1a1a1a);
+  background: var(--hover-bg, #16161e);
   color: var(--text, #eee);
 }
 
 .strategy-lab-tab--active {
-  background: var(--panel-active-bg, #1e1e1e);
+  background: var(--panel-active-bg, #191923);
   border-color: var(--border, #333);
-  border-bottom-color: var(--panel-active-bg, #1e1e1e);
+  border-bottom-color: var(--panel-active-bg, #191923);
   color: var(--text, #eee);
 }
 
@@ -94,7 +94,7 @@
 
 .strategy-lab-controls select,
 .strategy-lab-worlds select {
-  background: var(--input-bg, #1a1a1a);
+  background: var(--input-bg, #16161e);
   border: 1px solid var(--border, #333);
   border-radius: 4px;
   color: var(--text, #eee);
@@ -171,7 +171,7 @@
 
 /* Strategy editor */
 .strategy-editor {
-  background: var(--panel-inner-bg, #161616);
+  background: var(--panel-inner-bg, #12121a);
   border: 1px solid var(--border, #333);
   border-radius: 6px;
   padding: 12px;
@@ -196,7 +196,7 @@
 
 .strategy-editor select,
 .strategy-editor input[type='number'] {
-  background: var(--input-bg, #1a1a1a);
+  background: var(--input-bg, #16161e);
   border: 1px solid var(--border, #333);
   border-radius: 4px;
   color: var(--text, #eee);
@@ -211,12 +211,12 @@
   align-items: end;
   gap: 6px;
   padding: 6px;
-  background: var(--input-bg, #1a1a1a);
+  background: var(--input-bg, #16161e);
   border-radius: 4px;
 }
 
 .strategy-editor-remove {
-  background: #2a1010;
+  background: #181822;
   border: 1px solid #5a2020;
   border-radius: 4px;
   color: #f55;
@@ -351,10 +351,10 @@
 .strategy-tyre-status--compliant strong { color: #84dbad; }
 .strategy-tyre-status--invalid strong { color: #ff8b9c; }
 .strategy-tyre-status--uncertain strong { color: #ffd384; }
-.strategy-tyre-status small { color: var(--text-secondary, #a9b3c2); }
+.strategy-tyre-status small { color: var(--text-secondary, #b0b0bb); }
 .strategy-lab a { text-decoration: underline; text-underline-offset: .2em; }
 
 .strategy-scroll-note { display: none; }
 @media (max-width: 880px) {
-  .strategy-scroll-note { display: block; margin: 0 0 .55rem; color: var(--desk-muted, #b0b8c5); font-size: .76rem; }
+  .strategy-scroll-note { display: block; margin: 0 0 .55rem; color: var(--desk-muted, #b6b6bf); font-size: .76rem; }
 }

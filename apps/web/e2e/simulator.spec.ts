@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test'
+
+test('a changed scenario is simulated, compared and playable', async ({ page }) => {
+  await page.goto('/simulator/monza-2025')
+  await expect(page.getByRole('heading', { name: 'Finishing odds' })).toBeVisible({ timeout: 20_000 })
+  await page.getByLabel('Driver', { exact: true }).selectOption('44')
+  await page.getByLabel('Grid position').selectOption('1')
+  await page.getByLabel('Stop 1 lap').fill('60')
+  await expect(page.getByRole('alert')).toContainText('Stops must be between')
+  await expect(page.getByRole('button', { name: 'Run simulation' })).toBeDisabled()
+  await page.getByLabel('Stop 1 lap').fill('24')
+  await page.getByRole('button', { name: 'Run simulation' }).click()
+  await expect(page.getByRole('region', { name: 'Effect of your changes' })).toContainText('was P')
+  await page.getByRole('button', { name: '2D', exact: true }).click()
+  await expect(page.locator('.map-car')).toHaveCount(20)
+  await expect(page.getByLabel('Simulated running order').getByRole('button').first()).toContainText('HAM')
+  await page.getByLabel('Go to lap').selectOption('10')
+  await expect(page.getByLabel('Simulated running order')).toContainText('LAP 10')
+  const car = page.locator('.map-car').first()
+  const before = await car.getAttribute('style')
+  await page.getByRole('button', { name: 'Play simulated race' }).click()
+  await expect.poll(() => car.getAttribute('style')).not.toBe(before)
+})
+
+test('simulator fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/simulator/monaco-2023')
+  await expect(page.getByRole('heading', { name: 'Finishing odds' })).toBeVisible({ timeout: 20_000 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
